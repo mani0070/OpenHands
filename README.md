@@ -28,6 +28,83 @@
 
 <hr>
 
+## 🚀 Team Development Setup
+
+This repository has been forked for team development. Follow these instructions to set up your local development environment:
+
+### Prerequisites
+- **Python 3.12+** (Python 3.13.5 tested and working)
+- **Poetry** for dependency management
+- **Git** for version control
+- **Node.js and npm** for frontend development
+
+### Quick Start
+
+1. **Fork and Clone**
+   ```bash
+   # Fork the repository on GitHub to your team organization
+   # Clone your fork
+   git clone https://github.com/YOUR-TEAM-ORG/OpenHands.git
+   cd OpenHands
+   ```
+
+2. **Install Dependencies**
+   ```bash
+   # Install all project dependencies (including dev dependencies)
+   poetry install --with dev
+   ```
+
+3. **Set Up Pre-commit Hooks**
+   ```bash
+   # Install pre-commit hooks for code quality checks
+   poetry run pre-commit install
+
+   # Test hooks (optional but recommended)
+   poetry run pre-commit run --all-files
+   ```
+
+4. **Create Development Branch**
+   ```bash
+   # Create and switch to your development branch
+   git checkout -b team-development
+   ```
+
+5. **Verify Installation**
+   ```bash
+   # Check Python version
+   python3 --version
+
+   # Verify Poetry environment
+   poetry env info
+
+   # Test that pre-commit is working
+   poetry run pre-commit --version
+   ```
+
+### Development Workflow
+
+- **Main Branch**: `main` - Contains stable upstream code
+- **Development Branch**: `team-development` - Active team development
+- **Feature Branches**: Create from `team-development` for specific features
+
+### Code Quality Tools
+
+This project uses several tools to maintain code quality:
+- **Ruff**: Fast Python linter and formatter
+- **MyPy**: Static type checking
+- **Pre-commit**: Automated code quality checks before commits
+
+All checks run automatically when you commit code. To manually run checks:
+```bash
+poetry run pre-commit run --all-files
+```
+
+### Running the Project
+
+Refer to the official documentation sections below for running specific components (CLI, GUI, SDK).
+
+<hr>
+
 🙌 Welcome to OpenHands, a [community](COMMUNITY.md) focused on AI-driven development. We’d love for you to [join us on Slack](https://dub.sh/openhands).
 
 There are a few ways to work with OpenHands:
