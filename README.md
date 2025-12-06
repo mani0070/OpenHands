@@ -99,6 +99,91 @@ All checks run automatically when you commit code. To manually run checks:
 poetry run pre-commit run --all-files
 ```
 
+### API Keys and Configuration
+
+Before running OpenHands, you need to configure API keys for LLM providers and external services.
+
+#### Method 1: Interactive Setup (Recommended)
+```bash
+make setup-config
+```
+This will prompt you for:
+- Workspace directory
+- LLM model name (e.g., `claude-3-5-sonnet-20241022` or `gpt-4o`)
+- LLM API key
+- Base URL (optional, for local LLMs)
+
+#### Method 2: Manual Configuration
+1. Copy the template configuration:
+   ```bash
+   cp config.template.toml config.toml
+   ```
+
+2. Edit `config.toml` and add your API keys:
+   ```toml
+   [llm]
+   model = "claude-3-5-sonnet-20241022"  # or your preferred model
+   api_key = "sk-ant-..."  # Your Anthropic API key
+   
+   # Optional: Configure backup LLM
+   [llm.gpt4o-mini]
+   model = "gpt-4o"
+   api_key = "sk-..."  # Your OpenAI API key
+   ```
+
+#### GitHub Personal Access Token
+For GitHub operations, set the `GITHUB_TOKEN` environment variable:
+
+1. Create a GitHub PAT at: https://github.com/settings/tokens
+2. Required scopes: `repo`, `workflow`, `read:org`
+3. Set the environment variable:
+   ```bash
+   export GITHUB_TOKEN="ghp_..."
+   ```
+
+#### Obtaining API Keys
+- **Anthropic (Claude)**: https://console.anthropic.com/
+- **OpenAI (GPT)**: https://platform.openai.com/api-keys
+- **GitHub PAT**: https://github.com/settings/tokens
+
+#### Validating Your Configuration
+Test your API keys:
+```bash
+# Test GitHub token
+curl -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/user
+
+# Test LLM connection by running OpenHands
+make run
+```
+
+### Secrets Management
+
+**⚠️ CRITICAL SECURITY GUIDELINES:**
+
+1. **Never commit API keys to Git**
+   - `config.toml` is already in `.gitignore`
+   - Always use `config.template.toml` as the template
+   - Each team member should have their own API keys
+
+2. **Environment Variables for Production**
+   - Use environment variables instead of config files in CI/CD
+   - Store secrets in secure vaults (e.g., 1Password, AWS Secrets Manager)
+
+3. **Key Rotation Best Practices**
+   - Rotate API keys regularly (every 90 days)
+   - Immediately revoke compromised keys
+   - Use separate keys for development and production
+
+4. **Team Key Management**
+   - Use team/organization accounts for shared resources
+   - Implement least-privilege access
+   - Monitor API usage and set spending limits
+
+5. **Configuration Priority**
+   ```
+   Environment Variables > config.toml > Default Values
+   ```
+
 ### Running the Project
 
 Refer to the official documentation sections below for running specific components (CLI, GUI, SDK).
