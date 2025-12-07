@@ -1,0 +1,41 @@
+⚠️ BASH SYNTAX ERROR
+
+Your bash command contained syntax errors and was NOT executed.
+
+<SYNTAX_ERROR>
+{{ error_output }}
+</SYNTAX_ERROR>
+
+<GUIDANCE>
+This error commonly occurs when:
+1. Quotes are not properly closed (missing ' or ")
+2. Pipes or redirects are malformed (e.g., |, >, >>)
+3. Variables are not properly escaped (use \$ for literal $)
+4. Parentheses or brackets are unmatched
+5. Special characters need escaping
+
+<DEBUGGING_TIPS>
+✓ Use `bash -n <script>` to check syntax without executing
+✓ Check for unmatched quotes with: grep -E "^[^\"]*\"[^\"]*$" <file>
+✓ Verify command exists: which <command>
+✓ Test simpler version first before adding complexity
+</DEBUGGING_TIPS>
+</GUIDANCE>
+
+<EXAMPLE>
+# ❌ Incorrect - missing closing quote:
+echo "Hello World
+
+# ✓ Correct:
+echo "Hello World"
+
+# ❌ Incorrect - unescaped variable in single quotes:
+echo 'Value is $VAR'
+
+# ✓ Correct:
+echo "Value is $VAR"
+# or for literal $:
+echo 'Value is \$VAR'
+</EXAMPLE>
+
+Please fix the syntax errors and try again.

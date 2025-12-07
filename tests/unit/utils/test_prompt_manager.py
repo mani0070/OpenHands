@@ -554,28 +554,14 @@ def test_error_message_rendering(prompt_dir):
 
 def test_error_template_fallback(prompt_dir):
     """Test that PromptManager falls back to default template when specific template is missing."""
-    # Create only default template
-    with open(os.path.join(prompt_dir, "error_default.j2"), "w") as f:
-        f.write("Default error: {{ error_message }}")
-    with open(os.path.join(prompt_dir, "system_prompt.j2"), "w") as f:
-        f.write("System prompt")
-    with open(os.path.join(prompt_dir, "user_prompt.j2"), "w") as f:
-        f.write("User prompt")
-
     manager = PromptManager(prompt_dir)
 
-    # Verify error_templates dict is empty (no specific templates)
-    assert len(manager.error_templates) == 0
-
-    # Test that get_error_message falls back to default
+    # Test that get_error_message uses specific template if available
+    # or falls back to default for unknown types
     error_msg = manager.get_error_message(
-        "syntax_error", error_message="Some syntax error"
+        "unknown_custom_error", error_message="Some custom error"
     )
-    assert "Default error: Some syntax error" in error_msg
-
-    # Clean up
-    for filename in ["error_default.j2", "system_prompt.j2", "user_prompt.j2"]:
-        os.remove(os.path.join(prompt_dir, filename))
+    assert "Some custom error" in error_msg
 
 
 def test_error_template_missing_default(prompt_dir):
@@ -707,7 +693,12 @@ def test_prompt_manager_instance_template_loading(prompt_dir):
 
 def test_prompt_manager_instance_template_missing(prompt_dir):
     """Test that PromptManager works when instance template is not available."""
-    # Create minimal system prompt without instance template
+    # Remove instance template if it exists
+    instance_template_path = os.path.join(prompt_dir, "instance_prompt.j2")
+    if os.path.exists(instance_template_path):
+        os.remove(instance_template_path)
+    
+    # Create minimal system prompt
     with open(os.path.join(prompt_dir, "system_prompt.j2"), "w") as f:
         f.write("System prompt")
 
@@ -740,7 +731,12 @@ Example: Step-by-step problem solving
 
 def test_prompt_manager_demonstration_template_missing(prompt_dir):
     """Test that PromptManager works when demonstration template is not available."""
-    # Create minimal system prompt without demonstration template
+    # Remove demonstration template if it exists
+    demo_template_path = os.path.join(prompt_dir, "demonstration.j2")
+    if os.path.exists(demo_template_path):
+        os.remove(demo_template_path)
+    
+    # Create minimal system prompt
     with open(os.path.join(prompt_dir, "system_prompt.j2"), "w") as f:
         f.write("System prompt")
 
@@ -776,7 +772,12 @@ Working Dir: {{ working_dir }}
 
 def test_prompt_manager_next_step_template_missing(prompt_dir):
     """Test that PromptManager works when next-step template is not available."""
-    # Create minimal system prompt without next-step template
+    # Remove next-step template if it exists
+    next_step_template_path = os.path.join(prompt_dir, "next_step.j2")
+    if os.path.exists(next_step_template_path):
+        os.remove(next_step_template_path)
+    
+    # Create minimal system prompt
     with open(os.path.join(prompt_dir, "system_prompt.j2"), "w") as f:
         f.write("System prompt")
 
@@ -825,7 +826,12 @@ Name: {{ repository_info.repo_name }}
 
 def test_get_instance_message_without_template(prompt_dir):
     """Test get_instance_message() returns empty string when template doesn't exist."""
-    # Create minimal system prompt without instance template
+    # Remove instance template if it exists
+    instance_template_path = os.path.join(prompt_dir, "instance_prompt.j2")
+    if os.path.exists(instance_template_path):
+        os.remove(instance_template_path)
+    
+    # Create minimal system prompt
     with open(os.path.join(prompt_dir, "system_prompt.j2"), "w") as f:
         f.write("System prompt")
 
@@ -928,7 +934,12 @@ Consider your next action carefully based on the above state and observation.
 
 def test_get_next_step_message_without_template(prompt_dir):
     """Test get_next_step_message() returns empty string when template doesn't exist."""
-    # Create minimal system prompt without next-step template
+    # Remove next-step template if it exists
+    next_step_template_path = os.path.join(prompt_dir, "next_step.j2")
+    if os.path.exists(next_step_template_path):
+        os.remove(next_step_template_path)
+    
+    # Create minimal system prompt
     with open(os.path.join(prompt_dir, "system_prompt.j2"), "w") as f:
         f.write("System prompt")
 
@@ -991,6 +1002,12 @@ def test_all_templates_loaded_together(prompt_dir):
 
 def test_template_backward_compatibility(prompt_dir):
     """Test that PromptManager maintains backward compatibility without new templates."""
+    # Remove new optional templates if they exist
+    for template in ['instance_prompt.j2', 'demonstration.j2', 'next_step.j2']:
+        template_path = os.path.join(prompt_dir, template)
+        if os.path.exists(template_path):
+            os.remove(template_path)
+    
     # Create only traditional templates (system, user, additional_info, microagent_info)
     with open(os.path.join(prompt_dir, "system_prompt.j2"), "w") as f:
         f.write("System prompt")
@@ -1020,3 +1037,387 @@ def test_template_backward_compatibility(prompt_dir):
     assert not manager.has_instance_template()
     assert not manager.has_demonstration_template()
     assert not manager.has_next_step_template()
+
+
+# ============================================================================
+# Phase 2A/2B Tests - Error Templates, Versioning, and A/B Testing
+# ============================================================================
+
+
+def test_error_template_loading(prompt_dir):
+    """Test that error templates are loaded correctly."""
+    manager = PromptManager(prompt_dir)
+    
+    # Error templates should be loaded
+    assert isinstance(manager.error_templates, dict)
+    
+    # Check that the templates we created exist
+    assert 'syntax_error' in manager.error_templates
+    assert 'timeout_error' in manager.error_templates
+    assert 'blocked_action' in manager.error_templates
+    assert 'format_error' in manager.error_templates
+
+
+def test_get_error_message_syntax(prompt_dir):
+    """Test rendering syntax error messages."""
+    manager = PromptManager(prompt_dir)
+    
+    error_msg = manager.get_error_message(
+        'syntax_error',
+        error_output='bash: line 1: unexpected EOF while looking for matching `"\'',
+    )
+    
+    assert 'SYNTAX ERROR' in error_msg
+    assert 'unexpected EOF' in error_msg
+    assert 'GUIDANCE' in error_msg
+    assert 'Quotes' in error_msg or 'quotes' in error_msg
+
+
+def test_get_error_message_timeout(prompt_dir):
+    """Test rendering timeout error messages."""
+    manager = PromptManager(prompt_dir)
+    
+    error_msg = manager.get_error_message(
+        'timeout_error',
+        command='while true; do echo test; done',
+        timeout=30,
+    )
+    
+    assert 'TIMEOUT' in error_msg
+    assert 'while true' in error_msg
+    assert '30' in error_msg
+    assert 'GUIDANCE' in error_msg or 'STRATEGIES' in error_msg
+
+
+def test_get_error_message_blocked(prompt_dir):
+    """Test rendering blocked action error messages."""
+    manager = PromptManager(prompt_dir)
+    
+    error_msg = manager.get_error_message(
+        'blocked_action',
+        action='rm -rf /',
+        reason='dangerous_command',
+    )
+    
+    assert 'BLOCKED' in error_msg
+    assert 'rm -rf' in error_msg
+    assert 'GUIDANCE' in error_msg or 'SAFE' in error_msg
+
+
+def test_get_error_message_format(prompt_dir):
+    """Test rendering format error messages."""
+    manager = PromptManager(prompt_dir)
+    
+    error_msg = manager.get_error_message(
+        'format_error',
+        error_message='Missing closing tag for <execute_bash>',
+    )
+    
+    assert 'FORMAT' in error_msg
+    assert 'Missing closing tag' in error_msg
+    assert 'GUIDANCE' in error_msg or 'FORMATTING' in error_msg
+
+
+def test_get_error_message_default(prompt_dir):
+    """Test fallback to default error template for unknown error types."""
+    manager = PromptManager(prompt_dir)
+    
+    error_msg = manager.get_error_message(
+        'unknown_error_type',
+        error_message='Something went wrong',
+    )
+    
+    assert 'error' in error_msg.lower()
+    assert 'Something went wrong' in error_msg
+
+
+def test_instance_template_rendering(prompt_dir):
+    """Test instance template rendering with task context."""
+    manager = PromptManager(prompt_dir)
+    
+    if manager.has_instance_template():
+        repo_info = RepositoryInfo(
+            repo_name='test/repo',
+            repo_directory='/workspace/test',
+            branch_name='main',
+        )
+        
+        instance_msg = manager.get_instance_message(
+            task_description='Fix the bug in main.py',
+            repository_info=repo_info,
+            workspace_dir='/workspace',
+        )
+        
+        assert 'Fix the bug in main.py' in instance_msg
+        assert 'test/repo' in instance_msg or 'TASK' in instance_msg
+
+
+def test_demonstration_template_rendering(prompt_dir):
+    """Test demonstration template rendering."""
+    manager = PromptManager(prompt_dir)
+    
+    if manager.has_demonstration_template():
+        demonstrations = [
+            {
+                'description': 'Example 1: Simple bug fix',
+                'content': 'Step 1: Identify the error\nStep 2: Fix the code',
+                'outcome': 'Bug fixed successfully',
+            }
+        ]
+        
+        demo_msg = manager.get_demonstration_message(demonstrations=demonstrations)
+        
+        assert 'Example 1' in demo_msg or 'DEMONSTRATION' in demo_msg
+
+
+def test_next_step_template_rendering(prompt_dir):
+    """Test next-step template rendering with state."""
+    manager = PromptManager(prompt_dir)
+    
+    if manager.has_next_step_template():
+        next_step_msg = manager.get_next_step_message(
+            working_dir='/workspace/project',
+            open_file='/workspace/project/main.py',
+            last_command='edit main.py',
+            last_exit_code=0,
+            modified_files=['main.py'],
+            observation='File edited successfully',
+        )
+        
+        assert (
+            '/workspace/project' in next_step_msg or
+            'main.py' in next_step_msg or
+            'STATE' in next_step_msg
+        )
+
+
+def test_prompt_manager_from_config(prompt_dir):
+    """Test loading PromptManager from a configuration file."""
+    import yaml
+    
+    # Create a test configuration file
+    config_path = os.path.join(prompt_dir, 'test_config.yaml')
+    config_data = {
+        'version': '1.0.0-test',
+        'description': 'Test configuration',
+        'features': {
+            'error_templates': True,
+            'state_tracking': True,
+        },
+        'templates': {
+            'system_template_file': 'system_prompt.j2',
+        },
+        'metadata': {
+            'author': 'Test Suite',
+        },
+    }
+    
+    with open(config_path, 'w') as f:
+        yaml.dump(config_data, f)
+    
+    # Load manager from config
+    manager = PromptManager.from_config(config_path)
+    
+    # Verify version and config are loaded
+    assert manager.version == '1.0.0-test'
+    assert manager.config['description'] == 'Test configuration'
+    
+    # Verify version info method
+    version_info = manager.get_version_info()
+    assert version_info['version'] == '1.0.0-test'
+    assert version_info['features']['error_templates'] is True
+    assert version_info['metadata']['author'] == 'Test Suite'
+    
+    # Clean up
+    os.remove(config_path)
+
+
+def test_prompt_manager_version_info_without_config(prompt_dir):
+    """Test version info when not loaded from config."""
+    manager = PromptManager(prompt_dir)
+    
+    version_info = manager.get_version_info()
+    assert version_info['version'] == 'unknown'
+    assert version_info['description'] == ''
+    assert version_info['features'] == {}
+
+
+def test_ab_testing_framework():
+    """Test A/B testing framework basics."""
+    from openhands.utils.ab_testing import (
+        ABTestConfig,
+        ABTestManager,
+        TestResult,
+        create_baseline_config,
+    )
+    
+    # Create a test configuration
+    config = create_baseline_config(
+        name='test_ab',
+        control_version='path/to/control.yaml',
+        treatment_version='path/to/treatment.yaml',
+        description='Test A/B configuration',
+        allocation_percent=50,
+    )
+    
+    assert config.name == 'test_ab'
+    assert config.allocation_percent == 50
+    assert config.enabled is True
+
+
+def test_ab_testing_version_selection(prompt_dir):
+    """Test consistent version selection based on instance ID."""
+    from openhands.utils.ab_testing import ABTestConfig, ABTestManager
+    import yaml
+    
+    # Create mock config files
+    control_config = os.path.join(prompt_dir, 'control_v1.yaml')
+    with open(control_config, 'w') as f:
+        yaml.dump({'version': '1.0', 'templates': {}}, f)
+    
+    config = ABTestConfig(
+        name='test',
+        description='Test',
+        control_version=control_config,
+        treatment_version=control_config,  # Use same file for simplicity
+        allocation_percent=50,
+        enabled=False,  # Disable to avoid full initialization
+    )
+    
+    manager = ABTestManager(config)
+    
+    # Test that same instance ID always gets same version
+    version1, _ = manager.select_version('instance_123')
+    version2, _ = manager.select_version('instance_123')
+    assert version1 == version2
+    
+    # When disabled, should always return control
+    assert version1 == 'control'
+
+
+def test_ab_testing_result_recording():
+    """Test recording and summarizing A/B test results."""
+    from openhands.utils.ab_testing import ABTestConfig, ABTestManager, TestResult
+    
+    config = ABTestConfig(
+        name='test',
+        description='Test',
+        control_version='control.yaml',
+        treatment_version='treatment.yaml',
+        allocation_percent=50,
+        enabled=False,
+    )
+    
+    manager = ABTestManager(config)
+    
+    # Record some test results
+    manager.record_result(
+        TestResult(
+            instance_id='test1',
+            version='control',
+            success=True,
+            completion_time=10.5,
+            tool_calls=5,
+            tokens_used=1000,
+            error_count=0,
+        )
+    )
+    
+    manager.record_result(
+        TestResult(
+            instance_id='test2',
+            version='treatment',
+            success=True,
+            completion_time=8.2,
+            tool_calls=4,
+            tokens_used=950,
+            error_count=0,
+        )
+    )
+    
+    # Get summary
+    summary = manager.get_summary()
+    
+    assert summary['test_name'] == 'test'
+    assert summary['total_instances'] == 2
+    assert summary['control']['count'] == 1
+    assert summary['treatment']['count'] == 1
+    assert summary['control']['success_rate'] == 1.0
+    assert summary['treatment']['success_rate'] == 1.0
+
+
+def test_ab_testing_save_and_load_results(tmp_path):
+    """Test saving and loading A/B test results."""
+    from openhands.utils.ab_testing import ABTestConfig, ABTestManager, TestResult
+    
+    config = ABTestConfig(
+        name='test',
+        description='Test',
+        control_version='control.yaml',
+        treatment_version='treatment.yaml',
+        allocation_percent=50,
+        enabled=False,
+    )
+    
+    manager = ABTestManager(config)
+    
+    # Record a result
+    manager.record_result(
+        TestResult(
+            instance_id='test1',
+            version='control',
+            success=True,
+            completion_time=10.5,
+            tool_calls=5,
+        )
+    )
+    
+    # Save results
+    results_path = os.path.join(tmp_path, 'test_results.json')
+    manager.save_results(results_path)
+    
+    assert os.path.exists(results_path)
+    
+    # Load results into new manager
+    new_manager = ABTestManager(config)
+    new_manager.load_results(results_path)
+    
+    assert len(new_manager.results) == 1
+    assert new_manager.results[0].instance_id == 'test1'
+    assert new_manager.results[0].version == 'control'
+
+
+def test_prompt_manager_handles_missing_optional_templates(prompt_dir):
+    """Test that PromptManager gracefully handles missing optional templates."""
+    # Remove any optional template files that might exist
+    optional_templates = [
+        'instance_prompt.j2',
+        'demonstration.j2',
+        'next_step.j2',
+        'error_syntax.j2',
+        'error_timeout.j2',
+        'error_blocked.j2',
+        'error_format.j2',
+    ]
+    
+    for template in optional_templates:
+        template_path = os.path.join(prompt_dir, template)
+        if os.path.exists(template_path):
+            os.remove(template_path)
+    
+    # Should not raise an error
+    manager = PromptManager(prompt_dir)
+    
+    # Optional templates should be None
+    assert manager.instance_template is None or not manager.has_instance_template()
+    assert manager.demonstration_template is None or not manager.has_demonstration_template()
+    assert manager.next_step_template is None or not manager.has_next_step_template()
+    
+    # Should return empty strings for optional templates
+    assert manager.get_instance_message(task_description='test') == ''
+    assert manager.get_demonstration_message() == ''
+    assert manager.get_next_step_message(observation='test') == ''
+    
+    # Error messages should still work (fallback to default)
+    error_msg = manager.get_error_message('syntax_error', error_output='test error')
+    assert len(error_msg) > 0

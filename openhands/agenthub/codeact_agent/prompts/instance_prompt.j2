@@ -1,0 +1,42 @@
+<TASK>
+{{ task_description }}
+</TASK>
+
+{% if repository_info %}
+<REPOSITORY>
+Repository: {{ repository_info.repo_name }}
+{% if repository_info.repo_directory %}
+Location: {{ repository_info.repo_directory }}
+{% endif %}
+{% if repository_info.branch_name %}
+Branch: {{ repository_info.branch_name }}
+{% endif %}
+</REPOSITORY>
+{% endif %}
+
+{% if workspace_dir %}
+<WORKSPACE>
+Working directory: {{ workspace_dir }}
+</WORKSPACE>
+{% endif %}
+
+{% if uploaded_files %}
+<FILES>
+The following files have been uploaded:
+{% for file in uploaded_files %}
+- {{ file }}
+{% endfor %}
+</FILES>
+{% endif %}
+
+{% if hints %}
+<HINTS>
+{{ hints }}
+</HINTS>
+{% endif %}
+
+{% if constraints %}
+<CONSTRAINTS>
+{{ constraints }}
+</CONSTRAINTS>
+{% endif %}

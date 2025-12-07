@@ -1,7 +1,10 @@
 import os
 from dataclasses import dataclass, field
 from itertools import islice
+from pathlib import Path
+from typing import Any
 
+import yaml
 from jinja2 import Environment, FileSystemLoader, Template
 
 from openhands.controller.state.state import State
@@ -47,17 +50,23 @@ class PromptManager:
 
     Attributes:
         prompt_dir: Directory containing prompt templates.
+        version: Version string of the prompt configuration (if loaded from config).
+        config: Full configuration dictionary (if loaded from config).
     """
 
     def __init__(
         self,
         prompt_dir: str,
         system_prompt_filename: str = 'system_prompt.j2',
+        version: str | None = None,
+        config: dict[str, Any] | None = None,
     ):
         if prompt_dir is None:
             raise ValueError('Prompt directory is not set')
 
         self.prompt_dir: str = prompt_dir
+        self.version: str | None = version
+        self.config: dict[str, Any] = config or {}
         self.env = Environment(loader=FileSystemLoader(prompt_dir))
         self.system_template: Template = self._load_template(system_prompt_filename)
         self.user_template: Template = self._load_template('user_prompt.j2')
@@ -102,6 +111,59 @@ class PromptManager:
         except FileNotFoundError:
             # Next step template is optional
             pass
+
+    @classmethod
+    def from_config(cls, config_path: str) -> 'PromptManager':
+        """Load PromptManager from a version configuration file.
+
+        Args:
+            config_path: Path to the YAML configuration file.
+
+        Returns:
+            Initialized PromptManager with the specified configuration.
+
+        Raises:
+            FileNotFoundError: If the config file is not found.
+            ValueError: If the config is invalid.
+        """
+        config_file = Path(config_path)
+        if not config_file.exists():
+            raise FileNotFoundError(f'Configuration file {config_path} not found')
+
+        with open(config_file, 'r') as f:
+            config = yaml.safe_load(f)
+
+        # Extract configuration
+        version = config.get('version', 'unknown')
+        templates_config = config.get('templates', {})
+        
+        # Determine prompt directory (same dir as config file)
+        prompt_dir = str(config_file.parent)
+        
+        # Get system prompt filename
+        system_prompt_filename = templates_config.get(
+            'system_template_file', 'system_prompt.j2'
+        )
+
+        return cls(
+            prompt_dir=prompt_dir,
+            system_prompt_filename=system_prompt_filename,
+            version=version,
+            config=config,
+        )
+
+    def get_version_info(self) -> dict[str, Any]:
+        """Get information about the current prompt version.
+
+        Returns:
+            Dictionary containing version, description, and feature flags.
+        """
+        return {
+            'version': self.version or 'unknown',
+            'description': self.config.get('description', ''),
+            'features': self.config.get('features', {}),
+            'metadata': self.config.get('metadata', {}),
+        }
 
     def _load_template(self, template_name: str) -> Template:
         """Load a template from the prompt directory.

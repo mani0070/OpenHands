@@ -1,0 +1,24 @@
+{% if observation %}
+<OBSERVATION>
+{{ observation }}
+</OBSERVATION>
+{% endif %}
+
+<STATE>
+{% if working_dir %}Working Directory: {{ working_dir }}{% endif %}
+{% if open_file %}Current File: {{ open_file }}{% endif %}
+{% if last_command %}Last Command: {{ last_command }}{% endif %}
+{% if last_exit_code is defined %}Exit Code: {{ last_exit_code }}{% endif %}
+{% if modified_files %}
+Modified Files:
+{% for file in modified_files %}
+  - {{ file }}
+{% endfor %}
+{% endif %}
+</STATE>
+
+{% if next_step_suggestion %}
+<SUGGESTION>
+{{ next_step_suggestion }}
+</SUGGESTION>
+{% endif %}

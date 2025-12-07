@@ -1,0 +1,63 @@
+📝 FORMAT ERROR
+
+Your action or response had formatting issues and could not be parsed correctly.
+
+<FORMAT_ERROR>
+{{ error_message }}
+</FORMAT_ERROR>
+
+<GUIDANCE>
+Format errors typically occur when:
+1. **Missing required tags** - Action tags like <execute_bash>, <execute_ipython>, etc.
+2. **Malformed XML/tags** - Unclosed tags, nested incorrectly, or typos
+3. **Invalid JSON** - Missing quotes, trailing commas, unescaped characters
+4. **Incorrect syntax** - Not following the expected structure or schema
+5. **Special characters** - Unescaped characters in strings (< > & " ')
+
+<FORMATTING_RULES>
+✓ Always wrap bash commands in <execute_bash> tags
+✓ Wrap Python code in <execute_ipython> tags  
+✓ Use <finish></finish> to indicate task completion
+✓ Escape special XML characters: &lt; &gt; &amp; &quot; &apos;
+✓ Ensure all tags are properly closed
+✓ Validate JSON with: echo '{}' | python -m json.tool
+✓ Check XML structure before submitting
+</FORMATTING_RULES>
+</GUIDANCE>
+
+<EXAMPLE>
+# ❌ Incorrect - missing tags:
+ls -la
+
+# ✓ Correct - properly wrapped:
+<execute_bash>
+ls -la
+</execute_bash>
+
+# ❌ Incorrect - unclosed tag:
+<execute_bash>
+echo "test"
+
+# ✓ Correct - closed tag:
+<execute_bash>
+echo "test"
+</execute_bash>
+
+# ❌ Incorrect - invalid JSON:
+{"key": "value",}
+
+# ✓ Correct - valid JSON:
+{"key": "value"}
+
+# ❌ Incorrect - unescaped special char:
+<execute_bash>
+echo "Value < 10"
+</execute_bash>
+
+# ✓ Correct - escaped or quoted:
+<execute_bash>
+echo "Value is less than 10"
+</execute_bash>
+</EXAMPLE>
+
+Please correct the formatting and try again.

@@ -1,0 +1,57 @@
+🚫 BLOCKED ACTION
+
+Your action was blocked for security or safety reasons.
+
+<BLOCKED_INFO>
+Action: {{ action }}
+Reason: {{ reason }}
+</BLOCKED_INFO>
+
+<GUIDANCE>
+Actions may be blocked due to:
+1. **Security constraints** - Attempting to access protected resources
+2. **Path restrictions** - Writing outside allowed directories
+3. **Dangerous operations** - Commands that could harm the system
+4. **Resource limits** - Exceeding memory, disk, or process limits
+5. **Permission issues** - Insufficient privileges for the operation
+
+<SAFE_ALTERNATIVES>
+{% if reason == 'path_restriction' %}
+✓ Work within the designated workspace directory
+✓ Use relative paths from the workspace root
+✓ Check current directory: pwd
+✓ Verify allowed paths in configuration
+{% elif reason == 'permission_denied' %}
+✓ Check file permissions: ls -l <file>
+✓ Verify you're in the correct directory
+✓ Use sudo only when explicitly required and safe
+✓ Consider alternative approach that doesn't require elevated privileges
+{% elif reason == 'dangerous_command' %}
+✓ Review command for potentially destructive operations
+✓ Use safer alternatives (e.g., rm -i instead of rm -rf)
+✓ Test on a single file/directory first
+✓ Create backup before destructive operations
+{% else %}
+✓ Review security policies and constraints
+✓ Find alternative, safer approach to achieve goal
+✓ Break down into smaller, safer steps
+✓ Request necessary permissions if absolutely needed
+{% endif %}
+</SAFE_ALTERNATIVES>
+</GUIDANCE>
+
+<EXAMPLE>
+# ❌ Blocked - writing outside workspace:
+echo "data" > /etc/system_file
+
+# ✓ Safe - writing within workspace:
+echo "data" > ./workspace/output_file
+
+# ❌ Blocked - dangerous recursive delete:
+rm -rf /*
+
+# ✓ Safe - targeted deletion with confirmation:
+rm -i ./specific_file.txt
+</EXAMPLE>
+
+Please modify your action to comply with security policies.

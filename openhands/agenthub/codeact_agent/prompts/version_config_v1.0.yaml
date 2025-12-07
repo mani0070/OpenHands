@@ -1,0 +1,48 @@
+# Prompt Version Configuration
+# This file defines prompt template versions for A/B testing and version management
+
+version: "1.0.0"
+description: "SWE-agent inspired prompts - Phase 2A/2B Implementation"
+created_date: "2025-12-07"
+status: "active"
+
+# Features enabled in this version
+features:
+  error_templates: true
+  state_tracking: true
+  demonstration_templates: true
+  instance_templates: true
+  next_step_templates: true
+
+# Template configuration
+templates:
+  system_template_file: "system_prompt.j2"
+  user_template_file: "user_prompt.j2"
+  additional_info_file: "additional_info.j2"
+  microagent_info_file: "microagent_info.j2"
+  
+  # SWE-agent style templates
+  instance_template_file: "instance_prompt.j2"
+  demonstration_template_file: "demonstration.j2"
+  next_step_template_file: "next_step.j2"
+  
+  # Error templates
+  error_templates:
+    syntax_error: "error_syntax.j2"
+    timeout_error: "error_timeout.j2"
+    blocked_action: "error_blocked.j2"
+    format_error: "error_format.j2"
+    default: "error_default.j2"
+
+# Optimization settings
+optimization:
+  token_budget: 8000
+  compress_observations: true
+  max_observation_length: 2000
+
+# Metadata for tracking
+metadata:
+  author: "AI Development Team"
+  jira_ticket: "AAIW-17"
+  phase: "2A/2B"
+  baseline_version: "0.9.0"

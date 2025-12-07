@@ -1,0 +1,44 @@
+⏱️ COMMAND TIMEOUT
+
+Your command exceeded the maximum execution time and was terminated.
+
+<TIMEOUT_INFO>
+Command: {{ command }}
+Timeout: {{ timeout }} seconds
+Status: Cancelled
+</TIMEOUT_INFO>
+
+<GUIDANCE>
+Long-running commands can indicate:
+1. **Infinite loops** - Check loop conditions and exit criteria
+2. **Blocking operations** - Waiting for input, network requests, or locks
+3. **Large data processing** - Consider chunking or streaming
+4. **Resource constraints** - System may be overloaded
+
+<STRATEGIES>
+✓ Add timeout parameter to command: `timeout 30s <command>`
+✓ Run in background if appropriate: `<command> &`
+✓ Check progress before full execution: use head/tail to test on small subset
+✓ Add progress indicators: tqdm, progress bars, or periodic prints
+✓ Optimize algorithm: reduce time complexity or use more efficient tools
+✓ Break into smaller steps: process in batches or chunks
+</STRATEGIES>
+</GUIDANCE>
+
+<EXAMPLE>
+# ❌ Risky - may run indefinitely:
+while true; do
+    process_data
+done
+
+# ✓ Better - with timeout and conditions:
+timeout 60s bash -c 'while [ condition ]; do process_data; done'
+
+# ❌ Risky - processing huge file at once:
+cat large_file.txt | complex_processing
+
+# ✓ Better - streaming with limits:
+head -n 1000 large_file.txt | complex_processing
+</EXAMPLE>
+
+Please optimize or restructure your command to complete within the time limit.

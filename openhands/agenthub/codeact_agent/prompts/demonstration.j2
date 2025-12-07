@@ -1,0 +1,19 @@
+{% if demonstrations %}
+<DEMONSTRATION>
+Here {{ "are examples" if demonstrations|length > 1 else "is an example" }} of how to solve similar tasks:
+
+{% for demo in demonstrations %}
+---
+**Example {{ loop.index }}**: {{ demo.description }}
+
+{{ demo.content }}
+
+{% if demo.outcome %}
+**Outcome**: {{ demo.outcome }}
+{% endif %}
+---
+{% endfor %}
+
+Use these examples as guidance for your approach, but adapt to the specific requirements of your current task.
+</DEMONSTRATION>
+{% endif %}
