@@ -75,16 +75,23 @@ class AgentStateTracker:
     def update_from_observation(self, observation) -> None:
         """Update state from command observation metadata."""
         from openhands.events.observation.commands import CmdOutputObservation
+        from openhands.core.logger import openhands_logger as logger
         
         if isinstance(observation, CmdOutputObservation):
             # Update working directory
             if observation.metadata.working_dir:
+                old_dir = self.working_dir
                 self.working_dir = observation.metadata.working_dir
+                if old_dir != self.working_dir:
+                    logger.debug(f'State: Working directory changed from {old_dir} to {self.working_dir}')
             
             # Update last command and exit code
             if observation.command:
                 self.last_command = observation.command
+                logger.debug(f'State: Last command updated to: {self.last_command}')
             self.last_exit_code = observation.metadata.exit_code
+            if observation.metadata.exit_code != 0:
+                logger.debug(f'State: Command failed with exit code {self.last_exit_code}')
             
             # Track file operations (simple heuristic)
             if any(cmd in observation.command.lower() for cmd in ['edit', 'write', 'touch', 'create']):
@@ -95,6 +102,12 @@ class AgentStateTracker:
                     if '/' in part or '.' in part:
                         if part not in self.modified_files:
                             self.modified_files.append(part)
+                            logger.debug(f'State: Tracked file modification: {part}')
+                            
+            # Keep modified files list reasonable size (last 10 files)
+            if len(self.modified_files) > 10:
+                removed = self.modified_files.pop(0)
+                logger.debug(f'State: Removed oldest tracked file: {removed}')
 
 
 class SWEAgent(Agent):
@@ -287,23 +300,27 @@ class SWEAgent(Agent):
         """Constructs the message history for the LLM conversation.
         
         Uses ConversationMemory to process events into properly formatted messages.
-        Future enhancements will add SWE-agent specific message formatting.
+        Injects state variables into the system prompt for state-aware reasoning.
         """
         if not self.prompt_manager:
             raise Exception('Prompt Manager not instantiated.')
+        
+        # Process recent observations to update state and detect errors
+        self._process_recent_observations(events)
+        
+        # Add state variables to prompt manager context for system prompt rendering
+        logger.debug(f'State tracker values: {self.state_tracker.to_dict()}')
 
         messages = self.conversation_memory.process_events(
             condensed_history=events,
             initial_user_action=initial_user_message,
             max_message_chars=self.llm.config.max_message_chars,
             vision_is_active=self.llm.vision_is_active(),
+            **self.state_tracker.to_dict(),  # Pass state variables to templates
         )
 
         if self.llm.is_caching_prompt_active():
             self.conversation_memory.apply_prompt_caching(messages)
-        
-        # Process recent observations to update state and detect errors
-        self._process_recent_observations(events)
 
         return messages
 

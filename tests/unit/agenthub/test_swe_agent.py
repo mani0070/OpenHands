@@ -2,6 +2,7 @@
 import pytest
 
 from openhands.agenthub.swe_agent.swe_agent import AgentStateTracker
+from openhands.core.config import OpenHandsConfig
 from openhands.events.observation.commands import (
     CmdOutputMetadata,
     CmdOutputObservation,
@@ -111,9 +112,10 @@ class TestSWEAgentErrorDetection:
         from openhands.core.config import AgentConfig
         from openhands.llm.llm_registry import LLMRegistry
         
-        config = AgentConfig()
-        llm_registry = LLMRegistry()
-        agent = SWEAgent(config, llm_registry)
+        agent_config = AgentConfig()
+        config = OpenHandsConfig()
+        llm_registry = LLMRegistry(config=config)
+        agent = SWEAgent(agent_config, llm_registry)
         
         metadata = CmdOutputMetadata(exit_code=2)
         observation = CmdOutputObservation(
@@ -131,9 +133,10 @@ class TestSWEAgentErrorDetection:
         from openhands.core.config import AgentConfig
         from openhands.llm.llm_registry import LLMRegistry
         
-        config = AgentConfig()
-        llm_registry = LLMRegistry()
-        agent = SWEAgent(config, llm_registry)
+        agent_config = AgentConfig()
+        config = OpenHandsConfig()
+        llm_registry = LLMRegistry(config=config)
+        agent = SWEAgent(agent_config, llm_registry)
         
         metadata = CmdOutputMetadata(exit_code=124)
         observation = CmdOutputObservation(
@@ -151,9 +154,10 @@ class TestSWEAgentErrorDetection:
         from openhands.core.config import AgentConfig
         from openhands.llm.llm_registry import LLMRegistry
         
-        config = AgentConfig()
-        llm_registry = LLMRegistry()
-        agent = SWEAgent(config, llm_registry)
+        agent_config = AgentConfig()
+        config = OpenHandsConfig()
+        llm_registry = LLMRegistry(config=config)
+        agent = SWEAgent(agent_config, llm_registry)
         
         metadata = CmdOutputMetadata(exit_code=1)
         observation = CmdOutputObservation(
@@ -171,9 +175,10 @@ class TestSWEAgentErrorDetection:
         from openhands.core.config import AgentConfig
         from openhands.llm.llm_registry import LLMRegistry
         
-        config = AgentConfig()
-        llm_registry = LLMRegistry()
-        agent = SWEAgent(config, llm_registry)
+        agent_config = AgentConfig()
+        config = OpenHandsConfig()
+        llm_registry = LLMRegistry(config=config)
+        agent = SWEAgent(agent_config, llm_registry)
         
         metadata = CmdOutputMetadata(exit_code=1)
         observation = CmdOutputObservation(
@@ -191,9 +196,10 @@ class TestSWEAgentErrorDetection:
         from openhands.core.config import AgentConfig
         from openhands.llm.llm_registry import LLMRegistry
         
-        config = AgentConfig()
-        llm_registry = LLMRegistry()
-        agent = SWEAgent(config, llm_registry)
+        agent_config = AgentConfig()
+        config = OpenHandsConfig()
+        llm_registry = LLMRegistry(config=config)
+        agent = SWEAgent(agent_config, llm_registry)
         
         metadata = CmdOutputMetadata(exit_code=0)
         observation = CmdOutputObservation(
@@ -214,9 +220,10 @@ class TestSWEAgentErrorDetection:
         from openhands.core.config import AgentConfig
         from openhands.llm.llm_registry import LLMRegistry
         
-        config = AgentConfig()
-        llm_registry = LLMRegistry()
-        agent = SWEAgent(config, llm_registry)
+        agent_config = AgentConfig()
+        config = OpenHandsConfig()
+        llm_registry = LLMRegistry(config=config)
+        agent = SWEAgent(agent_config, llm_registry)
         
         error_obs = ErrorObservation(content='Timeout: operation took too long')
         error_type = agent._detect_error_type_from_error(error_obs)
@@ -236,9 +243,10 @@ class TestSWEAgentIntegration:
         from openhands.core.config import AgentConfig
         from openhands.llm.llm_registry import LLMRegistry
         
-        config = AgentConfig()
-        llm_registry = LLMRegistry()
-        agent = SWEAgent(config, llm_registry)
+        agent_config = AgentConfig()
+        config = OpenHandsConfig()
+        llm_registry = LLMRegistry(config=config)
+        agent = SWEAgent(agent_config, llm_registry)
         
         assert agent.state_tracker is not None
         assert isinstance(agent.state_tracker, AgentStateTracker)
@@ -251,9 +259,10 @@ class TestSWEAgentIntegration:
         from openhands.core.config import AgentConfig
         from openhands.llm.llm_registry import LLMRegistry
         
-        config = AgentConfig()
-        llm_registry = LLMRegistry()
-        agent = SWEAgent(config, llm_registry)
+        agent_config = AgentConfig()
+        config = OpenHandsConfig()
+        llm_registry = LLMRegistry(config=config)
+        agent = SWEAgent(agent_config, llm_registry)
         
         # Modify state
         agent.state_tracker.working_dir = '/workspace'
@@ -267,3 +276,136 @@ class TestSWEAgentIntegration:
         assert agent.state_tracker.working_dir == ''
         assert agent.state_tracker.last_command == ''
         assert agent.state_tracker.modified_files == []
+
+
+class TestStatePersistence:
+    """Tests for state persistence across multiple agent steps."""
+
+    def test_state_persists_across_observations(self):
+        """Test that state persists across multiple observations."""
+        tracker = AgentStateTracker()
+        
+        # First observation
+        metadata1 = CmdOutputMetadata(exit_code=0, working_dir='/workspace')
+        obs1 = CmdOutputObservation(
+            content='file.py',
+            command='ls',
+            metadata=metadata1
+        )
+        tracker.update_from_observation(obs1)
+        
+        assert tracker.working_dir == '/workspace'
+        assert tracker.last_command == 'ls'
+        assert tracker.last_exit_code == 0
+        
+        # Second observation - state should persist and update
+        metadata2 = CmdOutputMetadata(exit_code=0, working_dir='/workspace/src')
+        obs2 = CmdOutputObservation(
+            content='def hello():\n    print("hello")',
+            command='cat file.py',
+            metadata=metadata2
+        )
+        tracker.update_from_observation(obs2)
+        
+        assert tracker.working_dir == '/workspace/src'
+        assert tracker.last_command == 'cat file.py'
+        assert tracker.last_exit_code == 0
+
+    def test_state_tracks_file_modifications(self):
+        """Test that state tracks file modifications across multiple commands."""
+        tracker = AgentStateTracker()
+        
+        # Edit first file
+        metadata1 = CmdOutputMetadata(exit_code=0, working_dir='/workspace')
+        obs1 = CmdOutputObservation(
+            content='File created',
+            command='touch file1.py',
+            metadata=metadata1
+        )
+        tracker.update_from_observation(obs1)
+        
+        assert 'file1.py' in tracker.modified_files
+        
+        # Edit second file
+        obs2 = CmdOutputObservation(
+            content='File written',
+            command='write file2.py',
+            metadata=metadata1
+        )
+        tracker.update_from_observation(obs2)
+        
+        assert 'file1.py' in tracker.modified_files
+        assert 'file2.py' in tracker.modified_files
+        assert len(tracker.modified_files) == 2
+
+    def test_state_handles_errors(self):
+        """Test that state correctly captures error exit codes."""
+        tracker = AgentStateTracker()
+        
+        # Successful command
+        metadata1 = CmdOutputMetadata(exit_code=0)
+        obs1 = CmdOutputObservation(
+            content='Success',
+            command='ls',
+            metadata=metadata1
+        )
+        tracker.update_from_observation(obs1)
+        assert tracker.last_exit_code == 0
+        
+        # Failed command
+        metadata2 = CmdOutputMetadata(exit_code=1)
+        obs2 = CmdOutputObservation(
+            content='Error: file not found',
+            command='cat nonexistent.py',
+            metadata=metadata2
+        )
+        tracker.update_from_observation(obs2)
+        
+        assert tracker.last_exit_code == 1
+        assert tracker.last_command == 'cat nonexistent.py'
+
+    def test_state_limits_modified_files_list(self):
+        """Test that modified files list is limited to 10 entries."""
+        tracker = AgentStateTracker()
+        metadata = CmdOutputMetadata(exit_code=0)
+        
+        # Create 15 file modifications
+        for i in range(15):
+            obs = CmdOutputObservation(
+                content=f'File {i} created',
+                command=f'touch file{i}.py',
+                metadata=metadata
+            )
+            tracker.update_from_observation(obs)
+        
+        # Should only keep last 10
+        assert len(tracker.modified_files) == 10
+        # First 5 files should be removed
+        assert 'file0.py' not in tracker.modified_files
+        assert 'file4.py' not in tracker.modified_files
+        # Last 10 files should be present
+        assert 'file5.py' in tracker.modified_files
+        assert 'file14.py' in tracker.modified_files
+
+    def test_state_to_dict_formatting(self):
+        """Test that state dictionary is properly formatted for template rendering."""
+        tracker = AgentStateTracker(
+            working_dir='/workspace/project',
+            open_file='/workspace/project/main.py',
+            last_command='python main.py',
+            last_exit_code=0,
+            modified_files=['main.py', 'utils.py', 'config.yaml']
+        )
+        
+        state_dict = tracker.to_dict()
+        
+        # Verify all keys present
+        assert 'working_dir' in state_dict
+        assert 'open_file' in state_dict
+        assert 'last_command' in state_dict
+        assert 'last_exit_code' in state_dict
+        assert 'modified_files' in state_dict
+        
+        # Verify formatting
+        assert state_dict['modified_files'] == 'main.py, utils.py, config.yaml'
+        assert isinstance(state_dict['last_exit_code'], int)

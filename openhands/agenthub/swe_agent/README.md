@@ -70,19 +70,19 @@ openhands/agenthub/swe_agent/
 ├── __init__.py              # Agent registration
 ├── swe_agent.py             # Main agent implementation (with state tracking)
 ├── prompts/                 # Prompt templates
-│   ├── system_prompt.j2     # ✅ Base system instructions
+│   ├── system_prompt.j2     # ✅ Base system instructions with state variables (Task 1 & 3)
 │   ├── error_syntax.j2      # ✅ Bash syntax errors (Task 2)
 │   ├── error_timeout.j2     # ✅ Command timeouts (Task 2)
 │   ├── error_blocked.j2     # ✅ Blocked/unsafe actions (Task 2)
 │   ├── error_format.j2      # ✅ Parsing/format errors (Task 2)
 │   ├── error_default.j2     # ✅ Generic error fallback (Task 2)
+│   ├── next_step.j2         # ✅ State-aware next step guidance (Task 3)
 │   ├── instance_prompt.j2   # ⏳ Problem-specific context (future)
-│   ├── next_step.j2         # ⏳ After successful actions (future)
 │   └── demonstration.j2     # ⏳ Example demonstrations (future)
 └── README.md                # This file
 ```
 
-## Current Status (Phase 2A - Tasks 1-2 Complete)
+## Current Status (Phase 2A - Tasks 1-3 Complete)
 
 ✅ **Completed:**
 - **Task 1**: Base agent structure created and registered
@@ -92,12 +92,20 @@ openhands/agenthub/swe_agent/
   - State tracking mechanism implemented (AgentStateTracker)
   - Error detection and enhancement integrated
   - Comprehensive test suite (19 tests)
+- **Task 3**: State tracking fully integrated
+  - State extraction from runtime observations
+  - State variables injected into prompt templates
+  - next_step.j2 template created with state awareness
+  - Debug logging for state changes
+  - State reset mechanism in reset() method
+  - State persistence tested across multiple steps (5 new tests)
+  - Total test suite: 33 tests passing
 
 ⏳ **In Progress (Next Tasks):**
-- Prompt templates refinement (Task 3)
-- Additional state tracking features (Task 4)
-- Integration testing (Task 5)
-- Performance validation (Task 6)
+- System and instance prompt refinement (Task 4)
+- Enhanced PromptManager integration (Task 5)
+- Side-by-side test infrastructure (Task 6)
+- Full testing and validation (Task 7)
 
 ## Prompt Templates
 

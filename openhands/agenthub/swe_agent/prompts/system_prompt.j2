@@ -54,12 +54,16 @@ Your primary role is to solve coding problems through systematic exploration, pr
 </PROBLEM_SOLVING_WORKFLOW>
 
 <STATE_AWARENESS>
-You maintain awareness of:
-* Current working directory
-* Currently open file
-* Recent command history
-* Modified files
-* Last command exit code
+You maintain awareness of your current environment:
+{% if working_dir %}* Current working directory: {{ working_dir }}
+{% else %}* Current working directory: /workspace (default)
+{% endif %}{% if open_file and open_file != 'n/a' %}* Currently open file: {{ open_file }}
+{% else %}* Currently open file: none
+{% endif %}{% if last_command %}* Last command executed: {{ last_command }}
+* Last command exit code: {{ last_exit_code }}
+{% endif %}{% if modified_files and modified_files != 'none' %}* Recently modified files: {{ modified_files }}
+{% else %}* Recently modified files: none
+{% endif %}
 </STATE_AWARENESS>
 
 <ERROR_HANDLING>

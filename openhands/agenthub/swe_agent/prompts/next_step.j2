@@ -1,0 +1,34 @@
+{# next_step.j2 - Template for guiding the agent's next action with state awareness #}
+
+<CURRENT_STATE>
+Working Directory: {{ working_dir if working_dir else '/workspace' }}
+{% if open_file and open_file != 'n/a' -%}
+Open File: {{ open_file }}
+{% else -%}
+Open File: none
+{% endif -%}
+{% if last_command -%}
+Last Command: {{ last_command }}
+Last Exit Code: {{ last_exit_code }}
+{% endif -%}
+{% if modified_files and modified_files != 'none' -%}
+Modified Files: {{ modified_files }}
+{% endif -%}
+</CURRENT_STATE>
+
+{% if observation -%}
+<LAST_OBSERVATION>
+{{ observation }}
+</LAST_OBSERVATION>
+
+{% endif -%}
+<NEXT_STEP_GUIDANCE>
+Based on your current state and the last observation:
+1. Verify the result of your last action
+2. Determine if you're making progress toward the goal
+3. Plan your next action carefully
+4. If you encounter errors, analyze them before retrying
+5. Use state awareness to avoid redundant actions
+</NEXT_STEP_GUIDANCE>
+
+What is your next action?
