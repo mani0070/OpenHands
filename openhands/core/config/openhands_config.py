@@ -128,6 +128,20 @@ class OpenHandsConfig(BaseModel):
         description="Git user email for commits made by the agent",
     )
 
+    # Trajectory logging configuration
+    trajectory_logging_enabled: bool = Field(
+        default=True,
+        description="Whether to enable trajectory logging for agent execution",
+    )
+    trajectory_db_path: str | None = Field(
+        default=None,
+        description="Path to SQLite database for trajectory logging. Defaults to ./logs/trajectories.db",
+    )
+    trajectory_log_llm_calls: bool = Field(
+        default=True,
+        description="Whether to log LLM calls in trajectories",
+    )
+
     defaults_dict: ClassVar[dict] = {}
 
     model_config = ConfigDict(extra="forbid")

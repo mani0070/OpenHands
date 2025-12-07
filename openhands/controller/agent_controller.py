@@ -29,7 +29,8 @@ from openhands.controller.replay import ReplayManager
 from openhands.controller.state.state import State
 from openhands.controller.state.state_tracker import StateTracker
 from openhands.controller.stuck import StuckDetector
-from openhands.core.config import AgentConfig, LLMConfig
+from openhands.core.config import AgentConfig, LLMConfig, OpenHandsConfig
+from openhands.logging.trajectory_logger import TrajectoryLogger
 from openhands.core.exceptions import (
     AgentStuckInLoopError,
     FunctionCallNotExistsError,
@@ -114,6 +115,7 @@ class AgentController:
     _pending_action_info: tuple[Action, float] | None = None  # (action, timestamp)
     _closed: bool = False
     _cached_first_user_message: MessageAction | None = None
+    trajectory_logger: TrajectoryLogger | None = None
 
     def __init__(
         self,
@@ -134,6 +136,7 @@ class AgentController:
         status_callback: Callable | None = None,
         replay_events: list[Event] | None = None,
         security_analyzer: 'SecurityAnalyzer | None' = None,
+        config: OpenHandsConfig | None = None,
     ):
         """Initializes a new instance of the AgentController class.
 
@@ -218,6 +221,21 @@ class AgentController:
                 logger.warning(f'Failed to initialize reflection module: {e}')
                 self.reflection_enabled = False
 
+        # Initialize trajectory logger
+        self.trajectory_logger = None
+        if config and config.trajectory_logging_enabled and not is_delegate:
+            try:
+                db_path = config.trajectory_db_path or './logs/trajectories.db'
+                self.trajectory_logger = TrajectoryLogger(
+                    db_path=db_path,
+                    session_id=self.id,
+                    user_id=user_id or 'unknown',
+                )
+                logger.info(f'Trajectory logger initialized at {db_path}')
+            except Exception as e:
+                logger.warning(f'Failed to initialize trajectory logger: {e}')
+                self.trajectory_logger = None
+
         # Add the system message to the event stream
         self._add_system_message()
 
@@ -287,6 +305,27 @@ class AgentController:
             logger.debug(f'System message: {preview}')
             self.event_stream.add_event(system_message, EventSource.AGENT)
 
+    def _get_initial_task_description(self) -> str:
+        """Extract the initial task description from the first user message."""
+        for event in self.event_stream.search_events(start_id=self.state.start_id):
+            if isinstance(event, MessageAction) and event.source == EventSource.USER:
+                return event.content
+        return 'No task description available'
+
+    def _get_exit_reason(self) -> str:
+        """Determine the reason for agent exit based on final state."""
+        state = self.state.agent_state
+        if state == AgentState.FINISHED:
+            return 'Task completed successfully'
+        elif state == AgentState.ERROR:
+            return self.state.last_error or 'Unknown error occurred'
+        elif state == AgentState.STOPPED:
+            return 'Agent stopped by user'
+        elif state == AgentState.REJECTED:
+            return 'Task rejected'
+        else:
+            return f'Agent exited with state: {state.value}'
+
     async def close(self, set_stop_state: bool = True) -> None:
         """Closes the agent controller, canceling any ongoing tasks and unsubscribing from the event stream.
 
@@ -294,6 +333,31 @@ class AgentController:
         """
         if set_stop_state:
             await self.set_agent_state_to(AgentState.STOPPED)
+
+        # Close trajectory logger and save final state
+        if self.trajectory_logger:
+            try:
+                # Log final state snapshot
+                self.trajectory_logger.log_state_snapshot(self.state, 'FINAL')
+                
+                # End trajectory with final state and metrics
+                exit_reason = self._get_exit_reason()
+                total_cost = 0.0
+                try:
+                    metrics = self.conversation_stats.get_combined_metrics()
+                    total_cost = metrics.accumulated_cost
+                except Exception:
+                    pass
+                
+                self.trajectory_logger.end_trajectory(
+                    final_state=self.state.agent_state.value,
+                    exit_reason=exit_reason,
+                    total_cost=total_cost,
+                )
+                self.trajectory_logger.close()
+                logger.info('Trajectory logging completed')
+            except Exception as e:
+                logger.warning(f'Failed to close trajectory logger: {e}')
 
         self.state_tracker.close(self.event_stream)
 
@@ -640,6 +704,14 @@ class AgentController:
 
     async def _handle_action(self, action: Action) -> None:
         """Handles an Action from the agent or delegate."""
+        # Log action in trajectory
+        if self.trajectory_logger and action._source == EventSource.AGENT:
+            try:
+                thought = getattr(action, 'thought', None)
+                self.trajectory_logger.log_action(action, thought)
+            except Exception as e:
+                logger.warning(f'Failed to log action in trajectory: {e}')
+
         if isinstance(action, ChangeAgentStateAction):
             await self.set_agent_state_to(action.agent_state)  # type: ignore
         elif isinstance(action, MessageAction):
@@ -671,6 +743,15 @@ class AgentController:
         Args:
             observation (observation): The observation to handle.
         """
+        # Log observation in trajectory
+        if self.trajectory_logger:
+            try:
+                # Link observation to causing action if available
+                action_id = getattr(observation, 'cause', None)
+                self.trajectory_logger.log_observation(observation, action_id)
+            except Exception as e:
+                logger.warning(f'Failed to log observation in trajectory: {e}')
+
         observation_to_print = copy.deepcopy(observation)
         if len(observation_to_print.content) > self.agent.llm.config.max_message_chars:
             observation_to_print.content = truncate_content(
@@ -812,6 +893,31 @@ class AgentController:
 
         # Store old state for control limits check
         old_state = self.state.agent_state
+
+        # Start trajectory logging when agent starts running (only once)
+        if (
+            self.trajectory_logger
+            and new_state == AgentState.RUNNING
+            and old_state != AgentState.RUNNING
+            and self.trajectory_logger.trajectory_id is None  # Only start once
+        ):
+            try:
+                # Get initial task description from first user message
+                task_description = self._get_initial_task_description()
+                metadata = {
+                    'agent_name': self.agent.name,
+                    'max_iterations': self._initial_max_iterations,
+                    'max_budget_per_task': self._initial_max_budget_per_task,
+                    'confirmation_mode': self.confirmation_mode,
+                }
+                self.trajectory_logger.start_trajectory(
+                    agent_name=self.agent.name,
+                    task_description=task_description,
+                    metadata=metadata,
+                )
+                logger.debug('Started trajectory logging')
+            except Exception as e:
+                logger.warning(f'Failed to start trajectory logging: {e}')
 
         # Update agent state BEFORE calling _reset() so _reset() sees the correct state
         self.state.agent_state = new_state
@@ -1011,6 +1117,18 @@ class AgentController:
             f'LEVEL {self.state.delegate_level} LOCAL STEP {self.state.get_local_step()} GLOBAL STEP {self.state.iteration_flag.current_value}',
             extra={'msg_type': 'STEP'},
         )
+
+        # Log step in trajectory
+        if self.trajectory_logger:
+            try:
+                self.trajectory_logger.log_step(
+                    step_number=self.state.get_local_step(),
+                    global_iteration=self.state.iteration_flag.current_value,
+                    agent_state=self.state.agent_state.value,
+                    delegate_level=self.state.delegate_level,
+                )
+            except Exception as e:
+                logger.warning(f'Failed to log step in trajectory: {e}')
 
         # Synchronize spend across all llm services with the budget flag
         self.state_tracker.sync_budget_flag_with_metrics()
