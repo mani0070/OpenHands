@@ -538,5 +538,40 @@ type = "noop"
 # Router to use for model selection
 # Available options:
 # - "noop_router" (default): No routing, always uses primary LLM
-# - "multimodal_router": A router that switches between primary and secondary models, depending on whether the input is multimodal or not
+# - "multimodal_router": Routes based on multimodal content (images)
+# - "task_based_router": Routes based on task complexity (planning, code, simple)
 #router_name = "noop_router"
+
+#############################################################################
+# Example: Task-Based Routing Configuration
+# Routes requests to different models based on task type for cost optimization
+#
+# Routing strategy:
+# - Planning tasks → Most capable model (e.g., Claude Opus)
+# - Code generation → Balanced model (e.g., Claude Sonnet)
+# - Simple queries → Cost-effective model (e.g., GPT-4o-mini, 100x cheaper!)
+#
+# Expected savings: 30-50% cost reduction if 50% of queries are simple
+#############################################################################
+
+# Example configuration for task-based routing:
+# Uncomment and configure the following sections to enable
+
+# [llm.planning_model]
+# model = "claude-3-opus-20240229"
+# api_key = "sk-ant-..."
+# for_routing = true
+
+# [llm.code_model]
+# model = "claude-sonnet-4-20250514"
+# api_key = "sk-ant-..."
+# for_routing = true
+
+# [llm.simple_model]
+# model = "gpt-4o-mini"
+# api_key = "sk-..."
+# for_routing = true
+
+# Enable task-based routing
+# [model_routing]
+# router_name = "task_based_router"

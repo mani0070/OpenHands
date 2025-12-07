@@ -8,6 +8,7 @@ class Cost(BaseModel):
     model: str
     cost: float
     timestamp: float = Field(default_factory=time.time)
+    task_type: str | None = Field(default=None)
 
 
 class ResponseLatency(BaseModel):
@@ -127,11 +128,11 @@ class Metrics:
             )
         return self._accumulated_token_usage
 
-    def add_cost(self, value: float) -> None:
+    def add_cost(self, value: float, task_type: str | None = None) -> None:
         if value < 0:
             raise ValueError('Added cost cannot be negative.')
         self._accumulated_cost += value
-        self._costs.append(Cost(cost=value, model=self.model_name))
+        self._costs.append(Cost(cost=value, model=self.model_name, task_type=task_type))
 
     def add_response_latency(self, value: float, response_id: str) -> None:
         self._response_latencies.append(
@@ -195,6 +196,44 @@ class Metrics:
             self.accumulated_token_usage + other.accumulated_token_usage
         )
 
+    def get_cost_by_task_type(self) -> dict[str, float]:
+        """Get costs aggregated by task type.
+
+        Returns:
+            dict: Dictionary mapping task type to total cost.
+                 Only includes costs that have task_type set.
+        """
+        result: dict[str, float] = {}
+        for cost in self._costs:
+            if cost.task_type:
+                result[cost.task_type] = result.get(cost.task_type, 0.0) + cost.cost
+        return result
+
+    def get_cost_breakdown(self) -> dict:
+        """Get detailed cost breakdown including by model and task type.
+
+        Returns:
+            dict: Dictionary with total cost, cost by model, and cost by task type.
+        """
+        cost_by_model: dict[str, float] = {}
+        cost_by_task_type: dict[str, float] = {}
+
+        for cost in self._costs:
+            # Aggregate by model
+            cost_by_model[cost.model] = cost_by_model.get(cost.model, 0.0) + cost.cost
+
+            # Aggregate by task type if available
+            if cost.task_type:
+                cost_by_task_type[cost.task_type] = (
+                    cost_by_task_type.get(cost.task_type, 0.0) + cost.cost
+                )
+
+        return {
+            'total_cost': self._accumulated_cost,
+            'cost_by_model': cost_by_model,
+            'cost_by_task_type': cost_by_task_type,
+        }
+
     def get(self) -> dict:
         """Return the metrics in a dictionary."""
         return {
@@ -206,6 +245,7 @@ class Metrics:
                 latency.model_dump() for latency in self._response_latencies
             ],
             'token_usages': [usage.model_dump() for usage in self._token_usages],
+            'cost_breakdown': self.get_cost_breakdown(),
         }
 
     def log(self) -> str:
