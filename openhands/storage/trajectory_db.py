@@ -13,14 +13,14 @@ SCHEMA_VERSION = 1
 
 class TrajectoryDatabase:
     """Manages SQLite database for trajectory storage.
-    
+
     This class provides a persistent storage layer for agent execution trajectories,
     enabling detailed analysis, debugging, and replay of agent behavior.
     """
 
     def __init__(self, db_path: str | Path):
         """Initialize database connection.
-        
+
         Args:
             db_path: Path to SQLite database file. Parent directories will be created
                     if they don't exist.
@@ -28,18 +28,18 @@ class TrajectoryDatabase:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._connection: sqlite3.Connection | None = None
-        logger.info(f"Initialized TrajectoryDatabase at {self.db_path}")
+        logger.info(f'Initialized TrajectoryDatabase at {self.db_path}')
 
     def initialize(self) -> None:
         """Create database and schema if it doesn't exist."""
         with self.get_connection() as conn:
             self._create_schema(conn)
-            logger.info("Database schema initialized")
+            logger.info('Database schema initialized')
 
     @contextmanager
     def get_connection(self) -> Generator[sqlite3.Connection, None, None]:
         """Context manager for database connections.
-        
+
         Yields:
             SQLite connection with row factory configured.
         """
@@ -51,12 +51,12 @@ class TrajectoryDatabase:
             )
             self._connection.row_factory = sqlite3.Row
             # Enable foreign key constraints
-            self._connection.execute("PRAGMA foreign_keys = ON")
+            self._connection.execute('PRAGMA foreign_keys = ON')
         yield self._connection
 
     def _create_schema(self, conn: sqlite3.Connection) -> None:
         """Execute schema creation SQL.
-        
+
         Args:
             conn: Database connection to execute schema on.
         """
@@ -71,7 +71,9 @@ class TrajectoryDatabase:
         """)
 
         # Check if schema already exists
-        cursor.execute("SELECT version FROM schema_version ORDER BY version DESC LIMIT 1")
+        cursor.execute(
+            'SELECT version FROM schema_version ORDER BY version DESC LIMIT 1'
+        )
         current_version = cursor.fetchone()
         if current_version and current_version[0] >= SCHEMA_VERSION:
             return
@@ -196,61 +198,62 @@ class TrajectoryDatabase:
 
         # Create indexes for common queries
         cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_trajectories_session ON trajectories(session_id)"
+            'CREATE INDEX IF NOT EXISTS idx_trajectories_session ON trajectories(session_id)'
         )
         cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_trajectories_user ON trajectories(user_id)"
+            'CREATE INDEX IF NOT EXISTS idx_trajectories_user ON trajectories(user_id)'
         )
         cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_trajectories_agent ON trajectories(agent_name)"
+            'CREATE INDEX IF NOT EXISTS idx_trajectories_agent ON trajectories(agent_name)'
         )
         cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_trajectories_state ON trajectories(final_state)"
+            'CREATE INDEX IF NOT EXISTS idx_trajectories_state ON trajectories(final_state)'
         )
         cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_trajectories_start_time ON trajectories(start_time)"
-        )
-
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_steps_trajectory ON trajectory_steps(trajectory_id)"
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_steps_number ON trajectory_steps(step_number)"
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_steps_timestamp ON trajectory_steps(timestamp)"
+            'CREATE INDEX IF NOT EXISTS idx_trajectories_start_time ON trajectories(start_time)'
         )
 
         cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_actions_step ON trajectory_actions(step_id)"
+            'CREATE INDEX IF NOT EXISTS idx_steps_trajectory ON trajectory_steps(trajectory_id)'
         )
         cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_actions_type ON trajectory_actions(action_type)"
+            'CREATE INDEX IF NOT EXISTS idx_steps_number ON trajectory_steps(step_number)'
         )
         cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_actions_event ON trajectory_actions(event_id)"
-        )
-
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_observations_step ON trajectory_observations(step_id)"
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_observations_action ON trajectory_observations(action_id)"
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_observations_type ON trajectory_observations(observation_type)"
+            'CREATE INDEX IF NOT EXISTS idx_steps_timestamp ON trajectory_steps(timestamp)'
         )
 
         cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_errors_trajectory ON trajectory_errors(trajectory_id)"
+            'CREATE INDEX IF NOT EXISTS idx_actions_step ON trajectory_actions(step_id)'
         )
         cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_errors_step ON trajectory_errors(step_id)"
+            'CREATE INDEX IF NOT EXISTS idx_actions_type ON trajectory_actions(action_type)'
+        )
+        cursor.execute(
+            'CREATE INDEX IF NOT EXISTS idx_actions_event ON trajectory_actions(event_id)'
+        )
+
+        cursor.execute(
+            'CREATE INDEX IF NOT EXISTS idx_observations_step ON trajectory_observations(step_id)'
+        )
+        cursor.execute(
+            'CREATE INDEX IF NOT EXISTS idx_observations_action ON trajectory_observations(action_id)'
+        )
+        cursor.execute(
+            'CREATE INDEX IF NOT EXISTS idx_observations_type ON trajectory_observations(observation_type)'
+        )
+
+        cursor.execute(
+            'CREATE INDEX IF NOT EXISTS idx_errors_trajectory ON trajectory_errors(trajectory_id)'
+        )
+        cursor.execute(
+            'CREATE INDEX IF NOT EXISTS idx_errors_step ON trajectory_errors(step_id)'
         )
 
         # Record schema version
         cursor.execute(
-            "INSERT OR REPLACE INTO schema_version (version) VALUES (?)", (SCHEMA_VERSION,)
+            'INSERT OR REPLACE INTO schema_version (version) VALUES (?)',
+            (SCHEMA_VERSION,),
         )
 
         conn.commit()
@@ -260,4 +263,4 @@ class TrajectoryDatabase:
         if self._connection:
             self._connection.close()
             self._connection = None
-            logger.info("Database connection closed")
+            logger.info('Database connection closed')

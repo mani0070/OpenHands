@@ -13,12 +13,12 @@ class TrajectoryExporter:
 
     def __init__(self, db_path: str):
         """Initialize exporter with database path.
-        
+
         Args:
             db_path: Path to the trajectory SQLite database.
         """
         self.db = TrajectoryDatabase(db_path)
-        logger.info(f"TrajectoryExporter initialized with database: {db_path}")
+        logger.info(f'TrajectoryExporter initialized with database: {db_path}')
 
     def export_trajectory(
         self,
@@ -29,7 +29,7 @@ class TrajectoryExporter:
         include_errors: bool = True,
     ) -> None:
         """Export a trajectory to JSON file.
-        
+
         Args:
             session_id: Session ID of the trajectory to export.
             output_path: Path where JSON file will be written.
@@ -37,8 +37,8 @@ class TrajectoryExporter:
             include_llm_calls: Whether to include LLM call metrics in export.
             include_errors: Whether to include error records in export.
         """
-        logger.info(f"Exporting trajectory {session_id} to {output_path}")
-        
+        logger.info(f'Exporting trajectory {session_id} to {output_path}')
+
         trajectory_data = self._build_trajectory_dict(
             session_id, include_state_snapshots, include_llm_calls, include_errors
         )
@@ -48,8 +48,8 @@ class TrajectoryExporter:
 
         with open(output_path, 'w') as f:
             json.dump(trajectory_data, f, indent=2, default=str)
-            
-        logger.info(f"Successfully exported trajectory to {output_path}")
+
+        logger.info(f'Successfully exported trajectory to {output_path}')
 
     def export_all_trajectories(
         self,
@@ -58,29 +58,29 @@ class TrajectoryExporter:
         include_llm_calls: bool = False,
     ) -> list[str]:
         """Export all trajectories to individual JSON files.
-        
+
         Args:
             output_dir: Directory where JSON files will be written.
             include_state_snapshots: Whether to include state snapshots in export.
             include_llm_calls: Whether to include LLM call metrics in export.
-            
+
         Returns:
             List of exported file paths.
         """
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
-        
+
         exported_files = []
-        
+
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT session_id FROM trajectories ORDER BY start_time")
+            cursor.execute('SELECT session_id FROM trajectories ORDER BY start_time')
             session_ids = [row[0] for row in cursor.fetchall()]
-            
-        logger.info(f"Exporting {len(session_ids)} trajectories to {output_dir}")
-        
+
+        logger.info(f'Exporting {len(session_ids)} trajectories to {output_dir}')
+
         for session_id in session_ids:
-            output_path = output_dir / f"{session_id}.json"
+            output_path = output_dir / f'{session_id}.json'
             try:
                 self.export_trajectory(
                     session_id,
@@ -90,9 +90,9 @@ class TrajectoryExporter:
                 )
                 exported_files.append(str(output_path))
             except Exception as e:
-                logger.error(f"Failed to export {session_id}: {e}", exc_info=True)
-                
-        logger.info(f"Exported {len(exported_files)} trajectories successfully")
+                logger.error(f'Failed to export {session_id}: {e}', exc_info=True)
+
+        logger.info(f'Exported {len(exported_files)} trajectories successfully')
         return exported_files
 
     def _build_trajectory_dict(
@@ -103,13 +103,13 @@ class TrajectoryExporter:
         include_errors: bool,
     ) -> dict[str, Any]:
         """Build the trajectory dictionary from database.
-        
+
         Args:
             session_id: Session ID to export.
             include_state_snapshots: Whether to include state snapshots.
             include_llm_calls: Whether to include LLM call data.
             include_errors: Whether to include error records.
-            
+
         Returns:
             Dictionary containing complete trajectory data.
         """
@@ -117,12 +117,12 @@ class TrajectoryExporter:
             # Get trajectory metadata
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT * FROM trajectories WHERE session_id = ?", (session_id,)
+                'SELECT * FROM trajectories WHERE session_id = ?', (session_id,)
             )
             traj = cursor.fetchone()
 
             if not traj:
-                raise ValueError(f"Trajectory not found: {session_id}")
+                raise ValueError(f'Trajectory not found: {session_id}')
 
             # Get all steps
             steps = []
@@ -134,11 +134,9 @@ class TrajectoryExporter:
             """,
                 (traj['id'],),
             )
-            
+
             for step_row in cursor.fetchall():
-                step_data = self._build_step_dict(
-                    conn, step_row, include_llm_calls
-                )
+                step_data = self._build_step_dict(conn, step_row, include_llm_calls)
                 steps.append(step_data)
 
             result = {
@@ -158,9 +156,7 @@ class TrajectoryExporter:
             }
 
             if include_state_snapshots:
-                result['state_snapshots'] = self._get_state_snapshots(
-                    conn, traj['id']
-                )
+                result['state_snapshots'] = self._get_state_snapshots(conn, traj['id'])
 
             if include_errors:
                 result['errors'] = self._get_errors(conn, traj['id'])
@@ -171,12 +167,12 @@ class TrajectoryExporter:
         self, conn, step_row, include_llm_calls: bool
     ) -> dict[str, Any]:
         """Build step dictionary with actions and observations.
-        
+
         Args:
             conn: Database connection.
             step_row: Row from trajectory_steps table.
             include_llm_calls: Whether to include LLM call data.
-            
+
         Returns:
             Dictionary containing step data.
         """
@@ -193,7 +189,7 @@ class TrajectoryExporter:
         """,
             (step_id,),
         )
-        
+
         for action_row in cursor.fetchall():
             action_dict = {
                 'event_id': action_row['event_id'],
@@ -216,7 +212,7 @@ class TrajectoryExporter:
         """,
             (step_id,),
         )
-        
+
         for obs_row in cursor.fetchall():
             obs_dict = {
                 'event_id': obs_row['event_id'],
@@ -250,18 +246,20 @@ class TrajectoryExporter:
             """,
                 (step_id,),
             )
-            
+
             llm_calls = []
             for llm_row in cursor.fetchall():
-                llm_calls.append({
-                    'model_name': llm_row['model_name'],
-                    'prompt_tokens': llm_row['prompt_tokens'],
-                    'completion_tokens': llm_row['completion_tokens'],
-                    'total_tokens': llm_row['total_tokens'],
-                    'cost': llm_row['cost'],
-                    'latency_ms': llm_row['latency_ms'],
-                    'timestamp': llm_row['timestamp'],
-                })
+                llm_calls.append(
+                    {
+                        'model_name': llm_row['model_name'],
+                        'prompt_tokens': llm_row['prompt_tokens'],
+                        'completion_tokens': llm_row['completion_tokens'],
+                        'total_tokens': llm_row['total_tokens'],
+                        'cost': llm_row['cost'],
+                        'latency_ms': llm_row['latency_ms'],
+                        'timestamp': llm_row['timestamp'],
+                    }
+                )
             if llm_calls:
                 step_dict['llm_calls'] = llm_calls
 
@@ -269,11 +267,11 @@ class TrajectoryExporter:
 
     def _get_state_snapshots(self, conn, trajectory_id: int) -> list[dict[str, Any]]:
         """Get state snapshots for a trajectory.
-        
+
         Args:
             conn: Database connection.
             trajectory_id: ID of the trajectory.
-            
+
         Returns:
             List of state snapshot dictionaries.
         """
@@ -286,25 +284,27 @@ class TrajectoryExporter:
         """,
             (trajectory_id,),
         )
-        
+
         snapshots = []
         for row in cursor.fetchall():
-            snapshots.append({
-                'snapshot_type': row['snapshot_type'],
-                'state_data': json.loads(row['state_data']),
-                'history_length': row['history_length'],
-                'metrics': json.loads(row['metrics']) if row['metrics'] else None,
-                'timestamp': row['timestamp'],
-            })
+            snapshots.append(
+                {
+                    'snapshot_type': row['snapshot_type'],
+                    'state_data': json.loads(row['state_data']),
+                    'history_length': row['history_length'],
+                    'metrics': json.loads(row['metrics']) if row['metrics'] else None,
+                    'timestamp': row['timestamp'],
+                }
+            )
         return snapshots
 
     def _get_errors(self, conn, trajectory_id: int) -> list[dict[str, Any]]:
         """Get errors for a trajectory.
-        
+
         Args:
             conn: Database connection.
             trajectory_id: ID of the trajectory.
-            
+
         Returns:
             List of error dictionaries.
         """
@@ -317,7 +317,7 @@ class TrajectoryExporter:
         """,
             (trajectory_id,),
         )
-        
+
         errors = []
         for row in cursor.fetchall():
             error_dict = {
@@ -335,10 +335,10 @@ class TrajectoryExporter:
 
     def get_trajectory_summary(self, session_id: str) -> dict[str, Any]:
         """Get a summary of a trajectory without full details.
-        
+
         Args:
             session_id: Session ID of the trajectory.
-            
+
         Returns:
             Dictionary containing trajectory summary.
         """
@@ -346,7 +346,7 @@ class TrajectoryExporter:
             cursor = conn.cursor()
             cursor.execute(
                 """
-                SELECT 
+                SELECT
                     session_id, agent_name, task_description,
                     start_time, end_time, final_state, exit_reason,
                     total_steps, total_actions, total_cost
@@ -355,11 +355,11 @@ class TrajectoryExporter:
             """,
                 (session_id,),
             )
-            
+
             row = cursor.fetchone()
             if not row:
-                raise ValueError(f"Trajectory not found: {session_id}")
-                
+                raise ValueError(f'Trajectory not found: {session_id}')
+
             return dict(row)
 
     def list_trajectories(
@@ -369,20 +369,20 @@ class TrajectoryExporter:
         limit: int | None = None,
     ) -> list[dict[str, Any]]:
         """List trajectories with optional filtering.
-        
+
         Args:
             agent_name: Filter by agent name.
             final_state: Filter by final state.
             limit: Maximum number of results to return.
-            
+
         Returns:
             List of trajectory summary dictionaries.
         """
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
-            
+
             query = """
-                SELECT 
+                SELECT
                     session_id, agent_name, task_description,
                     start_time, end_time, final_state,
                     total_steps, total_actions, total_cost
@@ -390,21 +390,21 @@ class TrajectoryExporter:
                 WHERE 1=1
             """
             params = []
-            
+
             if agent_name:
-                query += " AND agent_name = ?"
+                query += ' AND agent_name = ?'
                 params.append(agent_name)
-                
+
             if final_state:
-                query += " AND final_state = ?"
+                query += ' AND final_state = ?'
                 params.append(final_state)
-                
-            query += " ORDER BY start_time DESC"
-            
+
+            query += ' ORDER BY start_time DESC'
+
             if limit:
-                query += " LIMIT ?"
+                query += ' LIMIT ?'
                 params.append(limit)
-                
+
             cursor.execute(query, params)
-            
+
             return [dict(row) for row in cursor.fetchall()]

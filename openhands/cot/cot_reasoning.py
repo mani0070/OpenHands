@@ -382,11 +382,15 @@ class CoTReasoningModule:
                 )
             )
 
-        return steps if steps else [
-            CoTStep(
-                step_number=1,
-                reasoning=thought,
-                conclusion='',
-                confidence=0.7,
-            )
-        ]
+        return (
+            steps
+            if steps
+            else [
+                CoTStep(
+                    step_number=1,
+                    reasoning=thought,
+                    conclusion='',
+                    confidence=0.7,
+                )
+            ]
+        )

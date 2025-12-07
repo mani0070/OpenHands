@@ -7,7 +7,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from openhands.core.logger import openhands_logger as logger
-from openhands.events.observation import ErrorObservation, Observation
+from openhands.events.observation import Observation
 from openhands.events.observation.commands import CmdOutputObservation
 from openhands.reflection.failure_detector import (
     FailureAnalysis,
@@ -68,9 +68,7 @@ class ExplorationHint(BaseModel):
     search_space: list[str] = Field(
         default_factory=list, description='What dimensions to explore'
     )
-    constraints: list[str] = Field(
-        default_factory=list, description='What to avoid'
-    )
+    constraints: list[str] = Field(default_factory=list, description='What to avoid')
     priority_order: list[str] = Field(
         default_factory=list, description='What to try first'
     )
@@ -93,7 +91,8 @@ class EnhancedFailureAnalysis(BaseModel):
     enhanced_type: EnhancedFailureType
     exploration_hint: ExplorationHint = Field(default_factory=ExplorationHint)
     failure_context: dict[str, Any] = Field(
-        default_factory=dict, description='Parsed context (e.g., file path, command args)'
+        default_factory=dict,
+        description='Parsed context (e.g., file path, command args)',
     )
     similar_past_failures: list[str] = Field(
         default_factory=list, description='IDs of similar failures'
@@ -333,9 +332,7 @@ class EnhancedFailureDetector(FailureDetector):
 
         # Extract file paths
         if 'FILE' in failure_type.value.upper():
-            path_match = re.search(
-                r'[\'"]?([/\w\-_.]+\.[a-zA-Z]+)[\'"]?', content
-            )
+            path_match = re.search(r'[\'"]?([/\w\-_.]+\.[a-zA-Z]+)[\'"]?', content)
             if path_match:
                 context['file_path'] = path_match.group(1)
                 context['file_dir'] = '/'.join(path_match.group(1).split('/')[:-1])
@@ -354,9 +351,7 @@ class EnhancedFailureDetector(FailureDetector):
 
         # Extract module/package names for imports
         if 'DEPENDENCY' in failure_type.value.upper():
-            module_match = re.search(
-                r"No module named ['\"]([^'\"]+)['\"]", content
-            )
+            module_match = re.search(r"No module named ['\"]([^'\"]+)['\"]", content)
             if module_match:
                 context['module_name'] = module_match.group(1)
             else:
@@ -535,10 +530,10 @@ class EnhancedFailureDetector(FailureDetector):
 
         # Add relevant context to signature
         if 'command_name' in context:
-            signature_parts.append(f"cmd:{context['command_name']}")
+            signature_parts.append(f'cmd:{context["command_name"]}')
         if 'file_name' in context:
-            signature_parts.append(f"file:{context['file_name']}")
+            signature_parts.append(f'file:{context["file_name"]}')
         if 'module_name' in context:
-            signature_parts.append(f"module:{context['module_name']}")
+            signature_parts.append(f'module:{context["module_name"]}')
 
         return '|'.join(signature_parts)

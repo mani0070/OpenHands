@@ -6,7 +6,6 @@ It supports instance-based assignment, metrics collection, and comparative analy
 
 import hashlib
 import json
-import os
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -97,9 +96,7 @@ class ABTestManager:
             return 'control', self.control_manager
 
         # Use consistent hashing for deterministic assignment
-        hash_value = int(
-            hashlib.md5(instance_id.encode()).hexdigest(), 16
-        ) % 100
+        hash_value = int(hashlib.md5(instance_id.encode()).hexdigest(), 16) % 100
 
         if hash_value < self.config.allocation_percent:
             return 'treatment', self.treatment_manager
@@ -136,7 +133,7 @@ class ABTestManager:
 
             count = len(results)
             successes = sum(1 for r in results if r.success)
-            
+
             return {
                 'count': count,
                 'success_rate': successes / count if count > 0 else 0.0,
@@ -155,23 +152,37 @@ class ABTestManager:
             improvements = {
                 'success_rate': (
                     (treatment_stats['success_rate'] - control_stats['success_rate'])
-                    / control_stats['success_rate'] * 100
-                    if control_stats['success_rate'] > 0 else 0.0
+                    / control_stats['success_rate']
+                    * 100
+                    if control_stats['success_rate'] > 0
+                    else 0.0
                 ),
                 'completion_time': (
-                    (control_stats['avg_completion_time'] - treatment_stats['avg_completion_time'])
-                    / control_stats['avg_completion_time'] * 100
-                    if control_stats['avg_completion_time'] > 0 else 0.0
+                    (
+                        control_stats['avg_completion_time']
+                        - treatment_stats['avg_completion_time']
+                    )
+                    / control_stats['avg_completion_time']
+                    * 100
+                    if control_stats['avg_completion_time'] > 0
+                    else 0.0
                 ),
                 'tool_calls': (
-                    (control_stats['avg_tool_calls'] - treatment_stats['avg_tool_calls'])
-                    / control_stats['avg_tool_calls'] * 100
-                    if control_stats['avg_tool_calls'] > 0 else 0.0
+                    (
+                        control_stats['avg_tool_calls']
+                        - treatment_stats['avg_tool_calls']
+                    )
+                    / control_stats['avg_tool_calls']
+                    * 100
+                    if control_stats['avg_tool_calls'] > 0
+                    else 0.0
                 ),
                 'errors': (
                     (control_stats['avg_errors'] - treatment_stats['avg_errors'])
-                    / control_stats['avg_errors'] * 100
-                    if control_stats['avg_errors'] > 0 else 0.0
+                    / control_stats['avg_errors']
+                    * 100
+                    if control_stats['avg_errors'] > 0
+                    else 0.0
                 ),
             }
 

@@ -1,7 +1,6 @@
 """Main trajectory logging class for recording agent execution."""
 
 import json
-import traceback
 from datetime import datetime
 from typing import Any
 
@@ -14,7 +13,7 @@ from openhands.storage.trajectory_db import TrajectoryDatabase
 
 class TrajectoryLogger:
     """Logs agent execution trajectories to SQLite database.
-    
+
     This class provides a high-level interface for logging complete agent execution
     trajectories including actions, observations, state changes, and metrics.
     """
@@ -23,7 +22,7 @@ class TrajectoryLogger:
         self, db_path: str, session_id: str, user_id: str | None = None
     ) -> None:
         """Initialize trajectory logger.
-        
+
         Args:
             db_path: Path to SQLite database file.
             session_id: Unique identifier for this trajectory session.
@@ -38,7 +37,7 @@ class TrajectoryLogger:
         self.step_counter = 0
         self._last_action_id: int | None = None
         logger.info(
-            f"TrajectoryLogger initialized for session {session_id}",
+            f'TrajectoryLogger initialized for session {session_id}',
             extra={'session_id': session_id},
         )
 
@@ -49,12 +48,12 @@ class TrajectoryLogger:
         metadata: dict | None = None,
     ) -> int:
         """Start logging a new trajectory.
-        
+
         Args:
             agent_name: Name of the agent executing the task.
             task_description: Description of the task being performed.
             metadata: Optional metadata dictionary (config, environment, etc.).
-            
+
         Returns:
             ID of the created trajectory record.
         """
@@ -80,12 +79,12 @@ class TrajectoryLogger:
                 self.trajectory_id = cursor.lastrowid
                 conn.commit()
                 logger.info(
-                    f"Started trajectory {self.trajectory_id} for agent {agent_name}",
+                    f'Started trajectory {self.trajectory_id} for agent {agent_name}',
                     extra={'trajectory_id': self.trajectory_id, 'agent': agent_name},
                 )
                 return self.trajectory_id
         except Exception as e:
-            logger.error(f"Failed to start trajectory: {e}", exc_info=True)
+            logger.error(f'Failed to start trajectory: {e}', exc_info=True)
             raise
 
     def log_step(
@@ -96,18 +95,18 @@ class TrajectoryLogger:
         delegate_level: int = 0,
     ) -> int:
         """Log a new step in the trajectory.
-        
+
         Args:
             step_number: Local step number for this agent.
             global_iteration: Global iteration count across all agents.
             agent_state: Current agent state (e.g., 'RUNNING', 'AWAITING_USER_INPUT').
             delegate_level: Nesting level for delegate agents.
-            
+
         Returns:
             ID of the created step record.
         """
         if not self.trajectory_id:
-            raise ValueError("Trajectory not started. Call start_trajectory() first.")
+            raise ValueError('Trajectory not started. Call start_trajectory() first.')
 
         try:
             with self.db.get_connection() as conn:
@@ -132,7 +131,7 @@ class TrajectoryLogger:
                 self.step_counter += 1
                 conn.commit()
                 logger.debug(
-                    f"Logged step {step_number} (id={self.current_step_id})",
+                    f'Logged step {step_number} (id={self.current_step_id})',
                     extra={
                         'step_id': self.current_step_id,
                         'step_number': step_number,
@@ -140,23 +139,21 @@ class TrajectoryLogger:
                 )
                 return self.current_step_id
         except Exception as e:
-            logger.error(f"Failed to log step: {e}", exc_info=True)
+            logger.error(f'Failed to log step: {e}', exc_info=True)
             raise
 
-    def log_action(
-        self, action: Action, thought: str | None = None
-    ) -> int | None:
+    def log_action(self, action: Action, thought: str | None = None) -> int | None:
         """Log an action taken by the agent.
-        
+
         Args:
             action: The action object to log.
             thought: Optional agent reasoning/thought process.
-            
+
         Returns:
             ID of the created action record, or None if logging failed.
         """
         if not self.current_step_id:
-            logger.warning("No active step, cannot log action")
+            logger.warning('No active step, cannot log action')
             return None
 
         try:
@@ -185,7 +182,9 @@ class TrajectoryLogger:
                         action.id if hasattr(action, 'id') else -1,
                         type(action).__name__,
                         json.dumps(action_dict),
-                        action.source.value if hasattr(action, 'source') and action.source else 'unknown',
+                        action.source.value
+                        if hasattr(action, 'source') and action.source
+                        else 'unknown',
                         thought,
                         datetime.now(),
                     ),
@@ -194,28 +193,31 @@ class TrajectoryLogger:
                 self._last_action_id = action_id
                 conn.commit()
                 logger.debug(
-                    f"Logged action {type(action).__name__} (id={action_id})",
-                    extra={'action_id': action_id, 'action_type': type(action).__name__},
+                    f'Logged action {type(action).__name__} (id={action_id})',
+                    extra={
+                        'action_id': action_id,
+                        'action_type': type(action).__name__,
+                    },
                 )
                 return action_id
         except Exception as e:
-            logger.error(f"Failed to log action: {e}", exc_info=True)
+            logger.error(f'Failed to log action: {e}', exc_info=True)
             return None
 
     def log_observation(
         self, observation: Observation, action_id: int | None = None
     ) -> int | None:
         """Log an observation from the environment.
-        
+
         Args:
             observation: The observation object to log.
             action_id: Optional ID of the action that caused this observation.
-            
+
         Returns:
             ID of the created observation record, or None if logging failed.
         """
         if not self.current_step_id:
-            logger.warning("No active step, cannot log observation")
+            logger.warning('No active step, cannot log observation')
             return None
 
         try:
@@ -224,7 +226,7 @@ class TrajectoryLogger:
             if hasattr(observation, 'content'):
                 content = observation.content
                 if content and len(str(content)) > 10000:
-                    content = str(content)[:10000] + "... (truncated)"
+                    content = str(content)[:10000] + '... (truncated)'
 
             exit_code = getattr(observation, 'exit_code', None)
 
@@ -239,7 +241,7 @@ class TrajectoryLogger:
                     except (TypeError, ValueError):
                         # Convert to string for non-serializable objects
                         if key == 'content' and value and len(str(value)) > 10000:
-                            obs_dict[key] = str(value)[:10000] + "... (truncated)"
+                            obs_dict[key] = str(value)[:10000] + '... (truncated)'
                         else:
                             obs_dict[key] = str(value)
 
@@ -270,7 +272,7 @@ class TrajectoryLogger:
                 obs_id = cursor.lastrowid
                 conn.commit()
                 logger.debug(
-                    f"Logged observation {type(observation).__name__} (id={obs_id})",
+                    f'Logged observation {type(observation).__name__} (id={obs_id})',
                     extra={
                         'observation_id': obs_id,
                         'observation_type': type(observation).__name__,
@@ -278,23 +280,23 @@ class TrajectoryLogger:
                 )
                 return obs_id
         except Exception as e:
-            logger.error(f"Failed to log observation: {e}", exc_info=True)
+            logger.error(f'Failed to log observation: {e}', exc_info=True)
             return None
 
     def log_state_snapshot(
         self, state: State, snapshot_type: str = 'CHECKPOINT'
     ) -> int | None:
         """Log a snapshot of the agent state.
-        
+
         Args:
             state: The agent state object to snapshot.
             snapshot_type: Type of snapshot ('INITIAL', 'CHECKPOINT', 'FINAL', 'ERROR').
-            
+
         Returns:
             ID of the created snapshot record, or None if logging failed.
         """
         if not self.trajectory_id:
-            logger.warning("Trajectory not started, cannot log state snapshot")
+            logger.warning('Trajectory not started, cannot log state snapshot')
             return None
 
         try:
@@ -310,7 +312,9 @@ class TrajectoryLogger:
 
             # Build state data
             state_data = {
-                'agent_state': state.agent_state.value if hasattr(state.agent_state, 'value') else str(state.agent_state),
+                'agent_state': state.agent_state.value
+                if hasattr(state.agent_state, 'value')
+                else str(state.agent_state),
                 'delegate_level': state.delegate_level,
                 'iteration': state.iteration_flag.current_value,
                 'max_iterations': state.iteration_flag.max_value,
@@ -338,12 +342,12 @@ class TrajectoryLogger:
                 snapshot_id = cursor.lastrowid
                 conn.commit()
                 logger.debug(
-                    f"Logged state snapshot {snapshot_type} (id={snapshot_id})",
+                    f'Logged state snapshot {snapshot_type} (id={snapshot_id})',
                     extra={'snapshot_id': snapshot_id, 'type': snapshot_type},
                 )
                 return snapshot_id
         except Exception as e:
-            logger.error(f"Failed to log state snapshot: {e}", exc_info=True)
+            logger.error(f'Failed to log state snapshot: {e}', exc_info=True)
             return None
 
     def log_llm_call(
@@ -353,12 +357,12 @@ class TrajectoryLogger:
         action_id: int | None = None,
     ) -> int | None:
         """Log LLM API call metrics.
-        
+
         Args:
             model_name: Name of the LLM model used.
             metrics: Metrics object containing token usage and cost information.
             action_id: Optional ID of the action associated with this LLM call.
-            
+
         Returns:
             ID of the created LLM call record, or None if logging failed.
         """
@@ -391,12 +395,12 @@ class TrajectoryLogger:
                 llm_call_id = cursor.lastrowid
                 conn.commit()
                 logger.debug(
-                    f"Logged LLM call for {model_name} (id={llm_call_id})",
+                    f'Logged LLM call for {model_name} (id={llm_call_id})',
                     extra={'llm_call_id': llm_call_id, 'model': model_name},
                 )
                 return llm_call_id
         except Exception as e:
-            logger.error(f"Failed to log LLM call: {e}", exc_info=True)
+            logger.error(f'Failed to log LLM call: {e}', exc_info=True)
             return None
 
     def log_error(
@@ -408,14 +412,14 @@ class TrajectoryLogger:
         recovery_successful: bool | None = None,
     ) -> int | None:
         """Log an error that occurred during execution.
-        
+
         Args:
             error_type: Type/class name of the error.
             error_message: Error message text.
             stack_trace: Optional full stack trace.
             recovery_attempted: Whether recovery was attempted.
             recovery_successful: Whether recovery succeeded (if attempted).
-            
+
         Returns:
             ID of the created error record, or None if logging failed.
         """
@@ -439,19 +443,21 @@ class TrajectoryLogger:
                         error_message,
                         stack_trace,
                         1 if recovery_attempted else 0,
-                        1 if recovery_successful else (0 if recovery_successful is False else None),
+                        1
+                        if recovery_successful
+                        else (0 if recovery_successful is False else None),
                         datetime.now(),
                     ),
                 )
                 error_id = cursor.lastrowid
                 conn.commit()
                 logger.debug(
-                    f"Logged error {error_type} (id={error_id})",
+                    f'Logged error {error_type} (id={error_id})',
                     extra={'error_id': error_id, 'error_type': error_type},
                 )
                 return error_id
         except Exception as e:
-            logger.error(f"Failed to log error: {e}", exc_info=True)
+            logger.error(f'Failed to log error: {e}', exc_info=True)
             return None
 
     def end_trajectory(
@@ -461,20 +467,20 @@ class TrajectoryLogger:
         total_cost: float = 0.0,
     ) -> None:
         """Mark trajectory as complete.
-        
+
         Args:
             final_state: Final agent state ('FINISHED', 'ERROR', 'STOPPED', etc.).
             exit_reason: Optional reason for exit.
             total_cost: Total cost of the trajectory execution.
         """
         if not self.trajectory_id:
-            logger.warning("Trajectory not started, cannot end")
+            logger.warning('Trajectory not started, cannot end')
             return
 
         try:
             with self.db.get_connection() as conn:
                 cursor = conn.cursor()
-                
+
                 # Count total actions
                 cursor.execute(
                     """
@@ -486,7 +492,7 @@ class TrajectoryLogger:
                     (self.trajectory_id,),
                 )
                 total_actions = cursor.fetchone()[0]
-                
+
                 cursor.execute(
                     """
                     UPDATE trajectories
@@ -510,7 +516,7 @@ class TrajectoryLogger:
                 )
                 conn.commit()
                 logger.info(
-                    f"Ended trajectory {self.trajectory_id} with state {final_state}",
+                    f'Ended trajectory {self.trajectory_id} with state {final_state}',
                     extra={
                         'trajectory_id': self.trajectory_id,
                         'final_state': final_state,
@@ -518,7 +524,7 @@ class TrajectoryLogger:
                     },
                 )
         except Exception as e:
-            logger.error(f"Failed to end trajectory: {e}", exc_info=True)
+            logger.error(f'Failed to end trajectory: {e}', exc_info=True)
 
     def close(self) -> None:
         """Close database connection."""

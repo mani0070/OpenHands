@@ -231,10 +231,10 @@ class AgentController:
         if self.fireact_enabled:
             try:
                 # Import here to avoid circular dependency
-                from openhands.fireact.fireact_module import FireActModule
                 from openhands.fireact.enhanced_stuck_detector import (
                     EnhancedStuckDetector,
                 )
+                from openhands.fireact.fireact_module import FireActModule
 
                 self.fireact_module = FireActModule(
                     llm=agent.llm,
@@ -371,7 +371,7 @@ class AgentController:
             try:
                 # Log final state snapshot
                 self.trajectory_logger.log_state_snapshot(self.state, 'FINAL')
-                
+
                 # End trajectory with final state and metrics
                 exit_reason = self._get_exit_reason()
                 total_cost = 0.0
@@ -380,7 +380,7 @@ class AgentController:
                     total_cost = metrics.accumulated_cost
                 except Exception:
                     pass
-                
+
                 self.trajectory_logger.end_trajectory(
                     final_state=self.state.agent_state.value,
                     exit_reason=exit_reason,
@@ -467,7 +467,7 @@ class AgentController:
             # Check if stuck or reflection triggered
             if result.get('stuck', False):
                 logger.warning(
-                    f"FireAct exploration stuck: {result.get('stuck_reason', 'unknown')}"
+                    f'FireAct exploration stuck: {result.get("stuck_reason", "unknown")}'
                 )
                 # Let reflection take over
                 return None
@@ -485,23 +485,23 @@ class AgentController:
 
             # Log exploration attempt
             logger.info(
-                f"🔥 FireAct selected candidate: {selected_candidate.description} "
-                f"(dimension: {selected_candidate.dimension.value})"
+                f'🔥 FireAct selected candidate: {selected_candidate.description} '
+                f'(dimension: {selected_candidate.dimension.value})'
             )
 
             # Create a recovery action suggestion for the agent
             recovery_suggestion = (
-                f"FireAct Exploration Suggestion ({selected_candidate.dimension.value}):\n"
-                f"{selected_candidate.description}\n\n"
-                f"Rationale: {selected_candidate.rationale}\n"
+                f'FireAct Exploration Suggestion ({selected_candidate.dimension.value}):\n'
+                f'{selected_candidate.description}\n\n'
+                f'Rationale: {selected_candidate.rationale}\n'
             )
 
             if selected_candidate.suggested_actions:
-                recovery_suggestion += "\nSuggested actions:\n"
+                recovery_suggestion += '\nSuggested actions:\n'
                 for i, action_text in enumerate(
                     selected_candidate.suggested_actions, 1
                 ):
-                    recovery_suggestion += f"{i}. {action_text}\n"
+                    recovery_suggestion += f'{i}. {action_text}\n'
 
             # Add system message with exploration guidance
             exploration_msg = SystemMessageAction(
@@ -516,8 +516,8 @@ class AgentController:
             )
 
             logger.info(
-                f"✅ FireAct exploration guidance provided. "
-                f"Recovery rate: {result.get('recovery_rate', 0):.1%}"
+                f'✅ FireAct exploration guidance provided. '
+                f'Recovery rate: {result.get("recovery_rate", 0):.1%}'
             )
 
             return result
@@ -1165,7 +1165,7 @@ class AgentController:
 
     def get_cot_metrics_summary(self) -> dict | None:
         """Get CoT metrics from the current agent if available.
-        
+
         Returns:
             Dictionary with CoT metrics summary, or None if not available
         """
@@ -1173,12 +1173,12 @@ class AgentController:
             try:
                 return self.agent.cot_metrics.get_summary()
             except Exception as e:
-                logger.warning(f"Error getting CoT metrics: {e}")
+                logger.warning(f'Error getting CoT metrics: {e}')
         return None
 
     def has_cot_support(self) -> bool:
         """Check if the current agent supports CoT reasoning.
-        
+
         Returns:
             True if agent has CoT module, False otherwise
         """

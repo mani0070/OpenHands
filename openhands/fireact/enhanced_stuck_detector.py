@@ -6,10 +6,7 @@ from typing import TYPE_CHECKING
 from openhands.controller.state.state import State
 from openhands.controller.stuck import StuckDetector
 from openhands.core.logger import openhands_logger as logger
-from openhands.events import Event
-from openhands.events.observation import Observation
 from openhands.fireact.enhanced_failure_detector import (
-    EnhancedFailureAnalysis,
     EnhancedFailureDetector,
     EnhancedFailureType,
 )
@@ -70,9 +67,11 @@ class EnhancedStuckDetector(StuckDetector):
         exploration_stuck = self._is_exploration_stuck()
 
         # Update exploration stuck analysis
-        self.exploration_stuck_analysis = EnhancedStuckDetector.ExplorationStuckAnalysis(
-            base_analysis=self.stuck_analysis,
-            is_exploration_stuck=exploration_stuck,
+        self.exploration_stuck_analysis = (
+            EnhancedStuckDetector.ExplorationStuckAnalysis(
+                base_analysis=self.stuck_analysis,
+                is_exploration_stuck=exploration_stuck,
+            )
         )
 
         return base_stuck or exploration_stuck
@@ -87,8 +86,6 @@ class EnhancedStuckDetector(StuckDetector):
         # Need exploration memory to detect exploration loops
         if not self.exploration_memory or not self.exploration_memory.current_path:
             return False
-
-        current_path = self.exploration_memory.current_path
 
         # Check for repeated failures of same type
         if self._is_stuck_repeated_failure_type():
@@ -132,7 +129,7 @@ class EnhancedStuckDetector(StuckDetector):
         # Check last 4 failures
         last_4_failures = recent_failures[-4:]
         failure_types = [a.new_failure_type for a in last_4_failures]
-        
+
         if len(set(failure_types)) == 1:
             # All same failure type - stuck
             logger.warning(
@@ -174,7 +171,9 @@ class EnhancedStuckDetector(StuckDetector):
         # If success rate < 10% after 8+ attempts, likely exhausted
         if success_rate < 0.1:
             # Check dimension diversity
-            dimensions_tried = set(a.exploration_dimension for a in current_path.attempts)
+            dimensions_tried = set(
+                a.exploration_dimension for a in current_path.attempts
+            )
 
             # If tried multiple dimensions with no success, exhausted
             if len(dimensions_tried) >= 3:
@@ -240,12 +239,12 @@ class EnhancedStuckDetector(StuckDetector):
             return 'Unknown stuck reason'
 
         if self.exploration_stuck_analysis.is_exploration_stuck:
-            return (
-                f'Exploration stuck: {self.exploration_stuck_analysis.stuck_reason}'
-            )
+            return f'Exploration stuck: {self.exploration_stuck_analysis.stuck_reason}'
 
         if self.exploration_stuck_analysis.base_analysis:
-            return f'Base stuck: {self.exploration_stuck_analysis.base_analysis.loop_type}'
+            return (
+                f'Base stuck: {self.exploration_stuck_analysis.base_analysis.loop_type}'
+            )
 
         return 'Not stuck'
 
@@ -300,7 +299,9 @@ class EnhancedStuckDetector(StuckDetector):
 
         # Analyze failure types
         failure_types = [
-            a.new_failure_type for a in attempts if a.outcome == 'failure' and a.new_failure_type
+            a.new_failure_type
+            for a in attempts
+            if a.outcome == 'failure' and a.new_failure_type
         ]
 
         if not failure_types:

@@ -136,10 +136,10 @@ class PromptManager:
         # Extract configuration
         version = config.get('version', 'unknown')
         templates_config = config.get('templates', {})
-        
+
         # Determine prompt directory (same dir as config file)
         prompt_dir = str(config_file.parent)
-        
+
         # Get system prompt filename
         system_prompt_filename = templates_config.get(
             'system_template_file', 'system_prompt.j2'

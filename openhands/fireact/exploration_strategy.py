@@ -30,7 +30,9 @@ class ExplorationCandidate(BaseModel):
     candidate_id: str = Field(default='', description='Unique identifier')
     dimension: ExplorationDimension
     description: str
-    action_template: str = Field(default='', description='Template for generating action')
+    action_template: str = Field(
+        default='', description='Template for generating action'
+    )
     rationale: str = Field(default='', description='Why this might work')
     estimated_success_probability: float = Field(
         default=0.5, ge=0.0, le=1.0, description='Estimated success probability'
@@ -236,7 +238,7 @@ class ExplorationStrategy:
                 ExplorationCandidate(
                     candidate_id=f'file_not_found_parent_{file_name}',
                     dimension=ExplorationDimension.PATH_ALTERNATIVES,
-                    description=f'List contents of parent directory',
+                    description='List contents of parent directory',
                     action_template=f'ls -la {parent_dir}',
                     rationale='See what files exist in parent directory',
                     estimated_success_probability=0.6,

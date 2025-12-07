@@ -112,6 +112,7 @@ REASONING_EFFORT_PATTERNS: list[str] = [
 ]
 
 PROMPT_CACHE_PATTERNS: list[str] = [
+    # Anthropic Claude models with prompt caching
     'claude-3-7-sonnet*',
     'claude-3.7-sonnet*',
     'claude-sonnet-3-7-latest',
@@ -122,6 +123,10 @@ PROMPT_CACHE_PATTERNS: list[str] = [
     'claude-3-opus-20240229',
     'claude-sonnet-4*',
     'claude-opus-4*',
+    # OpenAI GPT-4 models with prompt caching
+    'gpt-4o*',
+    'gpt-4-turbo*',
+    'gpt-4-*',
 ]
 
 SUPPORTS_STOP_WORDS_FALSE_PATTERNS: list[str] = [

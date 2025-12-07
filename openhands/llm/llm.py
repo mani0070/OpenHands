@@ -674,14 +674,15 @@ class LLM(RetryMixin, DebugMixin):
                 )
 
             # read the prompt cache hit, if any
-            prompt_tokens_details: PromptTokensDetails = usage.get(
-                'prompt_tokens_details'
-            )
-            cache_hit_tokens = (
-                prompt_tokens_details.cached_tokens
-                if prompt_tokens_details and prompt_tokens_details.cached_tokens
-                else 0
-            )
+            prompt_tokens_details = usage.get('prompt_tokens_details')
+            cache_hit_tokens = 0
+            if prompt_tokens_details:
+                # Handle both dict and PromptTokensDetails object
+                if isinstance(prompt_tokens_details, dict):
+                    cache_hit_tokens = prompt_tokens_details.get('cached_tokens', 0)
+                else:
+                    cache_hit_tokens = prompt_tokens_details.cached_tokens if prompt_tokens_details.cached_tokens else 0
+            
             if cache_hit_tokens:
                 stats += 'Input tokens (cache hit): ' + str(cache_hit_tokens) + '\n'
 
@@ -709,6 +710,12 @@ class LLM(RetryMixin, DebugMixin):
                 context_window=context_window,
                 response_id=response_id,
             )
+
+            # Add cache performance metrics to stats if caching is active
+            if self.is_caching_prompt_active() and cache_hit_tokens > 0:
+                cache_hit_rate = self.metrics.get_cache_hit_rate()
+                cost_reduction = self.metrics.get_cost_reduction()
+                stats += f'Cache Hit Rate: {cache_hit_rate:.1f}% | Cost Reduction: {cost_reduction:.1f}%\n'
 
         # log the stats
         if stats:

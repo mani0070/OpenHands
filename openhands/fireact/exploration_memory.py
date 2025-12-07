@@ -32,7 +32,7 @@ class ExplorationAttempt(BaseModel):
     action_taken: str
 
     outcome: str = Field(
-        default='unknown', description="success, failure, or partial_success"
+        default='unknown', description='success, failure, or partial_success'
     )
     outcome_details: str = Field(default='')
     new_failure_type: EnhancedFailureType | None = None  # If failed again
@@ -51,7 +51,7 @@ class ExplorationPath(BaseModel):
     attempts: list[ExplorationAttempt] = Field(default_factory=list)
 
     status: str = Field(
-        default='exploring', description="exploring, resolved, or stuck"
+        default='exploring', description='exploring, resolved, or stuck'
     )
     resolution_attempt_id: str | None = None  # Which attempt resolved it
     total_attempts: int = 0
@@ -66,14 +66,10 @@ class ExplorationMemory:
         """Initialize exploration memory."""
         self.current_path: ExplorationPath | None = None
         self.path_history: list[ExplorationPath] = []
-        self.failure_outcome_map: dict[str, list[str]] = (
-            {}
-        )  # failure_sig -> outcomes
+        self.failure_outcome_map: dict[str, list[str]] = {}  # failure_sig -> outcomes
         self.dimension_success_rate: dict[ExplorationDimension, list[bool]] = {}
 
-    def start_exploration(
-        self, failure: EnhancedFailureAnalysis, task: str
-    ) -> None:
+    def start_exploration(self, failure: EnhancedFailureAnalysis, task: str) -> None:
         """
         Start a new exploration path.
 
@@ -222,7 +218,9 @@ class ExplorationMemory:
             ):
                 untried.append(candidate)
 
-        logger.info(f'Filtered to {len(untried)} untried candidates from {len(candidates)} total')
+        logger.info(
+            f'Filtered to {len(untried)} untried candidates from {len(candidates)} total'
+        )
         return untried
 
     def get_successful_patterns(
@@ -350,9 +348,7 @@ class ExplorationMemory:
 
         return recovery_rate
 
-    def get_dimension_success_rate(
-        self, dimension: ExplorationDimension
-    ) -> float:
+    def get_dimension_success_rate(self, dimension: ExplorationDimension) -> float:
         """
         Get success rate for a specific exploration dimension.
 

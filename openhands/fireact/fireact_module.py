@@ -3,6 +3,7 @@
 from typing import Any
 
 from openhands.core.logger import openhands_logger as logger
+from openhands.cot.cot_reasoning import CoTReasoningModule
 from openhands.events.action import Action
 from openhands.events.observation import Observation
 from openhands.fireact.enhanced_failure_detector import (
@@ -16,7 +17,6 @@ from openhands.fireact.exploration_strategy import (
 )
 from openhands.llm.llm import LLM
 from openhands.reflection.reflection_module import ReflectionModule
-from openhands.cot.cot_reasoning import CoTReasoningModule
 
 
 class FireActModule:
@@ -50,101 +50,103 @@ class FireActModule:
         self.exploration_strategy = ExplorationStrategy(llm)
         self.exploration_memory = ExplorationMemory()
         self.stuck_detector = None  # Set by controller
-        
+
         # Initialize CoT module for enhanced reasoning during exploration
         self.cot_module = CoTReasoningModule()
-        logger.debug("Initialized CoT reasoning module for FireAct")
+        logger.debug('Initialized CoT reasoning module for FireAct')
 
     def _get_cot_failure_analysis(
         self, failure: EnhancedFailureAnalysis, exploration_path: Any
     ) -> dict[str, Any]:
         """
         Use CoT reasoning to deeply analyze failure and generate recovery strategy.
-        
+
         Args:
             failure: The failure analysis
             exploration_path: Current exploration path
-            
+
         Returns:
             Dictionary with CoT analysis including complexity and reasoning steps
         """
         try:
             # Build failure description for CoT analysis
-            failure_description = f"{failure.description}"
+            failure_description = f'{failure.description}'
             if failure.error_message:
-                failure_description += f" Error: {failure.error_message}"
-            
+                failure_description += f' Error: {failure.error_message}'
+
             # Assess complexity of failure recovery
             complexity, indicators = self.cot_module.assess_complexity(
-                task=f"Recover from {failure.enhanced_type.value} failure: {failure_description}",
-                failure_count=exploration_path.total_attempts if exploration_path else 0,
-                task_type='failure_recovery'
+                task=f'Recover from {failure.enhanced_type.value} failure: {failure_description}',
+                failure_count=exploration_path.total_attempts
+                if exploration_path
+                else 0,
+                task_type='failure_recovery',
             )
-            
+
             # Determine if CoT should be used
             recent_failures = []
             if exploration_path:
                 for attempt in exploration_path.attempts[-3:]:
                     if hasattr(attempt, 'outcome_details'):
                         recent_failures.append(attempt.outcome_details)
-            
+
             should_use_cot, trigger_reason = self.cot_module.should_use_cot(
                 task=failure_description,
                 recent_failures=recent_failures,
-                force_cot=(complexity.value >= 2)  # Force for MEDIUM+ complexity
+                force_cot=(complexity.value >= 2),  # Force for MEDIUM+ complexity
             )
-            
+
             if not should_use_cot:
                 return {'use_cot': False}
-            
+
             logger.info(
-                f"FireAct using CoT for failure analysis: complexity={complexity.name}, trigger={trigger_reason}"
+                f'FireAct using CoT for failure analysis: complexity={complexity.name}, trigger={trigger_reason}'
             )
-            
+
             # Generate structured reasoning about the failure
             reasoning_guide = {
                 'use_cot': True,
                 'complexity': complexity.name,
                 'trigger_reason': trigger_reason,
                 'indicators': indicators.to_list(),
-                'reasoning_steps': []
+                'reasoning_steps': [],
             }
-            
+
             # Add reasoning steps based on complexity indicators
             if indicators.multi_step:
                 reasoning_guide['reasoning_steps'].append(
-                    "Break recovery into sequential exploration attempts"
+                    'Break recovery into sequential exploration attempts'
                 )
             if indicators.requires_file_search:
                 reasoning_guide['reasoning_steps'].append(
-                    "Explore alternative files or modules that might work"
+                    'Explore alternative files or modules that might work'
                 )
             if indicators.unclear_requirements:
                 reasoning_guide['reasoning_steps'].append(
-                    "Clarify what the correct behavior should be"
+                    'Clarify what the correct behavior should be'
                 )
             if indicators.conditional_logic:
                 reasoning_guide['reasoning_steps'].append(
-                    "Explore different conditional branches"
+                    'Explore different conditional branches'
                 )
             if indicators.external_dependencies:
                 reasoning_guide['reasoning_steps'].append(
-                    "Verify or work around external dependencies"
+                    'Verify or work around external dependencies'
                 )
             if indicators.error_handling_needed:
                 reasoning_guide['reasoning_steps'].append(
-                    "Add defensive error handling"
+                    'Add defensive error handling'
                 )
-            
+
             if exploration_path and exploration_path.total_attempts > 0:
                 reasoning_guide['reasoning_steps'].append(
-                    f"Learn from {exploration_path.total_attempts} previous attempt(s)"
+                    f'Learn from {exploration_path.total_attempts} previous attempt(s)'
                 )
-            
+
             return reasoning_guide
-            
+
         except Exception as e:
-            logger.warning(f"Error in CoT failure analysis: {e}")
+            logger.warning(f'Error in CoT failure analysis: {e}')
             return {'use_cot': False}
 
     async def handle_failure(
@@ -211,14 +213,16 @@ class FireActModule:
             return await self._handle_exploration_exhausted(failure, state)
 
         # 4. Check if stuck (if detector available)
-        if self.stuck_detector and hasattr(self.stuck_detector, 'is_stuck_exploration_loop'):
+        if self.stuck_detector and hasattr(
+            self.stuck_detector, 'is_stuck_exploration_loop'
+        ):
             if self.stuck_detector.is_stuck_exploration_loop():
                 logger.warning('Stuck in exploration loop detected')
                 return self._handle_stuck_state()
 
         # 5. Use CoT to analyze the failure deeply
         cot_analysis = self._get_cot_failure_analysis(failure, current_path)
-        
+
         # 5. Generate candidates
         try:
             candidates = self.exploration_strategy.generate_exploration_candidates(
@@ -380,7 +384,9 @@ class FireActModule:
             candidate=candidate,
             action=action,
             outcome=outcome,
-            outcome_details=str(observation.content) if hasattr(observation, 'content') else '',
+            outcome_details=str(observation.content)
+            if hasattr(observation, 'content')
+            else '',
             failure_context=failure_context,
             new_failure=new_failure,
         )
