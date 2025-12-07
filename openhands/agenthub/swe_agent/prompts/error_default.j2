@@ -1,0 +1,36 @@
+An error occurred while executing your command.
+
+<ERROR_DETAILS>
+{{ error_message }}
+{% if error_code %}
+Exit Code: {{ error_code }}
+{% endif %}
+</ERROR_DETAILS>
+
+<GENERAL_GUIDANCE>
+When debugging errors:
+1. Read the error message carefully - it often contains the solution
+2. Check the exit code for hints about the error type
+3. Verify all file paths and arguments are correct
+4. Ensure required dependencies are installed
+5. Check file permissions and access rights
+6. Review recent changes that might have caused the issue
+
+Common debugging steps:
+* Use 'which <command>' to verify command availability
+* Check file existence with 'ls -la <path>'
+* Verify syntax with appropriate linters
+* Review logs for additional context
+* Test with simpler inputs first
+* Break down complex operations into steps
+</GENERAL_GUIDANCE>
+
+<NEXT_STEPS>
+1. Analyze the error message to identify the root cause
+2. Verify your environment and prerequisites
+3. Adjust your approach based on the error
+4. Try a simpler version of the command first
+5. If still stuck, break down the task into smaller steps
+</NEXT_STEPS>
+
+Please review the error and try a different approach.

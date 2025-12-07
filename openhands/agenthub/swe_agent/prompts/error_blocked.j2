@@ -1,0 +1,54 @@
+Your action was blocked due to security or safety constraints.
+
+<BLOCKED_ACTION>
+Action: {{ action_type }}
+Reason: {{ reason }}
+</BLOCKED_ACTION>
+
+<SECURITY_CONTEXT>
+This action was blocked because it could:
+{% if reason == "filesystem" %}
+* Access files outside the allowed workspace directory
+* Modify system-critical files
+* Create security vulnerabilities in file permissions
+{% elif reason == "network" %}
+* Make unauthorized network requests
+* Access restricted domains or ports
+* Expose sensitive data over the network
+{% elif reason == "process" %}
+* Execute potentially harmful commands
+* Spawn processes that could compromise system integrity
+* Run commands with elevated privileges
+{% elif reason == "resource" %}
+* Consume excessive system resources
+* Create resource exhaustion conditions
+* Impact other running processes
+{% else %}
+* Violate safety policies or constraints
+* Cause unintended system modifications
+* Create security risks
+{% endif %}
+</SECURITY_CONTEXT>
+
+<ALTERNATIVES>
+Consider these safer approaches:
+{% if reason == "filesystem" %}
+* Work within the designated workspace directory: {{ workspace_dir }}
+* Use relative paths from your current working directory
+* Request explicit permission for out-of-workspace operations
+{% elif reason == "network" %}
+* Use approved APIs or services
+* Work with local data when possible
+* Request permission for specific network operations
+{% elif reason == "process" %}
+* Use built-in tools instead of shell commands
+* Request permission for specific commands if necessary
+* Use safer alternatives with limited privileges
+{% else %}
+* Review the task requirements and adjust your approach
+* Use approved tools and commands
+* Ask for clarification if you need to perform restricted operations
+{% endif %}
+</ALTERNATIVES>
+
+Please modify your approach to comply with security policies.

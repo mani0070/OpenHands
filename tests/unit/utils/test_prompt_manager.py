@@ -454,3 +454,146 @@ Always be helpful and follow user instructions.
 
     # Clean up
     os.remove(os.path.join(prompt_dir, 'system_prompt.j2'))
+
+
+def test_error_template_loading(prompt_dir):
+    """Test that error templates are loaded correctly."""
+    # Create error template files
+    with open(os.path.join(prompt_dir, 'error_syntax.j2'), 'w') as f:
+        f.write('Syntax error: {{ error_output }}')
+    with open(os.path.join(prompt_dir, 'error_timeout.j2'), 'w') as f:
+        f.write('Timeout error for command: {{ command }}')
+    with open(os.path.join(prompt_dir, 'error_blocked.j2'), 'w') as f:
+        f.write('Blocked action: {{ reason }}')
+    with open(os.path.join(prompt_dir, 'error_format.j2'), 'w') as f:
+        f.write('Format error: {{ error_details }}')
+    with open(os.path.join(prompt_dir, 'error_default.j2'), 'w') as f:
+        f.write('Default error: {{ error_message }}')
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    with open(os.path.join(prompt_dir, 'user_prompt.j2'), 'w') as f:
+        f.write('User prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Verify error templates are loaded
+    assert 'syntax_error' in manager.error_templates
+    assert 'timeout_error' in manager.error_templates
+    assert 'blocked_action' in manager.error_templates
+    assert 'format_error' in manager.error_templates
+    assert manager.default_error_template is not None
+    
+    # Clean up
+    for filename in ['error_syntax.j2', 'error_timeout.j2', 'error_blocked.j2', 
+                     'error_format.j2', 'error_default.j2', 'system_prompt.j2', 
+                     'user_prompt.j2']:
+        os.remove(os.path.join(prompt_dir, filename))
+
+
+def test_error_message_rendering(prompt_dir):
+    """Test that error messages are rendered correctly with context."""
+    # Create error template files
+    with open(os.path.join(prompt_dir, 'error_syntax.j2'), 'w') as f:
+        f.write('Syntax error detected:\n{{ error_output }}\nPlease fix the syntax.')
+    with open(os.path.join(prompt_dir, 'error_timeout.j2'), 'w') as f:
+        f.write('Command "{{ command }}" timed out after {{ timeout }} seconds.')
+    with open(os.path.join(prompt_dir, 'error_blocked.j2'), 'w') as f:
+        f.write('Action blocked due to: {{ reason }}')
+    with open(os.path.join(prompt_dir, 'error_default.j2'), 'w') as f:
+        f.write('Error occurred: {{ error_message }}')
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    with open(os.path.join(prompt_dir, 'user_prompt.j2'), 'w') as f:
+        f.write('User prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Test syntax error rendering
+    syntax_msg = manager.get_error_message(
+        'syntax_error', 
+        error_output='bash: syntax error near unexpected token'
+    )
+    assert 'Syntax error detected:' in syntax_msg
+    assert 'bash: syntax error near unexpected token' in syntax_msg
+    assert 'Please fix the syntax.' in syntax_msg
+    
+    # Test timeout error rendering
+    timeout_msg = manager.get_error_message(
+        'timeout_error',
+        command='long_running_script.sh',
+        timeout=30
+    )
+    assert 'long_running_script.sh' in timeout_msg
+    assert '30' in timeout_msg
+    assert 'timed out' in timeout_msg
+    
+    # Test blocked action rendering
+    blocked_msg = manager.get_error_message(
+        'blocked_action',
+        reason='filesystem'
+    )
+    assert 'Action blocked due to: filesystem' in blocked_msg
+    
+    # Test default error rendering
+    default_msg = manager.get_error_message(
+        'unknown_error',
+        error_message='Something went wrong'
+    )
+    assert 'Error occurred: Something went wrong' in default_msg
+    
+    # Clean up
+    for filename in ['error_syntax.j2', 'error_timeout.j2', 'error_blocked.j2',
+                     'error_default.j2', 'system_prompt.j2', 'user_prompt.j2']:
+        os.remove(os.path.join(prompt_dir, filename))
+
+
+def test_error_template_fallback(prompt_dir):
+    """Test that PromptManager falls back to default template when specific template is missing."""
+    # Create only default template
+    with open(os.path.join(prompt_dir, 'error_default.j2'), 'w') as f:
+        f.write('Default error: {{ error_message }}')
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    with open(os.path.join(prompt_dir, 'user_prompt.j2'), 'w') as f:
+        f.write('User prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Verify error_templates dict is empty (no specific templates)
+    assert len(manager.error_templates) == 0
+    
+    # Test that get_error_message falls back to default
+    error_msg = manager.get_error_message(
+        'syntax_error',
+        error_message='Some syntax error'
+    )
+    assert 'Default error: Some syntax error' in error_msg
+    
+    # Clean up
+    for filename in ['error_default.j2', 'system_prompt.j2', 'user_prompt.j2']:
+        os.remove(os.path.join(prompt_dir, filename))
+
+
+def test_error_template_missing_default(prompt_dir):
+    """Test that PromptManager creates a simple default template when error_default.j2 is missing."""
+    # Don't create error_default.j2
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    with open(os.path.join(prompt_dir, 'user_prompt.j2'), 'w') as f:
+        f.write('User prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Verify default template was created programmatically
+    assert manager.default_error_template is not None
+    
+    # Test that it works
+    error_msg = manager.get_error_message(
+        'unknown_error',
+        error_message='Test error message'
+    )
+    assert 'Test error message' in error_msg
+    
+    # Clean up
+    for filename in ['system_prompt.j2', 'user_prompt.j2']:
+        os.remove(os.path.join(prompt_dir, filename))

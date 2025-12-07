@@ -68,34 +68,36 @@ In the OpenHands UI, SWEAgent will appear in the agent selection dropdown alongs
 ```
 openhands/agenthub/swe_agent/
 ├── __init__.py              # Agent registration
-├── swe_agent.py             # Main agent implementation
-├── prompts/                 # Prompt templates (to be added in Phase 2A)
-│   ├── system_prompt.j2     # Base system instructions
-│   ├── instance_prompt.j2   # Problem-specific context
-│   ├── next_step.j2         # After successful actions
-│   ├── error_syntax.j2      # Bash syntax errors
-│   ├── error_timeout.j2     # Command timeouts
-│   ├── error_blocked.j2     # Blocked/unsafe actions
-│   ├── error_format.j2      # Parsing/format errors
-│   └── demonstration.j2     # Example demonstrations
+├── swe_agent.py             # Main agent implementation (with state tracking)
+├── prompts/                 # Prompt templates
+│   ├── system_prompt.j2     # ✅ Base system instructions
+│   ├── error_syntax.j2      # ✅ Bash syntax errors (Task 2)
+│   ├── error_timeout.j2     # ✅ Command timeouts (Task 2)
+│   ├── error_blocked.j2     # ✅ Blocked/unsafe actions (Task 2)
+│   ├── error_format.j2      # ✅ Parsing/format errors (Task 2)
+│   ├── error_default.j2     # ✅ Generic error fallback (Task 2)
+│   ├── instance_prompt.j2   # ⏳ Problem-specific context (future)
+│   ├── next_step.j2         # ⏳ After successful actions (future)
+│   └── demonstration.j2     # ⏳ Example demonstrations (future)
 └── README.md                # This file
 ```
 
-## Current Status (Phase 2A - Task 1 Complete)
+## Current Status (Phase 2A - Tasks 1-2 Complete)
 
 ✅ **Completed:**
-- Base agent structure created
-- Agent registered in OpenHands registry
-- Inherits all CodeActAgent functionality
-- Can be instantiated and selected
+- **Task 1**: Base agent structure created and registered
+- **Task 2**: Error template system implemented
+  - 5 error templates created (syntax, timeout, blocked, format, default)
+  - PromptManager extended with error template support
+  - State tracking mechanism implemented (AgentStateTracker)
+  - Error detection and enhancement integrated
+  - Comprehensive test suite (19 tests)
 
 ⏳ **In Progress (Next Tasks):**
-- Error template system (Task 2)
-- State tracking implementation (Task 3)
-- Prompt templates (Task 4)
-- PromptManager integration (Task 5)
-- Test infrastructure (Task 6)
-- Validation and comparison (Task 7)
+- Prompt templates refinement (Task 3)
+- Additional state tracking features (Task 4)
+- Integration testing (Task 5)
+- Performance validation (Task 6)
 
 ## Prompt Templates
 

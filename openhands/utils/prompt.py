@@ -67,6 +67,16 @@ class PromptManager:
         self.microagent_info_template: Template = self._load_template(
             'microagent_info.j2'
         )
+        
+        # Load error templates for specialized error handling
+        self.error_templates: dict[str, Template] = self._load_error_templates()
+        try:
+            self.default_error_template: Template = self._load_template('error_default.j2')
+        except FileNotFoundError:
+            # Create a simple default template if not found
+            self.default_error_template = self.env.from_string(
+                'An error occurred:\n\n{{ error_message }}\n\nPlease review and try again.'
+            )
 
     def _load_template(self, template_name: str) -> Template:
         """Load a template from the prompt directory.
@@ -85,6 +95,42 @@ class PromptManager:
         except Exception:
             template_path = os.path.join(self.prompt_dir, template_name)
             raise FileNotFoundError(f'Prompt file {template_path} not found')
+
+    def _load_error_templates(self) -> dict[str, Template]:
+        """Load error-specific templates for specialized error handling.
+
+        Returns:
+            Dictionary mapping error types to their corresponding templates.
+        """
+        error_template_files = {
+            'syntax_error': 'error_syntax.j2',
+            'timeout_error': 'error_timeout.j2',
+            'blocked_action': 'error_blocked.j2',
+            'format_error': 'error_format.j2',
+        }
+        
+        error_templates = {}
+        for error_type, template_file in error_template_files.items():
+            try:
+                error_templates[error_type] = self._load_template(template_file)
+            except FileNotFoundError:
+                # If error template doesn't exist, it's okay - we'll use default
+                pass
+        
+        return error_templates
+
+    def get_error_message(self, error_type: str, **context) -> str:
+        """Render an error message using the appropriate error template.
+
+        Args:
+            error_type: Type of error (e.g., 'syntax_error', 'timeout_error', 'blocked_action', 'format_error')
+            **context: Context variables to render in the template (e.g., error_output, command, timeout, reason)
+
+        Returns:
+            Rendered error message string with specialized guidance.
+        """
+        template = self.error_templates.get(error_type, self.default_error_template)
+        return template.render(**context).strip()
 
     def get_system_message(self, **context) -> str:
         from openhands.agenthub.codeact_agent.tools.prompt import refine_prompt

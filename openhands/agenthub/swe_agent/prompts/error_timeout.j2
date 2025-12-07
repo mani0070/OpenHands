@@ -1,0 +1,42 @@
+Your command exceeded the timeout limit and was terminated.
+
+<TIMEOUT_INFO>
+Command: {{ command }}
+Timeout: {{ timeout }} seconds
+Status: TERMINATED
+</TIMEOUT_INFO>
+
+<GUIDANCE>
+Command timeouts typically indicate:
+1. Long-running operations (large file processing, slow network requests)
+2. Infinite loops or recursive operations
+3. Blocking operations waiting for input
+4. Resource-intensive computations
+
+Recommended solutions:
+* Break down the operation into smaller chunks
+* Use streaming/incremental processing instead of loading everything into memory
+* Add progress monitoring to track execution
+* Run operations in the background if appropriate
+* Check for infinite loops in scripts
+* Add timeout handling in the script itself
+* Use more efficient tools/commands (e.g., ripgrep instead of grep for large codebases)
+</GUIDANCE>
+
+<ALTERNATIVES>
+# Instead of:
+find . -type f -exec grep "pattern" {} \;
+
+# Try:
+grep -r "pattern" . --include="*.py"
+# Or use ripgrep:
+rg "pattern"
+
+# For long operations, consider background execution:
+nohup long_running_command &
+# Then check progress with:
+jobs
+tail -f nohup.out
+</ALTERNATIVES>
+
+Please optimize your approach or break the task into smaller steps.

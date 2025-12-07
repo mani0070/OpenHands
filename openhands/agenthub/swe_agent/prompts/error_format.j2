@@ -1,0 +1,83 @@
+Your command or response had formatting errors and could not be parsed correctly.
+
+<FORMAT_ERROR>
+{{ error_details }}
+</FORMAT_ERROR>
+
+<GUIDANCE>
+Format errors commonly occur when:
+{% if error_type == "json" %}
+1. JSON syntax is invalid (missing commas, quotes, or brackets)
+2. Special characters are not properly escaped
+3. Numbers or booleans are quoted when they shouldn't be
+4. Keys are not properly quoted
+
+Common JSON fixes:
+* Ensure all keys are quoted: {"key": "value"}
+* Use double quotes, not single quotes
+* Escape special characters: \n, \t, \", \\
+* No trailing commas in objects or arrays
+* Validate with: python -m json.tool file.json
+{% elif error_type == "yaml" %}
+1. Indentation is inconsistent (mixing tabs and spaces)
+2. Special characters need quoting
+3. List/dict structures are malformed
+4. Colons or hyphens are misplaced
+
+Common YAML fixes:
+* Use consistent indentation (2 or 4 spaces, no tabs)
+* Quote strings with special characters
+* Check list syntax: - item
+* Check dict syntax: key: value
+* Validate with: python -c "import yaml; yaml.safe_load(open('file.yaml'))"
+{% elif error_type == "xml" %}
+1. Tags are not properly closed
+2. Attributes are not quoted
+3. Special characters need escaping (&lt; &gt; &amp;)
+4. Invalid tag names or structure
+
+Common XML fixes:
+* Close all tags: <tag></tag> or <tag/>
+* Quote attributes: <tag attr="value">
+* Escape special characters: &lt; &gt; &amp; &quot;
+* Validate structure and nesting
+{% else %}
+1. Command arguments are not properly formatted
+2. Required fields are missing
+3. Values are in incorrect format
+4. Delimiters or separators are wrong
+
+Common fixes:
+* Check command documentation for required format
+* Validate all required arguments are provided
+* Ensure proper quoting and escaping
+* Use correct delimiters and separators
+{% endif %}
+</GUIDANCE>
+
+<EXAMPLE>
+{% if error_type == "json" %}
+# Incorrect:
+{'key': 'value', "mixed": quotes,}
+
+# Correct:
+{"key": "value", "mixed": "quotes"}
+{% elif error_type == "yaml" %}
+# Incorrect:
+list:
+- item1
+  - subitem (wrong indentation)
+key:value (missing space)
+
+# Correct:
+list:
+  - item1
+  - item2
+key: value
+{% else %}
+# Check the specific format requirements for your command
+# Refer to tool documentation for correct syntax
+{% endif %}
+</EXAMPLE>
+
+Please fix the format errors and try again.

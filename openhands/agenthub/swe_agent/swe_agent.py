@@ -1,6 +1,7 @@
 import os
 import sys
 from collections import deque
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from openhands.llm.llm_registry import LLMRegistry
@@ -9,6 +10,8 @@ if TYPE_CHECKING:
     from litellm import ChatCompletionToolParam
 
     from openhands.events.action import Action
+    from openhands.events.observation.commands import CmdOutputObservation
+    from openhands.events.observation.error import ErrorObservation
     from openhands.llm.llm import ModelResponse
 
 import openhands.agenthub.codeact_agent.function_calling as codeact_function_calling
@@ -44,6 +47,54 @@ from openhands.runtime.plugins import (
     PluginRequirement,
 )
 from openhands.utils.prompt import PromptManager
+
+
+@dataclass
+class AgentStateTracker:
+    """Tracks the agent's working context for state-aware prompting.
+    
+    This enables the agent to maintain awareness of its environment,
+    similar to SWE-agent's state tracking mechanism.
+    """
+    working_dir: str = ''
+    open_file: str = 'n/a'
+    last_command: str = ''
+    last_exit_code: int = 0
+    modified_files: list[str] = field(default_factory=list)
+    
+    def to_dict(self) -> dict[str, str | int]:
+        """Convert state to dictionary for template rendering."""
+        return {
+            'working_dir': self.working_dir,
+            'open_file': self.open_file,
+            'last_command': self.last_command,
+            'last_exit_code': self.last_exit_code,
+            'modified_files': ', '.join(self.modified_files) if self.modified_files else 'none',
+        }
+    
+    def update_from_observation(self, observation) -> None:
+        """Update state from command observation metadata."""
+        from openhands.events.observation.commands import CmdOutputObservation
+        
+        if isinstance(observation, CmdOutputObservation):
+            # Update working directory
+            if observation.metadata.working_dir:
+                self.working_dir = observation.metadata.working_dir
+            
+            # Update last command and exit code
+            if observation.command:
+                self.last_command = observation.command
+            self.last_exit_code = observation.metadata.exit_code
+            
+            # Track file operations (simple heuristic)
+            if any(cmd in observation.command.lower() for cmd in ['edit', 'write', 'touch', 'create']):
+                # Extract potential file paths from command
+                # This is a simple approach - can be enhanced later
+                parts = observation.command.split()
+                for part in parts:
+                    if '/' in part or '.' in part:
+                        if part not in self.modified_files:
+                            self.modified_files.append(part)
 
 
 class SWEAgent(Agent):
@@ -91,6 +142,9 @@ class SWEAgent(Agent):
 
         # Override with router if needed
         self.llm = self.llm_registry.get_router(self.config)
+        
+        # Initialize state tracker for SWE-agent style context awareness
+        self.state_tracker = AgentStateTracker()
 
     @property
     def prompt_manager(self) -> PromptManager:
@@ -150,6 +204,8 @@ class SWEAgent(Agent):
         """Resets the SWE Agent's internal state."""
         super().reset()
         self.pending_actions.clear()
+        if hasattr(self, 'state_tracker'):
+            self.state_tracker = AgentStateTracker()
 
     def step(self, state: State) -> 'Action':
         """Performs one step using the SWE Agent.
@@ -245,8 +301,157 @@ class SWEAgent(Agent):
 
         if self.llm.is_caching_prompt_active():
             self.conversation_memory.apply_prompt_caching(messages)
+        
+        # Process recent observations to update state and detect errors
+        self._process_recent_observations(events)
 
         return messages
+
+    def _process_recent_observations(self, events: list[Event]) -> None:
+        """Process recent observations to update state and enhance error messages.
+        
+        This method:
+        1. Updates the state tracker with information from observations
+        2. Detects errors and enhances them with specialized error templates
+        """
+        from openhands.events.observation.commands import CmdOutputObservation
+        from openhands.events.observation.error import ErrorObservation
+        
+        # Process observations in reverse to get most recent state
+        for event in reversed(events):
+            if isinstance(event, CmdOutputObservation):
+                # Update state tracker
+                self.state_tracker.update_from_observation(event)
+                
+                # Check for errors based on exit code and content
+                if event.metadata.exit_code != 0:
+                    error_type = self._detect_error_type(event)
+                    if error_type:
+                        # Enhance the observation content with error template
+                        enhanced_message = self._enhance_error_message(
+                            error_type, event
+                        )
+                        # Update the observation content
+                        event.content = enhanced_message
+                
+                # Only need the most recent observation for state
+                break
+            elif isinstance(event, ErrorObservation):
+                # Handle ErrorObservation types
+                error_type = self._detect_error_type_from_error(event)
+                if error_type:
+                    enhanced_message = self._enhance_error_message(
+                        error_type, event
+                    )
+                    event.content = enhanced_message
+
+    def _detect_error_type(self, observation: 'CmdOutputObservation') -> str | None:
+        """Detect the type of error from command output observation.
+        
+        Returns:
+            Error type identifier or None if no specific error detected
+        """
+        content_lower = observation.content.lower()
+        command_lower = observation.command.lower()
+        
+        # Check for bash syntax errors
+        if any(keyword in content_lower for keyword in [
+            'syntax error', 'unexpected token', 'parse error',
+            'command not found', 'bad substitution'
+        ]):
+            return 'syntax_error'
+        
+        # Check for timeout (based on observation type or content)
+        if 'timeout' in content_lower or 'timed out' in content_lower:
+            return 'timeout_error'
+        
+        # Check for blocked actions (permission denied, access issues)
+        if any(keyword in content_lower for keyword in [
+            'permission denied', 'access denied', 'operation not permitted',
+            'cannot access', 'forbidden'
+        ]):
+            return 'blocked_action'
+        
+        # Check for format errors (JSON, YAML, XML parsing)
+        if any(keyword in content_lower for keyword in [
+            'json', 'yaml', 'xml', 'parse error', 'invalid format',
+            'malformed', 'decode error'
+        ]):
+            return 'format_error'
+        
+        return None
+
+    def _detect_error_type_from_error(self, observation: 'ErrorObservation') -> str | None:
+        """Detect error type from ErrorObservation."""
+        content_lower = observation.content.lower()
+        
+        if 'timeout' in content_lower:
+            return 'timeout_error'
+        elif 'permission' in content_lower or 'access' in content_lower:
+            return 'blocked_action'
+        elif any(fmt in content_lower for fmt in ['json', 'yaml', 'xml', 'format']):
+            return 'format_error'
+        elif 'syntax' in content_lower:
+            return 'syntax_error'
+        
+        return None
+
+    def _enhance_error_message(
+        self, error_type: str, observation
+    ) -> str:
+        """Enhance error message using specialized error templates.
+        
+        Args:
+            error_type: Type of error detected
+            observation: The observation containing the error
+            
+        Returns:
+            Enhanced error message with guidance
+        """
+        from openhands.events.observation.commands import CmdOutputObservation
+        
+        context = {
+            'error_message': observation.content,
+        }
+        
+        # Add context based on observation type
+        if isinstance(observation, CmdOutputObservation):
+            context.update({
+                'error_output': observation.content,
+                'command': observation.command,
+                'exit_code': observation.metadata.exit_code,
+            })
+            
+            # Add specific context for error types
+            if error_type == 'timeout_error':
+                context['timeout'] = 30  # Default timeout, can be made configurable
+            elif error_type == 'blocked_action':
+                # Detect reason based on error content
+                if 'permission' in observation.content.lower():
+                    context['reason'] = 'filesystem'
+                elif 'network' in observation.content.lower():
+                    context['reason'] = 'network'
+                else:
+                    context['reason'] = 'process'
+                context['workspace_dir'] = self.state_tracker.working_dir or '/workspace'
+            elif error_type == 'format_error':
+                # Detect format type
+                content_lower = observation.content.lower()
+                if 'json' in content_lower:
+                    context['error_type'] = 'json'
+                elif 'yaml' in content_lower:
+                    context['error_type'] = 'yaml'
+                elif 'xml' in content_lower:
+                    context['error_type'] = 'xml'
+                else:
+                    context['error_type'] = 'general'
+                context['error_details'] = observation.content
+        
+        # Use prompt manager to render error template
+        enhanced_message = self.prompt_manager.get_error_message(error_type, **context)
+        
+        # Prepend original error for context
+        return f"{observation.content}\n\n---\n\n{enhanced_message}"
 
     def response_to_actions(self, response: 'ModelResponse') -> list['Action']:
         """Converts LLM response to actions.
