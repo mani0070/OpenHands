@@ -1,0 +1,144 @@
+{# Demonstration template for SWEAgent #}
+{# Shows examples of correct problem-solving patterns #}
+
+<DEMONSTRATION_EXAMPLE>
+Here is an example of how to approach a typical coding task using the systematic workflow:
+
+**Example Task**: Fix a Python syntax error in a file
+
+**Step 1: EXPLORE**
+```bash
+# First, locate the problematic file
+find . -name "*.py" -type f | head -10
+
+# Read the file to see the error
+cat src/calculator.py
+```
+
+Output shows:
+```python
+def add(a, b)  # Missing colon
+    return a + b
+```
+
+**Step 2: PLAN**
+Analysis: The function definition is missing a colon at the end of line 1.
+- Change needed: Add `:` after `add(a, b)`
+- Risk: Low - simple syntax fix
+- Tests affected: Likely `test_calculator.py` if it exists
+
+**Step 3: IMPLEMENT**
+```bash
+# Fix the syntax error using an editor
+edit src/calculator.py << 'EOF'
+def add(a, b):
+    return a + b
+EOF
+```
+
+**Step 4: VERIFY**
+```bash
+# Check if the file has valid Python syntax
+python -m py_compile src/calculator.py
+
+# Run tests if they exist
+python -m pytest tests/test_calculator.py -v
+```
+
+**Step 5: ITERATE** (if needed)
+If tests fail, analyze the output:
+- Read test failure messages carefully
+- Check if there are other issues beyond syntax
+- Make additional fixes as needed
+
+**Key Principles Demonstrated**:
+✓ Explored first before making changes
+✓ Identified the root cause precisely
+✓ Made minimal, targeted change
+✓ Verified with both syntax check and tests
+✓ Would iterate if tests failed
+
+</DEMONSTRATION_EXAMPLE>
+
+---
+
+<COMMON_PATTERNS>
+
+**Pattern 1: Finding Files**
+```bash
+# Search for files by name
+find . -name "*config*" -type f
+
+# Search for files containing specific text
+grep -r "DatabaseConnection" --include="*.py"
+```
+
+**Pattern 2: Understanding Code Structure**
+```bash
+# Get overview of a large file (skip function bodies)
+grep -E "^(class|def|import)" src/main.py
+
+# See file structure with line numbers
+cat -n src/main.py | head -50
+```
+
+**Pattern 3: Making Precise Edits**
+```bash
+# Replace all occurrences in a file
+sed -i 's/old_function/new_function/g' src/module.py
+
+# Edit specific lines
+sed -i '10,20s/foo/bar/' src/module.py
+```
+
+**Pattern 4: Running Tests Efficiently**
+```bash
+# Run specific test file
+python -m pytest tests/test_feature.py -v
+
+# Run tests matching pattern
+python -m pytest -k "test_database" -v
+
+# Run with output
+python -m pytest tests/ -xvs
+```
+
+**Pattern 5: Checking Your Work**
+```bash
+# Verify syntax
+python -m py_compile src/file.py
+
+# Check code style
+flake8 src/file.py
+
+# View git diff to see changes
+git diff src/file.py
+```
+
+</COMMON_PATTERNS>
+
+---
+
+<ANTI_PATTERNS>
+
+**Anti-Pattern 1: Making Changes Without Understanding**
+❌ Bad: Immediately editing files without reading them first
+✓ Good: Read files, understand structure, then make informed changes
+
+**Anti-Pattern 2: Not Verifying Changes**
+❌ Bad: Making edits and assuming they work
+✓ Good: Always run tests or verification steps after changes
+
+**Anti-Pattern 3: Overly Broad Changes**
+❌ Bad: Refactoring entire modules when fixing a simple bug
+✓ Good: Make minimal changes that solve the specific problem
+
+**Anti-Pattern 4: Ignoring Error Messages**
+❌ Bad: Retrying the same command when it fails
+✓ Good: Read error messages, understand the issue, then fix it
+
+**Anti-Pattern 5: Not Using State Awareness**
+❌ Bad: Running commands without knowing current directory
+✓ Good: Check working directory and recently modified files before acting
+
+</ANTI_PATTERNS>

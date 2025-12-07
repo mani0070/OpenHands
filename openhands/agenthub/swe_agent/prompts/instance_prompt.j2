@@ -1,0 +1,59 @@
+{# Instance-specific prompt template for SWEAgent #}
+{# This template provides problem-specific context for each task #}
+
+<TASK_DESCRIPTION>
+{{ task_description }}
+</TASK_DESCRIPTION>
+
+{% if repository_info %}
+<REPOSITORY_CONTEXT>
+Repository: {{ repository_info.repo_name }}
+{% if repository_info.base_commit %}Base Commit: {{ repository_info.base_commit }}{% endif %}
+{% if repository_info.head_commit %}Head Commit: {{ repository_info.head_commit }}{% endif %}
+</REPOSITORY_CONTEXT>
+{% endif %}
+
+{% if workspace_dir %}
+<WORKSPACE>
+Working Directory: {{ workspace_dir }}
+{% if uploaded_files %}Files Available: {{ uploaded_files }}{% endif %}
+</WORKSPACE>
+{% endif %}
+
+<TASK_INSTRUCTIONS>
+1. **Explore**: Begin by exploring the repository structure to understand the codebase
+   * Use `find`, `ls`, or `tree` commands to see what files are available
+   * Read relevant files to understand the existing implementation
+   * Identify where changes need to be made
+
+2. **Understand**: Analyze the problem thoroughly before making changes
+   * Review any error messages or test failures carefully
+   * Check related tests to understand expected behavior
+   * Consider how your changes might affect other parts of the code
+
+3. **Implement**: Make targeted, minimal changes
+   * Modify only what's necessary to solve the problem
+   * Follow existing code style and conventions
+   * Add or update tests as appropriate
+
+4. **Verify**: Ensure your solution works correctly
+   * Run relevant tests to confirm your changes work
+   * Check for any regressions in existing functionality
+   * Test edge cases when applicable
+
+5. **Complete**: When you're confident the task is complete
+   * Use the finish action to signal completion
+   * Ensure all tests pass before finishing
+</TASK_INSTRUCTIONS>
+
+{% if hints %}
+<HELPFUL_HINTS>
+{{ hints }}
+</HELPFUL_HINTS>
+{% endif %}
+
+{% if constraints %}
+<CONSTRAINTS>
+{{ constraints }}
+</CONSTRAINTS>
+{% endif %}

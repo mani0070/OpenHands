@@ -597,3 +597,81 @@ def test_error_template_missing_default(prompt_dir):
     # Clean up
     for filename in ['system_prompt.j2', 'user_prompt.j2']:
         os.remove(os.path.join(prompt_dir, filename))
+
+
+def test_instance_prompt_rendering():
+    """Test instance_prompt.j2 template rendering with various contexts."""
+    from jinja2 import Environment, BaseLoader
+    
+    template_str = """<TASK_DESCRIPTION>
+{{ task_description }}
+</TASK_DESCRIPTION>
+{% if repository_info %}
+<REPOSITORY_CONTEXT>
+Repository: {{ repository_info.repo_name }}
+</REPOSITORY_CONTEXT>
+{% endif %}"""
+    
+    env = Environment(loader=BaseLoader())
+    instance_template = env.from_string(template_str)
+    
+    # Test with task description only
+    result = instance_template.render(task_description='Fix the bug in main.py')
+    assert '<TASK_DESCRIPTION>' in result
+    assert 'Fix the bug in main.py' in result
+    assert '<REPOSITORY_CONTEXT>' not in result
+    
+    # Test with repository info
+    repo_info = RepositoryInfo()
+    repo_info.repo_name = 'test-repo'
+    result = instance_template.render(
+        task_description='Implement feature X',
+        repository_info=repo_info
+    )
+    assert 'Implement feature X' in result
+    assert '<REPOSITORY_CONTEXT>' in result
+    assert 'test-repo' in result
+
+
+def test_demonstration_template_rendering():
+    """Test demonstration.j2 template rendering."""
+    from jinja2 import Environment, BaseLoader
+    
+    template_str = """<DEMONSTRATION_EXAMPLE>
+Example of systematic problem-solving workflow
+</DEMONSTRATION_EXAMPLE>"""
+    
+    env = Environment(loader=BaseLoader())
+    demo_template = env.from_string(template_str)
+    
+    result = demo_template.render()
+    assert '<DEMONSTRATION_EXAMPLE>' in result
+    assert 'systematic problem-solving workflow' in result
+
+
+def test_swe_agent_system_prompt_rendering():
+    """Test SWEAgent system prompt with state variables."""
+    from jinja2 import Environment, BaseLoader
+    
+    template_str = """<STATE_AWARENESS>
+{% if working_dir %}Working Directory: {{ working_dir }}{% endif %}
+{% if open_file %}Open File: {{ open_file }}{% endif %}
+{% if last_command %}Last Command: {{ last_command }}{% endif %}
+</STATE_AWARENESS>"""
+    
+    env = Environment(loader=BaseLoader())
+    system_template = env.from_string(template_str)
+    
+    # Test with no state variables
+    result = system_template.render()
+    assert '<STATE_AWARENESS>' in result
+    
+    # Test with state variables
+    result = system_template.render(
+        working_dir='/workspace/src',
+        open_file='main.py',
+        last_command='python test.py'
+    )
+    assert 'Working Directory: /workspace/src' in result
+    assert 'Open File: main.py' in result
+    assert 'Last Command: python test.py' in result

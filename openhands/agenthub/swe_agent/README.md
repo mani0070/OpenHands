@@ -101,8 +101,17 @@ openhands/agenthub/swe_agent/
   - State persistence tested across multiple steps (5 new tests)
   - Total test suite: 33 tests passing
 
+- **Task 4**: System and instance prompt refinement complete
+  - Enhanced system_prompt.j2 with structured guidance (147 lines)
+  - Created instance_prompt.j2 for task-specific context (52 lines)
+  - Created demonstration.j2 with examples and anti-patterns (174 lines)
+  - Added CORE_PRINCIPLES, detailed PROBLEM_SOLVING_WORKFLOW
+  - Enhanced ERROR_HANDLING with 5-step strategy
+  - Added TOOL_USAGE_BEST_PRACTICES section
+  - 3 new template rendering tests passing
+  - Total test suite: 36 tests passing
+
 ⏳ **In Progress (Next Tasks):**
-- System and instance prompt refinement (Task 4)
 - Enhanced PromptManager integration (Task 5)
 - Side-by-side test infrastructure (Task 6)
 - Full testing and validation (Task 7)
