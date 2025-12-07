@@ -13,7 +13,7 @@ from openhands.utils.async_utils import wait_all
 
 # Safety flag to prevent chaos routes from being added in production environments
 # Only enables these routes in non-production environments
-ADD_DEBUGGING_ROUTES = os.environ.get('ADD_DEBUGGING_ROUTES') in ('1', 'true')
+ADD_DEBUGGING_ROUTES = os.environ.get("ADD_DEBUGGING_ROUTES") in ("1", "true")
 
 
 def add_debugging_routes(api: FastAPI):
@@ -35,9 +35,9 @@ def add_debugging_routes(api: FastAPI):
     if not ADD_DEBUGGING_ROUTES:
         return
 
-    chaos_router = APIRouter(prefix='/debugging')
+    chaos_router = APIRouter(prefix="/debugging")
 
-    @chaos_router.get('/pool-stats')
+    @chaos_router.get("/pool-stats")
     def pool_stats() -> dict[str, int]:
         """
         Returns current database connection pool statistics.
@@ -48,12 +48,12 @@ def add_debugging_routes(api: FastAPI):
         - overflow: Number of overflow connections created beyond pool_size
         """
         return {
-            'checked_in': engine.pool.checkedin(),
-            'checked_out': engine.pool.checkedout(),
-            'overflow': engine.pool.overflow(),
+            "checked_in": engine.pool.checkedin(),
+            "checked_out": engine.pool.checkedout(),
+            "overflow": engine.pool.overflow(),
         }
 
-    @chaos_router.get('/test-db')
+    @chaos_router.get("/test-db")
     def test_db(num_tests: int = 10, delay: int = 1) -> str:
         """
         Stress tests the database connection pool using multiple threads.
@@ -73,9 +73,9 @@ def add_debugging_routes(api: FastAPI):
             thread.start()
         for thread in threads:
             thread.join()
-        return 'success'
+        return "success"
 
-    @chaos_router.get('/a-test-db')
+    @chaos_router.get("/a-test-db")
     async def a_chaos_monkey(num_tests: int = 10, delay: int = 1) -> str:
         """
         Stress tests the async database connection pool.
@@ -89,9 +89,9 @@ def add_debugging_routes(api: FastAPI):
             delay: Number of seconds each connection is held open
         """
         await wait_all((_a_db_check(delay) for _ in range(num_tests)))
-        return 'success'
+        return "success"
 
-    @chaos_router.get('/lock-main-runloop')
+    @chaos_router.get("/lock-main-runloop")
     async def lock_main_runloop(duration: int = 10) -> str:
         """
         Deliberately blocks the main asyncio event loop.
@@ -107,7 +107,7 @@ def add_debugging_routes(api: FastAPI):
         WARNING: This will make the entire server unresponsive for the duration!
         """
         time.sleep(duration)
-        return 'success'
+        return "success"
 
     api.include_router(chaos_router)  # Add routes for readiness checks
 
@@ -130,12 +130,12 @@ def _db_check(delay: int):
         num_users = session.query(UserSettings).count()
         time.sleep(delay)
         logger.info(
-            'check',
+            "check",
             extra={
-                'num_users': num_users,
-                'checked_in': engine.pool.checkedin(),
-                'checked_out': engine.pool.checkedout(),
-                'overflow': engine.pool.overflow(),
+                "num_users": num_users,
+                "checked_in": engine.pool.checkedin(),
+                "checked_out": engine.pool.checkedout(),
+                "overflow": engine.pool.overflow(),
             },
         )
 
@@ -158,4 +158,4 @@ async def _a_db_check(delay: int):
         stmt = select(func.count(UserSettings.id))
         num_users = await a_session.execute(stmt)
         await asyncio.sleep(delay)
-        logger.info(f'a_num_users:{num_users.scalar_one()}')
+        logger.info(f"a_num_users:{num_users.scalar_one()}")

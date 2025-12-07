@@ -23,7 +23,7 @@ class ProactiveConversationStore:
     a_session_maker: sessionmaker = a_session_maker
 
     def get_repo_id(self, provider: ProviderType, repo_id):
-        return f'{provider.value}##{repo_id}'
+        return f"{provider.value}##{repo_id}"
 
     async def store_workflow_information(
         self,
@@ -153,7 +153,7 @@ class ProactiveConversationStore:
                 # Log the number of deleted records
                 deleted_count = result.rowcount
                 logger.info(
-                    f'Deleted {deleted_count} proactive conversation records older than {older_than_minutes} minutes'
+                    f"Deleted {deleted_count} proactive conversation records older than {older_than_minutes} minutes"
                 )
 
     @classmethod

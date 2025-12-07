@@ -10,15 +10,15 @@ from openhands.events.observation import (
 from openhands.server.monitoring import MonitoringListener
 
 AGENT_STATUS_ERROR_COUNT = Counter(
-    'saas_agent_status_errors', 'Agent Status change events to status error'
+    "saas_agent_status_errors", "Agent Status change events to status error"
 )
 CREATE_CONVERSATION_COUNT = Counter(
-    'saas_create_conversation', 'Create conversation attempts'
+    "saas_create_conversation", "Create conversation attempts"
 )
 AGENT_SESSION_START_HISTOGRAM = Histogram(
-    'saas_agent_session_start',
-    'AgentSession starts with success and duration',
-    labelnames=['success'],
+    "saas_agent_session_start",
+    "AgentSession starts with success and duration",
+    labelnames=["success"],
 )
 
 
@@ -37,8 +37,8 @@ class SaaSMonitoringListener(MonitoringListener):
         ):
             AGENT_STATUS_ERROR_COUNT.inc()
             logger.info(
-                'Tracking agent status error',
-                extra={'signal': 'saas_agent_status_errors'},
+                "Tracking agent status error",
+                extra={"signal": "saas_agent_status_errors"},
             )
 
     def on_agent_session_start(self, success: bool, duration: float) -> None:
@@ -49,11 +49,11 @@ class SaaSMonitoringListener(MonitoringListener):
         """
         AGENT_SESSION_START_HISTOGRAM.labels(success=success).observe(duration)
         logger.info(
-            'Tracking agent session start',
+            "Tracking agent session start",
             extra={
-                'signal': 'saas_agent_session_start',
-                'success': success,
-                'duration': duration,
+                "signal": "saas_agent_session_start",
+                "success": success,
+                "duration": duration,
             },
         )
 
@@ -64,12 +64,12 @@ class SaaSMonitoringListener(MonitoringListener):
         """
         CREATE_CONVERSATION_COUNT.inc()
         logger.info(
-            'Tracking create conversation', extra={'signal': 'saas_create_conversation'}
+            "Tracking create conversation", extra={"signal": "saas_create_conversation"}
         )
 
     @classmethod
     def get_instance(
         cls,
         config: OpenHandsConfig,
-    ) -> 'SaaSMonitoringListener':
+    ) -> "SaaSMonitoringListener":
         return cls()

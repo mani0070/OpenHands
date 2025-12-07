@@ -32,8 +32,8 @@ class Feature(BaseModel):
             dict: JSON schema field definition for this feature.
         """
         return {
-            'type': 'boolean',
-            'description': self.description,
+            "type": "boolean",
+            "description": self.description,
         }
 
 
@@ -124,9 +124,9 @@ class FeatureEmbedding(BaseModel):
             dict[str, Any]: Dictionary with metadata fields and feature coefficients.
         """
         return {
-            'response_latency': self.response_latency,
-            'prompt_tokens': self.prompt_tokens,
-            'completion_tokens': self.completion_tokens,
+            "response_latency": self.response_latency,
+            "prompt_tokens": self.prompt_tokens,
+            "completion_tokens": self.completion_tokens,
             **{dimension: self.coefficient(dimension) for dimension in self.dimensions},
         }
 
@@ -187,8 +187,8 @@ class Featurizer(BaseModel):
             dict[str, Any]: System message dictionary for LLM API calls.
         """
         return {
-            'role': 'system',
-            'content': self.system_prompt,
+            "role": "system",
+            "content": self.system_prompt,
         }
 
     def user_message(
@@ -206,11 +206,11 @@ class Featurizer(BaseModel):
             dict[str, Any]: User message dictionary for LLM API calls.
         """
         message: dict[str, Any] = {
-            'role': 'user',
-            'content': f'{self.message_prefix}{issue_description}',
+            "role": "user",
+            "content": f"{self.message_prefix}{issue_description}",
         }
         if set_cache:
-            message['cache_control'] = {'type': 'ephemeral'}
+            message["cache_control"] = {"type": "ephemeral"}
         return message
 
     @property
@@ -222,8 +222,8 @@ class Featurizer(BaseModel):
             dict[str, Any]: Tool choice configuration for LLM API calls.
         """
         return {
-            'type': 'function',
-            'function': {'name': 'call_featurizer'},
+            "type": "function",
+            "function": {"name": "call_featurizer"},
         }
 
     @property
@@ -238,13 +238,13 @@ class Featurizer(BaseModel):
             dict[str, Any]: Complete tool description for LLM API calls.
         """
         return {
-            'type': 'function',
-            'function': {
-                'name': 'call_featurizer',
-                'description': 'Record the features present in the issue.',
-                'parameters': {
-                    'type': 'object',
-                    'properties': {
+            "type": "function",
+            "function": {
+                "name": "call_featurizer",
+                "description": "Record the features present in the issue.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
                         feature.identifier: feature.to_tool_description_field
                         for feature in self.features
                     },
@@ -280,7 +280,7 @@ class Featurizer(BaseModel):
         completion_tokens: int = 0
 
         # TODO: use llm registry
-        llm = LLM(llm_config, service_id='solvability')
+        llm = LLM(llm_config, service_id="solvability")
 
         # Generate multiple samples to account for LLM variability
         for _ in range(samples):

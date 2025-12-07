@@ -10,7 +10,7 @@ from openhands.reflection.failure_detector import FailureType
 class Strategy(BaseModel):
     """Agent strategy configuration based on reflections."""
 
-    approach: str = 'default'
+    approach: str = "default"
     tools_to_use: list[str] = Field(default_factory=list)
     tools_to_avoid: list[str] = Field(default_factory=list)
     constraints: list[str] = Field(default_factory=list)
@@ -22,8 +22,8 @@ class Strategy(BaseModel):
         """Convert strategy to prompt context string."""
         parts = []
 
-        if self.approach and self.approach != 'default':
-            parts.append(f'Approach: {self.approach}')
+        if self.approach and self.approach != "default":
+            parts.append(f"Approach: {self.approach}")
 
         if self.tools_to_use:
             parts.append(f"Preferred tools: {', '.join(self.tools_to_use)}")
@@ -32,21 +32,21 @@ class Strategy(BaseModel):
             parts.append(f"Tools to avoid: {', '.join(self.tools_to_avoid)}")
 
         if self.constraints:
-            parts.append('Constraints:')
+            parts.append("Constraints:")
             for constraint in self.constraints:
-                parts.append(f'  - {constraint}')
+                parts.append(f"  - {constraint}")
 
         if self.learned_lessons:
-            parts.append('Learned lessons:')
+            parts.append("Learned lessons:")
             for lesson in self.learned_lessons:
-                parts.append(f'  - {lesson}')
+                parts.append(f"  - {lesson}")
 
         if self.alternative_approaches:
-            parts.append('Alternative approaches to consider:')
+            parts.append("Alternative approaches to consider:")
             for approach in self.alternative_approaches:
-                parts.append(f'  - {approach}')
+                parts.append(f"  - {approach}")
 
-        return '\n'.join(parts) if parts else 'No specific strategy constraints.'
+        return "\n".join(parts) if parts else "No specific strategy constraints."
 
 
 class StrategyAdjuster:
@@ -125,7 +125,7 @@ class StrategyAdjuster:
             Suggested alternative approach
         """
         alternatives = self._suggest_alternative_approach(failure_type, failed_approach)
-        return alternatives[0] if alternatives else 'Try a different approach'
+        return alternatives[0] if alternatives else "Try a different approach"
 
     def _extract_lesson_from_critique(
         self, critique: str, failure_type: FailureType
@@ -134,21 +134,19 @@ class StrategyAdjuster:
         # In a real implementation, this could use LLM or NLP to extract lessons
         # For now, we'll create a simple lesson based on failure type
         lessons = {
-            FailureType.SYNTAX_ERROR: 'Always validate syntax before execution',
-            FailureType.FILE_NOT_FOUND: 'Verify file existence before operations',
-            FailureType.MISSING_DEPENDENCY: 'Check dependencies before running code',
-            FailureType.COMMAND_ERROR: 'Validate command arguments before execution',
-            FailureType.PERMISSION_ERROR: 'Check permissions before file operations',
-            FailureType.TIMEOUT: 'Break down long operations into smaller steps',
+            FailureType.SYNTAX_ERROR: "Always validate syntax before execution",
+            FailureType.FILE_NOT_FOUND: "Verify file existence before operations",
+            FailureType.MISSING_DEPENDENCY: "Check dependencies before running code",
+            FailureType.COMMAND_ERROR: "Validate command arguments before execution",
+            FailureType.PERMISSION_ERROR: "Check permissions before file operations",
+            FailureType.TIMEOUT: "Break down long operations into smaller steps",
         }
 
-        base_lesson = lessons.get(
-            failure_type, 'Learn from errors and adjust approach'
-        )
+        base_lesson = lessons.get(failure_type, "Learn from errors and adjust approach")
 
         # Add context from critique if it contains specific insights
-        if 'should have' in critique.lower():
-            return f'{base_lesson}. From critique: {critique[:100]}'
+        if "should have" in critique.lower():
+            return f"{base_lesson}. From critique: {critique[:100]}"
 
         return base_lesson
 
@@ -157,33 +155,33 @@ class StrategyAdjuster:
     ) -> None:
         """Apply adjustments specific to failure type."""
         if failure_type == FailureType.SYNTAX_ERROR:
-            if 'validate' not in [c.lower() for c in strategy.constraints]:
+            if "validate" not in [c.lower() for c in strategy.constraints]:
                 strategy.constraints.append(
-                    'Validate code syntax before execution using appropriate tools'
+                    "Validate code syntax before execution using appropriate tools"
                 )
 
         elif failure_type == FailureType.FILE_NOT_FOUND:
-            if 'check file' not in [c.lower() for c in strategy.constraints]:
+            if "check file" not in [c.lower() for c in strategy.constraints]:
                 strategy.constraints.append(
-                    'Always verify file existence with ls or test before operations'
+                    "Always verify file existence with ls or test before operations"
                 )
 
         elif failure_type == FailureType.MISSING_DEPENDENCY:
-            if 'check dependencies' not in [c.lower() for c in strategy.constraints]:
+            if "check dependencies" not in [c.lower() for c in strategy.constraints]:
                 strategy.constraints.append(
-                    'Verify all dependencies are installed before importing'
+                    "Verify all dependencies are installed before importing"
                 )
 
         elif failure_type == FailureType.COMMAND_ERROR:
-            if 'test commands' not in [c.lower() for c in strategy.constraints]:
+            if "test commands" not in [c.lower() for c in strategy.constraints]:
                 strategy.constraints.append(
-                    'Test commands with --help or --dry-run first when available'
+                    "Test commands with --help or --dry-run first when available"
                 )
 
         elif failure_type == FailureType.PERMISSION_ERROR:
-            if 'check permissions' not in [c.lower() for c in strategy.constraints]:
+            if "check permissions" not in [c.lower() for c in strategy.constraints]:
                 strategy.constraints.append(
-                    'Check file permissions before attempting modifications'
+                    "Check file permissions before attempting modifications"
                 )
 
     def _suggest_alternative_approach(
@@ -192,45 +190,45 @@ class StrategyAdjuster:
         """Suggest alternative approaches based on failure type."""
         alternatives_map = {
             FailureType.SYNTAX_ERROR: [
-                'Use a linter to check syntax before execution',
-                'Write code incrementally and test each part',
-                'Use an IDE or editor with syntax highlighting',
+                "Use a linter to check syntax before execution",
+                "Write code incrementally and test each part",
+                "Use an IDE or editor with syntax highlighting",
             ],
             FailureType.FILE_NOT_FOUND: [
-                'Use find or locate to search for the file',
-                'Create the file if it should exist',
-                'Use wildcards or glob patterns to match similar files',
+                "Use find or locate to search for the file",
+                "Create the file if it should exist",
+                "Use wildcards or glob patterns to match similar files",
             ],
             FailureType.MISSING_DEPENDENCY: [
-                'Install the missing package using pip/npm/apt',
-                'Check if the module name has changed',
-                'Use a virtual environment to isolate dependencies',
+                "Install the missing package using pip/npm/apt",
+                "Check if the module name has changed",
+                "Use a virtual environment to isolate dependencies",
             ],
             FailureType.COMMAND_ERROR: [
-                'Read the command documentation (man pages or --help)',
-                'Try the command with minimal arguments first',
-                'Use command alternatives if available',
+                "Read the command documentation (man pages or --help)",
+                "Try the command with minimal arguments first",
+                "Use command alternatives if available",
             ],
             FailureType.PERMISSION_ERROR: [
-                'Change file permissions with chmod if appropriate',
-                'Work in a directory where you have write access',
-                'Copy files to a writable location',
+                "Change file permissions with chmod if appropriate",
+                "Work in a directory where you have write access",
+                "Copy files to a writable location",
             ],
             FailureType.TIMEOUT: [
-                'Break the operation into smaller chunks',
-                'Optimize the algorithm or query',
-                'Run the operation in the background',
+                "Break the operation into smaller chunks",
+                "Optimize the algorithm or query",
+                "Run the operation in the background",
             ],
             FailureType.LOGIC_ERROR: [
-                'Add debugging print statements',
-                'Test with simpler inputs first',
-                'Review the logic step by step',
+                "Add debugging print statements",
+                "Test with simpler inputs first",
+                "Review the logic step by step",
             ],
         }
 
         return alternatives_map.get(
             failure_type,
-            ['Analyze the root cause', 'Try a completely different approach'],
+            ["Analyze the root cause", "Try a completely different approach"],
         )
 
     def merge_strategies(self, strategy1: Strategy, strategy2: Strategy) -> Strategy:

@@ -8,43 +8,43 @@ from integrations.types import UserData
 
 class TestGithubLabels(TestCase):
     def test_labels_with_staging(self):
-        oh_label, inline_oh_label = get_oh_labels('staging.all-hands.dev')
-        self.assertEqual(oh_label, 'openhands-exp')
-        self.assertEqual(inline_oh_label, '@openhands-exp')
+        oh_label, inline_oh_label = get_oh_labels("staging.all-hands.dev")
+        self.assertEqual(oh_label, "openhands-exp")
+        self.assertEqual(inline_oh_label, "@openhands-exp")
 
     def test_labels_with_staging_v2(self):
-        oh_label, inline_oh_label = get_oh_labels('main.staging.all-hands.dev')
-        self.assertEqual(oh_label, 'openhands-exp')
-        self.assertEqual(inline_oh_label, '@openhands-exp')
+        oh_label, inline_oh_label = get_oh_labels("main.staging.all-hands.dev")
+        self.assertEqual(oh_label, "openhands-exp")
+        self.assertEqual(inline_oh_label, "@openhands-exp")
 
     def test_labels_with_local(self):
-        oh_label, inline_oh_label = get_oh_labels('localhost:3000')
-        self.assertEqual(oh_label, 'openhands-exp')
-        self.assertEqual(inline_oh_label, '@openhands-exp')
+        oh_label, inline_oh_label = get_oh_labels("localhost:3000")
+        self.assertEqual(oh_label, "openhands-exp")
+        self.assertEqual(inline_oh_label, "@openhands-exp")
 
     def test_labels_with_prod(self):
-        oh_label, inline_oh_label = get_oh_labels('app.all-hands.dev')
-        self.assertEqual(oh_label, 'openhands')
-        self.assertEqual(inline_oh_label, '@openhands')
+        oh_label, inline_oh_label = get_oh_labels("app.all-hands.dev")
+        self.assertEqual(oh_label, "openhands")
+        self.assertEqual(inline_oh_label, "@openhands")
 
     def test_labels_with_spaces(self):
         """Test that spaces are properly stripped"""
-        oh_label, inline_oh_label = get_oh_labels('  local  ')
-        self.assertEqual(oh_label, 'openhands-exp')
-        self.assertEqual(inline_oh_label, '@openhands-exp')
+        oh_label, inline_oh_label = get_oh_labels("  local  ")
+        self.assertEqual(oh_label, "openhands-exp")
+        self.assertEqual(inline_oh_label, "@openhands-exp")
 
 
 class TestGithubCommentCaseInsensitivity(TestCase):
-    @mock.patch('integrations.github.github_view.INLINE_OH_LABEL', '@openhands')
+    @mock.patch("integrations.github.github_view.INLINE_OH_LABEL", "@openhands")
     def test_issue_comment_case_insensitivity(self):
         # Test with lowercase mention
         message_lower = Message(
             source=SourceType.GITHUB,
             message={
-                'payload': {
-                    'action': 'created',
-                    'comment': {'body': 'hello @openhands please help'},
-                    'issue': {'number': 1},
+                "payload": {
+                    "action": "created",
+                    "comment": {"body": "hello @openhands please help"},
+                    "issue": {"number": 1},
                 }
             },
         )
@@ -53,10 +53,10 @@ class TestGithubCommentCaseInsensitivity(TestCase):
         message_upper = Message(
             source=SourceType.GITHUB,
             message={
-                'payload': {
-                    'action': 'created',
-                    'comment': {'body': 'hello @OPENHANDS please help'},
-                    'issue': {'number': 1},
+                "payload": {
+                    "action": "created",
+                    "comment": {"body": "hello @OPENHANDS please help"},
+                    "issue": {"number": 1},
                 }
             },
         )
@@ -65,10 +65,10 @@ class TestGithubCommentCaseInsensitivity(TestCase):
         message_mixed = Message(
             source=SourceType.GITHUB,
             message={
-                'payload': {
-                    'action': 'created',
-                    'comment': {'body': 'hello @OpenHands please help'},
-                    'issue': {'number': 1},
+                "payload": {
+                    "action": "created",
+                    "comment": {"body": "hello @OpenHands please help"},
+                    "issue": {"number": 1},
                 }
             },
         )
@@ -86,39 +86,39 @@ class TestGithubV1ConversationRouting(TestCase):
         """Set up test fixtures."""
         # Create a proper UserData instance instead of MagicMock
         user_data = UserData(
-            user_id=123, username='testuser', keycloak_user_id='test-keycloak-id'
+            user_id=123, username="testuser", keycloak_user_id="test-keycloak-id"
         )
 
         # Create a mock raw_payload
         raw_payload = Message(
             source=SourceType.GITHUB,
             message={
-                'payload': {
-                    'action': 'opened',
-                    'issue': {'number': 123},
+                "payload": {
+                    "action": "opened",
+                    "issue": {"number": 123},
                 }
             },
         )
 
         self.github_issue = GithubIssue(
             user_info=user_data,
-            full_repo_name='test/repo',
+            full_repo_name="test/repo",
             issue_number=123,
             installation_id=456,
-            conversation_id='test-conversation-id',
+            conversation_id="test-conversation-id",
             should_extract=True,
             send_summary_instruction=False,
             is_public_repo=True,
             raw_payload=raw_payload,
-            uuid='test-uuid',
-            title='Test Issue',
-            description='Test issue description',
+            uuid="test-uuid",
+            title="Test Issue",
+            description="Test issue description",
             previous_comments=[],
         )
 
-    @patch('integrations.github.github_view.get_user_v1_enabled_setting')
-    @patch.object(GithubIssue, '_create_v0_conversation')
-    @patch.object(GithubIssue, '_create_v1_conversation')
+    @patch("integrations.github.github_view.get_user_v1_enabled_setting")
+    @patch.object(GithubIssue, "_create_v0_conversation")
+    @patch.object(GithubIssue, "_create_v1_conversation")
     async def test_create_new_conversation_routes_to_v0_when_disabled(
         self, mock_create_v1, mock_create_v0, mock_get_v1_setting
     ):
@@ -144,9 +144,9 @@ class TestGithubV1ConversationRouting(TestCase):
         )
         mock_create_v1.assert_not_called()
 
-    @patch('integrations.github.github_view.get_user_v1_enabled_setting')
-    @patch.object(GithubIssue, '_create_v0_conversation')
-    @patch.object(GithubIssue, '_create_v1_conversation')
+    @patch("integrations.github.github_view.get_user_v1_enabled_setting")
+    @patch.object(GithubIssue, "_create_v0_conversation")
+    @patch.object(GithubIssue, "_create_v1_conversation")
     async def test_create_new_conversation_routes_to_v1_when_enabled(
         self, mock_create_v1, mock_create_v0, mock_get_v1_setting
     ):
@@ -172,9 +172,9 @@ class TestGithubV1ConversationRouting(TestCase):
         )
         mock_create_v0.assert_not_called()
 
-    @patch('integrations.github.github_view.get_user_v1_enabled_setting')
-    @patch.object(GithubIssue, '_create_v0_conversation')
-    @patch.object(GithubIssue, '_create_v1_conversation')
+    @patch("integrations.github.github_view.get_user_v1_enabled_setting")
+    @patch.object(GithubIssue, "_create_v0_conversation")
+    @patch.object(GithubIssue, "_create_v1_conversation")
     async def test_create_new_conversation_fallback_on_v1_setting_error(
         self, mock_create_v1, mock_create_v0, mock_get_v1_setting
     ):
@@ -182,7 +182,7 @@ class TestGithubV1ConversationRouting(TestCase):
         # Mock v1_enabled as True so V1 is attempted
         mock_get_v1_setting.return_value = True
         # Mock _create_v1_conversation to raise an exception
-        mock_create_v1.side_effect = Exception('V1 conversation creation failed')
+        mock_create_v1.side_effect = Exception("V1 conversation creation failed")
         mock_create_v0.return_value = None
 
         # Mock parameters

@@ -13,9 +13,9 @@ from openhands.events.observation.agent import MicroagentKnowledge
 class RuntimeInfo:
     date: str
     available_hosts: dict[str, int] = field(default_factory=dict)
-    additional_agent_instructions: str = ''
+    additional_agent_instructions: str = ""
     custom_secrets_descriptions: dict[str, str] = field(default_factory=dict)
-    working_dir: str = ''
+    working_dir: str = ""
 
 
 @dataclass
@@ -37,7 +37,7 @@ class ConversationInstructions:
         2. Slack instructions: make sure to check whether any of the context attached is relevant to the task <context_messages>
     """
 
-    content: str = ''
+    content: str = ""
 
 
 class PromptManager:
@@ -52,51 +52,53 @@ class PromptManager:
     def __init__(
         self,
         prompt_dir: str,
-        system_prompt_filename: str = 'system_prompt.j2',
+        system_prompt_filename: str = "system_prompt.j2",
     ):
         if prompt_dir is None:
-            raise ValueError('Prompt directory is not set')
+            raise ValueError("Prompt directory is not set")
 
         self.prompt_dir: str = prompt_dir
         self.env = Environment(loader=FileSystemLoader(prompt_dir))
         self.system_template: Template = self._load_template(system_prompt_filename)
-        self.user_template: Template = self._load_template('user_prompt.j2')
+        self.user_template: Template = self._load_template("user_prompt.j2")
         self.additional_info_template: Template = self._load_template(
-            'additional_info.j2'
+            "additional_info.j2"
         )
         self.microagent_info_template: Template = self._load_template(
-            'microagent_info.j2'
+            "microagent_info.j2"
         )
-        
+
         # Load error templates for specialized error handling
         self.error_templates: dict[str, Template] = self._load_error_templates()
         try:
-            self.default_error_template: Template = self._load_template('error_default.j2')
+            self.default_error_template: Template = self._load_template(
+                "error_default.j2"
+            )
         except FileNotFoundError:
             # Create a simple default template if not found
             self.default_error_template = self.env.from_string(
-                'An error occurred:\n\n{{ error_message }}\n\nPlease review and try again.'
+                "An error occurred:\n\n{{ error_message }}\n\nPlease review and try again."
             )
-        
+
         # Load instance and demonstration templates for SWE-agent style prompting
         self.instance_template: Template | None = None
         self.demonstration_template: Template | None = None
         self.next_step_template: Template | None = None
-        
+
         try:
-            self.instance_template = self._load_template('instance_prompt.j2')
+            self.instance_template = self._load_template("instance_prompt.j2")
         except FileNotFoundError:
             # Instance template is optional
             pass
-        
+
         try:
-            self.demonstration_template = self._load_template('demonstration.j2')
+            self.demonstration_template = self._load_template("demonstration.j2")
         except FileNotFoundError:
             # Demonstration template is optional
             pass
-        
+
         try:
-            self.next_step_template = self._load_template('next_step.j2')
+            self.next_step_template = self._load_template("next_step.j2")
         except FileNotFoundError:
             # Next step template is optional
             pass
@@ -117,7 +119,7 @@ class PromptManager:
             return self.env.get_template(template_name)
         except Exception:
             template_path = os.path.join(self.prompt_dir, template_name)
-            raise FileNotFoundError(f'Prompt file {template_path} not found')
+            raise FileNotFoundError(f"Prompt file {template_path} not found")
 
     def _load_error_templates(self) -> dict[str, Template]:
         """Load error-specific templates for specialized error handling.
@@ -126,12 +128,12 @@ class PromptManager:
             Dictionary mapping error types to their corresponding templates.
         """
         error_template_files = {
-            'syntax_error': 'error_syntax.j2',
-            'timeout_error': 'error_timeout.j2',
-            'blocked_action': 'error_blocked.j2',
-            'format_error': 'error_format.j2',
+            "syntax_error": "error_syntax.j2",
+            "timeout_error": "error_timeout.j2",
+            "blocked_action": "error_blocked.j2",
+            "format_error": "error_format.j2",
         }
-        
+
         error_templates = {}
         for error_type, template_file in error_template_files.items():
             try:
@@ -139,7 +141,7 @@ class PromptManager:
             except FileNotFoundError:
                 # If error template doesn't exist, it's okay - we'll use default
                 pass
-        
+
         return error_templates
 
     def get_error_message(self, error_type: str, **context) -> str:
@@ -154,10 +156,10 @@ class PromptManager:
         """
         template = self.error_templates.get(error_type, self.default_error_template)
         return template.render(**context).strip()
-    
+
     def get_instance_message(self, **context) -> str:
         """Render the instance prompt with task-specific context.
-        
+
         Args:
             **context: Context variables including:
                 - task_description: The main task/problem statement
@@ -166,30 +168,30 @@ class PromptManager:
                 - uploaded_files: Optional list of uploaded files
                 - hints: Optional task-specific hints
                 - constraints: Optional task constraints
-        
+
         Returns:
             Rendered instance prompt string, or empty string if template not available.
         """
         if self.instance_template is None:
-            return ''
+            return ""
         return self.instance_template.render(**context).strip()
-    
+
     def get_demonstration_message(self, **context) -> str:
         """Render the demonstration template with examples and patterns.
-        
+
         Args:
             **context: Optional context variables for demonstration customization
-        
+
         Returns:
             Rendered demonstration prompt string, or empty string if template not available.
         """
         if self.demonstration_template is None:
-            return ''
+            return ""
         return self.demonstration_template.render(**context).strip()
-    
+
     def get_next_step_message(self, **context) -> str:
         """Render the next-step prompt with current state and observation.
-        
+
         Args:
             **context: Context variables including:
                 - working_dir: Current working directory
@@ -198,33 +200,33 @@ class PromptManager:
                 - last_exit_code: Exit code of last command
                 - modified_files: List of recently modified files
                 - observation: The latest observation/feedback
-        
+
         Returns:
             Rendered next-step prompt string, or empty string if template not available.
         """
         if self.next_step_template is None:
-            return ''
+            return ""
         return self.next_step_template.render(**context).strip()
-    
+
     def has_instance_template(self) -> bool:
         """Check if instance template is available.
-        
+
         Returns:
             True if instance template was loaded successfully.
         """
         return self.instance_template is not None
-    
+
     def has_demonstration_template(self) -> bool:
         """Check if demonstration template is available.
-        
+
         Returns:
             True if demonstration template was loaded successfully.
         """
         return self.demonstration_template is not None
-    
+
     def has_next_step_template(self) -> bool:
         """Check if next-step template is available.
-        
+
         Returns:
             True if next-step template was loaded successfully.
         """
@@ -253,7 +255,7 @@ class PromptManager:
         repository_info: RepositoryInfo | None,
         runtime_info: RuntimeInfo | None,
         conversation_instructions: ConversationInstructions | None,
-        repo_instructions: str = '',
+        repo_instructions: str = "",
     ) -> str:
         """Renders the additional info template with the stored repository/runtime info."""
         return self.additional_info_template.render(
@@ -283,7 +285,7 @@ class PromptManager:
                 (
                     m
                     for m in reversed(messages)
-                    if m.role == 'user'
+                    if m.role == "user"
                     and any(isinstance(c, TextContent) for c in m.content)
                 ),
                 1,
@@ -291,5 +293,5 @@ class PromptManager:
             None,
         )
         if latest_user_message:
-            reminder_text = f'\n\nENVIRONMENT REMINDER: You have {state.iteration_flag.max_value - state.iteration_flag.current_value} turns left to complete the task. When finished reply with <finish></finish>.'
+            reminder_text = f"\n\nENVIRONMENT REMINDER: You have {state.iteration_flag.max_value - state.iteration_flag.current_value} turns left to complete the task. When finished reply with <finish></finish>."
             latest_user_message.content.append(TextContent(text=reminder_text))

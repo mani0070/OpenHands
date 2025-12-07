@@ -8,9 +8,9 @@ from openhands.server.shared import (
 )
 
 RUNNING_AGENT_LOOPS_GAUGE = Gauge(
-    'saas_running_agent_loops',
-    'Count of running agent loops, aggregate by session_id to dedupe',
-    ['session_id'],
+    "saas_running_agent_loops",
+    "Count of running agent loops, aggregate by session_id to dedupe",
+    ["session_id"],
 )
 
 

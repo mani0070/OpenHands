@@ -51,11 +51,16 @@ from openhands.utils.prompt import PromptManager
 
 class SWEPromptManager(PromptManager):
     """Extended PromptManager that provides state-aware system messages."""
-    
-    def __init__(self, prompt_dir: str, system_prompt_filename: str, state_tracker: 'AgentStateTracker'):
+
+    def __init__(
+        self,
+        prompt_dir: str,
+        system_prompt_filename: str,
+        state_tracker: "AgentStateTracker",
+    ):
         super().__init__(prompt_dir, system_prompt_filename)
         self.state_tracker = state_tracker
-    
+
     def get_system_message(self, **context) -> str:
         """Override to inject state variables into system prompt rendering."""
         # Merge state variables into context
@@ -66,66 +71,76 @@ class SWEPromptManager(PromptManager):
 @dataclass
 class AgentStateTracker:
     """Tracks the agent's working context for state-aware prompting.
-    
+
     This enables the agent to maintain awareness of its environment,
     similar to SWE-agent's state tracking mechanism.
     """
-    working_dir: str = ''
-    open_file: str = 'n/a'
-    last_command: str = ''
+
+    working_dir: str = ""
+    open_file: str = "n/a"
+    last_command: str = ""
     last_exit_code: int = 0
     modified_files: list[str] = field(default_factory=list)
-    
+
     def to_dict(self) -> dict[str, str | int]:
         """Convert state to dictionary for template rendering."""
         return {
-            'working_dir': self.working_dir,
-            'open_file': self.open_file,
-            'last_command': self.last_command,
-            'last_exit_code': self.last_exit_code,
-            'modified_files': ', '.join(self.modified_files) if self.modified_files else 'none',
+            "working_dir": self.working_dir,
+            "open_file": self.open_file,
+            "last_command": self.last_command,
+            "last_exit_code": self.last_exit_code,
+            "modified_files": ", ".join(self.modified_files)
+            if self.modified_files
+            else "none",
         }
-    
+
     def update_from_observation(self, observation) -> None:
         """Update state from command observation metadata."""
         from openhands.events.observation.commands import CmdOutputObservation
         from openhands.core.logger import openhands_logger as logger
-        
+
         if isinstance(observation, CmdOutputObservation):
             # Update working directory
             if observation.metadata.working_dir:
                 old_dir = self.working_dir
                 self.working_dir = observation.metadata.working_dir
                 if old_dir != self.working_dir:
-                    logger.debug(f'State: Working directory changed from {old_dir} to {self.working_dir}')
-            
+                    logger.debug(
+                        f"State: Working directory changed from {old_dir} to {self.working_dir}"
+                    )
+
             # Update last command and exit code
             if observation.command:
                 self.last_command = observation.command
-                logger.debug(f'State: Last command updated to: {self.last_command}')
+                logger.debug(f"State: Last command updated to: {self.last_command}")
             self.last_exit_code = observation.metadata.exit_code
             if observation.metadata.exit_code != 0:
-                logger.debug(f'State: Command failed with exit code {self.last_exit_code}')
-            
+                logger.debug(
+                    f"State: Command failed with exit code {self.last_exit_code}"
+                )
+
             # Track file operations (simple heuristic)
-            if any(cmd in observation.command.lower() for cmd in ['edit', 'write', 'touch', 'create']):
+            if any(
+                cmd in observation.command.lower()
+                for cmd in ["edit", "write", "touch", "create"]
+            ):
                 # Extract potential file paths from command
                 # This is a simple approach - can be enhanced later
                 parts = observation.command.split()
                 for part in parts:
-                    if '/' in part or '.' in part:
+                    if "/" in part or "." in part:
                         if part not in self.modified_files:
                             self.modified_files.append(part)
-                            logger.debug(f'State: Tracked file modification: {part}')
-                            
+                            logger.debug(f"State: Tracked file modification: {part}")
+
             # Keep modified files list reasonable size (last 10 files)
             if len(self.modified_files) > 10:
                 removed = self.modified_files.pop(0)
-                logger.debug(f'State: Removed oldest tracked file: {removed}')
+                logger.debug(f"State: Removed oldest tracked file: {removed}")
 
 
 class SWEAgent(Agent):
-    VERSION = '1.0'
+    VERSION = "1.0"
     """
     The SWE Agent is inspired by the SWE-agent architecture (https://arxiv.org/abs/2405.15793).
     
@@ -157,11 +172,11 @@ class SWEAgent(Agent):
         - llm_registry (LLMRegistry): Registry for LLM instances
         """
         super().__init__(config, llm_registry)
-        self.pending_actions: deque['Action'] = deque()
-        
+        self.pending_actions: deque["Action"] = deque()
+
         # Initialize state tracker FIRST - needed by prompt_manager
         self.state_tracker = AgentStateTracker()
-        
+
         self.reset()
         self.tools = self._get_tools()
 
@@ -169,7 +184,7 @@ class SWEAgent(Agent):
         self.conversation_memory = ConversationMemory(self.config, self.prompt_manager)
 
         self.condenser = Condenser.from_config(self.config.condenser, llm_registry)
-        logger.debug(f'Using condenser: {type(self.condenser)}')
+        logger.debug(f"Using condenser: {type(self.condenser)}")
 
         # Override with router if needed
         self.llm = self.llm_registry.get_router(self.config)
@@ -178,20 +193,20 @@ class SWEAgent(Agent):
     def prompt_manager(self) -> PromptManager:
         if self._prompt_manager is None:
             self._prompt_manager = SWEPromptManager(
-                prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
+                prompt_dir=os.path.join(os.path.dirname(__file__), "prompts"),
                 system_prompt_filename=self.config.resolved_system_prompt_filename,
                 state_tracker=self.state_tracker,
             )
 
         return self._prompt_manager
 
-    def _get_tools(self) -> list['ChatCompletionToolParam']:
+    def _get_tools(self) -> list["ChatCompletionToolParam"]:
         """Get the list of tools available to the agent.
-        
+
         For now, uses the same tools as CodeActAgent. Future enhancements may
         customize tool descriptions based on SWE-agent patterns.
         """
-        SHORT_TOOL_DESCRIPTION_LLM_SUBSTRS = ['gpt-4', 'o3', 'o1', 'o4']
+        SHORT_TOOL_DESCRIPTION_LLM_SUBSTRS = ["gpt-4", "o3", "o1", "o4"]
 
         use_short_tool_desc = False
         if self.llm is not None:
@@ -210,8 +225,8 @@ class SWEAgent(Agent):
         if self.config.enable_condensation_request:
             tools.append(CondensationRequestTool)
         if self.config.enable_browsing:
-            if sys.platform == 'win32':
-                logger.warning('Windows runtime does not support browsing yet')
+            if sys.platform == "win32":
+                logger.warning("Windows runtime does not support browsing yet")
             else:
                 tools.append(BrowserTool)
         if self.config.enable_jupyter:
@@ -233,10 +248,10 @@ class SWEAgent(Agent):
         """Resets the SWE Agent's internal state."""
         super().reset()
         self.pending_actions.clear()
-        if hasattr(self, 'state_tracker'):
+        if hasattr(self, "state_tracker"):
             self.state_tracker = AgentStateTracker()
 
-    def step(self, state: State) -> 'Action':
+    def step(self, state: State) -> "Action":
         """Performs one step using the SWE Agent.
 
         This method follows the same basic flow as CodeActAgent but will eventually
@@ -255,7 +270,7 @@ class SWEAgent(Agent):
 
         # Check for exit command
         latest_user_message = state.get_last_user_message()
-        if latest_user_message and latest_user_message.content.strip() == '/exit':
+        if latest_user_message and latest_user_message.content.strip() == "/exit":
             return AgentFinishAction()
 
         # Condense history
@@ -267,28 +282,28 @@ class SWEAgent(Agent):
                 return condensation_action
 
         logger.debug(
-            f'Processing {len(condensed_history)} events from a total of {len(state.history)} events'
+            f"Processing {len(condensed_history)} events from a total of {len(state.history)} events"
         )
 
         initial_user_message = self._get_initial_user_message(state.history)
         messages = self._get_messages(condensed_history, initial_user_message)
-        
+
         params: dict = {
-            'messages': messages,
+            "messages": messages,
         }
-        params['tools'] = check_tools(self.tools, self.llm.config)
-        params['extra_body'] = {
-            'metadata': state.to_llm_metadata(
+        params["tools"] = check_tools(self.tools, self.llm.config)
+        params["extra_body"] = {
+            "metadata": state.to_llm_metadata(
                 model_name=self.llm.config.model, agent_name=self.name
             )
         }
-        
+
         response = self.llm.completion(**params)
-        logger.debug(f'Response from LLM: {response}')
-        
+        logger.debug(f"Response from LLM: {response}")
+
         actions = self.response_to_actions(response)
-        logger.debug(f'Actions after response_to_actions: {actions}')
-        
+        logger.debug(f"Actions after response_to_actions: {actions}")
+
         for action in actions:
             self.pending_actions.append(action)
         return self.pending_actions.popleft()
@@ -297,144 +312,149 @@ class SWEAgent(Agent):
         """Finds the initial user message action from the full history."""
         initial_user_message: MessageAction | None = None
         for event in history:
-            if isinstance(event, MessageAction) and event.source == 'user':
+            if isinstance(event, MessageAction) and event.source == "user":
                 initial_user_message = event
                 break
 
         if initial_user_message is None:
             logger.error(
-                f'CRITICAL: Could not find the initial user MessageAction in the full {len(history)} events history.'
+                f"CRITICAL: Could not find the initial user MessageAction in the full {len(history)} events history."
             )
             raise ValueError(
-                'Initial user message not found in history. Please report this issue.'
+                "Initial user message not found in history. Please report this issue."
             )
         return initial_user_message
-    
+
     def get_instance_context(self, initial_message: MessageAction) -> dict:
         """Extract context for instance prompt from initial user message.
-        
+
         Args:
             initial_message: The initial user message containing task details
-            
+
         Returns:
             Dictionary with instance context including task_description and optional fields
         """
         context = {
-            'task_description': initial_message.content,
+            "task_description": initial_message.content,
         }
-        
+
         # Add repository info if available
         # This would typically come from state metadata
         # For now, we'll check if it's available in the message
-        if hasattr(initial_message, 'metadata') and initial_message.metadata:
-            if 'repository_info' in initial_message.metadata:
-                context['repository_info'] = initial_message.metadata['repository_info']
-            if 'workspace_dir' in initial_message.metadata:
-                context['workspace_dir'] = initial_message.metadata['workspace_dir']
-            if 'hints' in initial_message.metadata:
-                context['hints'] = initial_message.metadata['hints']
-            if 'constraints' in initial_message.metadata:
-                context['constraints'] = initial_message.metadata['constraints']
-        
+        if hasattr(initial_message, "metadata") and initial_message.metadata:
+            if "repository_info" in initial_message.metadata:
+                context["repository_info"] = initial_message.metadata["repository_info"]
+            if "workspace_dir" in initial_message.metadata:
+                context["workspace_dir"] = initial_message.metadata["workspace_dir"]
+            if "hints" in initial_message.metadata:
+                context["hints"] = initial_message.metadata["hints"]
+            if "constraints" in initial_message.metadata:
+                context["constraints"] = initial_message.metadata["constraints"]
+
         return context
-    
+
     def should_inject_demonstration(self, state: State) -> bool:
         """Determine if demonstration template should be injected.
-        
+
         Demonstration templates are useful for:
         - First few steps of a new task
         - After multiple consecutive errors
         - When agent appears stuck
-        
+
         Args:
             state: Current agent state
-            
+
         Returns:
             True if demonstration should be included
         """
         # Inject on first few turns
         if state.iteration_flag.current_value <= 3:
             return True
-        
+
         # Check for consecutive errors (simple heuristic)
         # Count recent error observations
         recent_errors = 0
         for event in reversed(state.history[-5:]):  # Check last 5 events
             from openhands.events.observation.error import ErrorObservation
             from openhands.events.observation.commands import CmdOutputObservation
-            
+
             if isinstance(event, ErrorObservation):
                 recent_errors += 1
             elif isinstance(event, CmdOutputObservation):
                 if event.metadata.exit_code != 0:
                     recent_errors += 1
-        
+
         # Inject if 2+ errors in last 5 events
         if recent_errors >= 2:
-            logger.debug(f'Injecting demonstration due to {recent_errors} recent errors')
+            logger.debug(
+                f"Injecting demonstration due to {recent_errors} recent errors"
+            )
             return True
-        
+
         return False
-    
+
     def get_contextual_guidance(self, state: State) -> str:
         """Get context-aware guidance based on current agent state.
-        
+
         Selects appropriate templates based on:
         - Current iteration
         - Recent errors
         - Agent progress
-        
+
         Args:
             state: Current agent state
-            
+
         Returns:
             Contextual guidance string (may be empty)
         """
         guidance_parts = []
-        
+
         # Add demonstration on early steps or after errors
-        if self.prompt_manager.has_demonstration_template() and self.should_inject_demonstration(state):
+        if (
+            self.prompt_manager.has_demonstration_template()
+            and self.should_inject_demonstration(state)
+        ):
             demonstration = self.prompt_manager.get_demonstration_message()
             if demonstration:
                 guidance_parts.append(demonstration)
-                logger.debug('Added demonstration template to guidance')
-        
+                logger.debug("Added demonstration template to guidance")
+
         # Add next-step guidance with current state
         if self.prompt_manager.has_next_step_template():
             # Get latest observation
-            latest_observation = ''
+            latest_observation = ""
             for event in reversed(state.history):
                 from openhands.events.observation import Observation
+
                 if isinstance(event, Observation):
                     latest_observation = str(event)
                     break
-            
+
             next_step = self.prompt_manager.get_next_step_message(
-                observation=latest_observation,
-                **self.state_tracker.to_dict()
+                observation=latest_observation, **self.state_tracker.to_dict()
             )
             if next_step:
                 guidance_parts.append(next_step)
-                logger.debug('Added next-step template to guidance')
-        
-        return '\n\n'.join(guidance_parts)
+                logger.debug("Added next-step template to guidance")
+
+        return "\n\n".join(guidance_parts)
 
     def _get_messages(
         self, events: list[Event], initial_user_message: MessageAction
     ) -> list[Message]:
         """Constructs the message history for the LLM conversation.
-        
+
         Uses ConversationMemory to process events into properly formatted messages.
         State variables are available through the PromptManager for template rendering.
         """
         if not self.prompt_manager:
-            raise Exception('Prompt Manager not instantiated.')
-        
+            raise Exception("Prompt Manager not instantiated.")
+
         # Process recent observations to update state and detect errors
         self._process_recent_observations(events)
-        
+
         # Log state for debugging
-        logger.debug(f'State tracker values: {self.state_tracker.to_dict()}')
+        logger.debug(f"State tracker values: {self.state_tracker.to_dict()}")
 
         messages = self.conversation_memory.process_events(
             condensed_history=events,
@@ -450,20 +470,20 @@ class SWEAgent(Agent):
 
     def _process_recent_observations(self, events: list[Event]) -> None:
         """Process recent observations to update state and enhance error messages.
-        
+
         This method:
         1. Updates the state tracker with information from observations
         2. Detects errors and enhances them with specialized error templates
         """
         from openhands.events.observation.commands import CmdOutputObservation
         from openhands.events.observation.error import ErrorObservation
-        
+
         # Process observations in reverse to get most recent state
         for event in reversed(events):
             if isinstance(event, CmdOutputObservation):
                 # Update state tracker
                 self.state_tracker.update_from_observation(event)
-                
+
                 # Check for errors based on exit code and content
                 if event.metadata.exit_code != 0:
                     error_type = self._detect_error_type(event)
@@ -474,129 +494,151 @@ class SWEAgent(Agent):
                         )
                         # Update the observation content
                         event.content = enhanced_message
-                
+
                 # Only need the most recent observation for state
                 break
             elif isinstance(event, ErrorObservation):
                 # Handle ErrorObservation types
                 error_type = self._detect_error_type_from_error(event)
                 if error_type:
-                    enhanced_message = self._enhance_error_message(
-                        error_type, event
-                    )
+                    enhanced_message = self._enhance_error_message(error_type, event)
                     event.content = enhanced_message
 
-    def _detect_error_type(self, observation: 'CmdOutputObservation') -> str | None:
+    def _detect_error_type(self, observation: "CmdOutputObservation") -> str | None:
         """Detect the type of error from command output observation.
-        
+
         Returns:
             Error type identifier or None if no specific error detected
         """
         content_lower = observation.content.lower()
         command_lower = observation.command.lower()
-        
+
         # Check for bash syntax errors
-        if any(keyword in content_lower for keyword in [
-            'syntax error', 'unexpected token', 'parse error',
-            'command not found', 'bad substitution'
-        ]):
-            return 'syntax_error'
-        
+        if any(
+            keyword in content_lower
+            for keyword in [
+                "syntax error",
+                "unexpected token",
+                "parse error",
+                "command not found",
+                "bad substitution",
+            ]
+        ):
+            return "syntax_error"
+
         # Check for timeout (based on observation type or content)
-        if 'timeout' in content_lower or 'timed out' in content_lower:
-            return 'timeout_error'
-        
+        if "timeout" in content_lower or "timed out" in content_lower:
+            return "timeout_error"
+
         # Check for blocked actions (permission denied, access issues)
-        if any(keyword in content_lower for keyword in [
-            'permission denied', 'access denied', 'operation not permitted',
-            'cannot access', 'forbidden'
-        ]):
-            return 'blocked_action'
-        
+        if any(
+            keyword in content_lower
+            for keyword in [
+                "permission denied",
+                "access denied",
+                "operation not permitted",
+                "cannot access",
+                "forbidden",
+            ]
+        ):
+            return "blocked_action"
+
         # Check for format errors (JSON, YAML, XML parsing)
-        if any(keyword in content_lower for keyword in [
-            'json', 'yaml', 'xml', 'parse error', 'invalid format',
-            'malformed', 'decode error'
-        ]):
-            return 'format_error'
-        
+        if any(
+            keyword in content_lower
+            for keyword in [
+                "json",
+                "yaml",
+                "xml",
+                "parse error",
+                "invalid format",
+                "malformed",
+                "decode error",
+            ]
+        ):
+            return "format_error"
+
         return None
 
-    def _detect_error_type_from_error(self, observation: 'ErrorObservation') -> str | None:
+    def _detect_error_type_from_error(
+        self, observation: "ErrorObservation"
+    ) -> str | None:
         """Detect error type from ErrorObservation."""
         content_lower = observation.content.lower()
-        
-        if 'timeout' in content_lower:
-            return 'timeout_error'
-        elif 'permission' in content_lower or 'access' in content_lower:
-            return 'blocked_action'
-        elif any(fmt in content_lower for fmt in ['json', 'yaml', 'xml', 'format']):
-            return 'format_error'
-        elif 'syntax' in content_lower:
-            return 'syntax_error'
-        
+
+        if "timeout" in content_lower:
+            return "timeout_error"
+        elif "permission" in content_lower or "access" in content_lower:
+            return "blocked_action"
+        elif any(fmt in content_lower for fmt in ["json", "yaml", "xml", "format"]):
+            return "format_error"
+        elif "syntax" in content_lower:
+            return "syntax_error"
+
         return None
 
-    def _enhance_error_message(
-        self, error_type: str, observation
-    ) -> str:
+    def _enhance_error_message(self, error_type: str, observation) -> str:
         """Enhance error message using specialized error templates.
-        
+
         Args:
             error_type: Type of error detected
             observation: The observation containing the error
-            
+
         Returns:
             Enhanced error message with guidance
         """
         from openhands.events.observation.commands import CmdOutputObservation
-        
+
         context = {
-            'error_message': observation.content,
+            "error_message": observation.content,
         }
-        
+
         # Add context based on observation type
         if isinstance(observation, CmdOutputObservation):
-            context.update({
-                'error_output': observation.content,
-                'command': observation.command,
-                'exit_code': observation.metadata.exit_code,
-            })
-            
+            context.update(
+                {
+                    "error_output": observation.content,
+                    "command": observation.command,
+                    "exit_code": observation.metadata.exit_code,
+                }
+            )
+
             # Add specific context for error types
-            if error_type == 'timeout_error':
-                context['timeout'] = 30  # Default timeout, can be made configurable
-            elif error_type == 'blocked_action':
+            if error_type == "timeout_error":
+                context["timeout"] = 30  # Default timeout, can be made configurable
+            elif error_type == "blocked_action":
                 # Detect reason based on error content
-                if 'permission' in observation.content.lower():
-                    context['reason'] = 'filesystem'
-                elif 'network' in observation.content.lower():
-                    context['reason'] = 'network'
+                if "permission" in observation.content.lower():
+                    context["reason"] = "filesystem"
+                elif "network" in observation.content.lower():
+                    context["reason"] = "network"
                 else:
-                    context['reason'] = 'process'
-                context['workspace_dir'] = self.state_tracker.working_dir or '/workspace'
-            elif error_type == 'format_error':
+                    context["reason"] = "process"
+                context["workspace_dir"] = (
+                    self.state_tracker.working_dir or "/workspace"
+                )
+            elif error_type == "format_error":
                 # Detect format type
                 content_lower = observation.content.lower()
-                if 'json' in content_lower:
-                    context['error_type'] = 'json'
-                elif 'yaml' in content_lower:
-                    context['error_type'] = 'yaml'
-                elif 'xml' in content_lower:
-                    context['error_type'] = 'xml'
+                if "json" in content_lower:
+                    context["error_type"] = "json"
+                elif "yaml" in content_lower:
+                    context["error_type"] = "yaml"
+                elif "xml" in content_lower:
+                    context["error_type"] = "xml"
                 else:
-                    context['error_type'] = 'general'
-                context['error_details'] = observation.content
-        
+                    context["error_type"] = "general"
+                context["error_details"] = observation.content
+
         # Use prompt manager to render error template
         enhanced_message = self.prompt_manager.get_error_message(error_type, **context)
-        
+
         # Prepend original error for context
         return f"{observation.content}\n\n---\n\n{enhanced_message}"
 
-    def response_to_actions(self, response: 'ModelResponse') -> list['Action']:
+    def response_to_actions(self, response: "ModelResponse") -> list["Action"]:
         """Converts LLM response to actions.
-        
+
         Currently uses the same function calling logic as CodeActAgent.
         Future enhancements may add SWE-agent specific response parsing.
         """

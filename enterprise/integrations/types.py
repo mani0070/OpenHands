@@ -6,14 +6,14 @@ from pydantic import BaseModel
 
 
 class GitLabResourceType(Enum):
-    GROUP = 'group'
-    SUBGROUP = 'subgroup'
-    PROJECT = 'project'
+    GROUP = "group"
+    SUBGROUP = "subgroup"
+    PROJECT = "project"
 
 
 class PRStatus(Enum):
-    CLOSED = 'CLOSED'
-    MERGED = 'MERGED'
+    CLOSED = "CLOSED"
+    MERGED = "MERGED"
 
 
 class UserData(BaseModel):

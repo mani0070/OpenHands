@@ -306,7 +306,7 @@ class LegacyConversationManager(ConversationManager):
         """
         if runtime is None:
             return False
-        return 'openhands.server' not in runtime['command']
+        return "openhands.server" not in runtime["command"]
 
     @classmethod
     def get_instance(

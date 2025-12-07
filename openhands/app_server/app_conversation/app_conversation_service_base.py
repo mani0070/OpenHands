@@ -32,8 +32,8 @@ from openhands.sdk.llm import LLM
 from openhands.sdk.workspace.remote.async_remote_workspace import AsyncRemoteWorkspace
 
 _logger = logging.getLogger(__name__)
-PRE_COMMIT_HOOK = '.git/hooks/pre-commit'
-PRE_COMMIT_LOCAL = '.git/hooks/pre-commit.local'
+PRE_COMMIT_HOOK = ".git/hooks/pre-commit"
+PRE_COMMIT_LOCAL = ".git/hooks/pre-commit.local"
 
 
 @dataclass
@@ -66,7 +66,7 @@ class AppConversationServiceBase(AppConversationService, ABC):
             List of merged Skill objects from all sources, or empty list on failure
         """
         try:
-            _logger.debug('Loading skills for V1 conversation')
+            _logger.debug("Loading skills for V1 conversation")
 
             # Load skills from all sources
             sandbox_skills = load_sandbox_skills(sandbox)
@@ -77,10 +77,10 @@ class AppConversationServiceBase(AppConversationService, ABC):
             try:
                 user_skills = load_user_skills()
                 _logger.info(
-                    f'Loaded {len(user_skills)} user skills: {[s.name for s in user_skills]}'
+                    f"Loaded {len(user_skills)} user skills: {[s.name for s in user_skills]}"
                 )
             except Exception as e:
-                _logger.warning(f'Failed to load user skills: {str(e)}')
+                _logger.warning(f"Failed to load user skills: {str(e)}")
                 user_skills = []
             repo_skills = await load_repo_skills(
                 remote_workspace, selected_repository, working_dir
@@ -92,12 +92,12 @@ class AppConversationServiceBase(AppConversationService, ABC):
             )
 
             _logger.info(
-                f'Loaded {len(all_skills)} total skills: {[s.name for s in all_skills]}'
+                f"Loaded {len(all_skills)} total skills: {[s.name for s in all_skills]}"
             )
 
             return all_skills
         except Exception as e:
-            _logger.warning(f'Failed to load skills: {e}', exc_info=True)
+            _logger.warning(f"Failed to load skills: {e}", exc_info=True)
             # Return empty list on failure - skills will be loaded again later if needed
             return []
 
@@ -117,15 +117,15 @@ class AppConversationServiceBase(AppConversationService, ABC):
             all_skills = merge_skills([skills, existing_skills])
             agent = agent.model_copy(
                 update={
-                    'agent_context': agent.agent_context.model_copy(
-                        update={'skills': all_skills}
+                    "agent_context": agent.agent_context.model_copy(
+                        update={"skills": all_skills}
                     )
                 }
             )
         else:
             # Create new context
             agent_context = AgentContext(skills=skills)
-            agent = agent.model_copy(update={'agent_context': agent_context})
+            agent = agent.model_copy(update={"agent_context": agent_context})
 
         return agent
 
@@ -204,23 +204,23 @@ class AppConversationServiceBase(AppConversationService, ABC):
                 cmd = f'git config --global user.name "{user_info.git_user_name}"'
                 result = await workspace.execute_command(cmd, workspace.working_dir)
                 if result.exit_code:
-                    _logger.warning(f'Git config user.name failed: {result.stderr}')
+                    _logger.warning(f"Git config user.name failed: {result.stderr}")
                 else:
                     _logger.info(
-                        f'Git configured with user.name={user_info.git_user_name}'
+                        f"Git configured with user.name={user_info.git_user_name}"
                     )
 
             if user_info.git_user_email:
                 cmd = f'git config --global user.email "{user_info.git_user_email}"'
                 result = await workspace.execute_command(cmd, workspace.working_dir)
                 if result.exit_code:
-                    _logger.warning(f'Git config user.email failed: {result.stderr}')
+                    _logger.warning(f"Git config user.email failed: {result.stderr}")
                 else:
                     _logger.info(
-                        f'Git configured with user.email={user_info.git_user_email}'
+                        f"Git configured with user.email={user_info.git_user_email}"
                     )
         except Exception as e:
-            _logger.warning(f'Failed to configure git user settings: {e}')
+            _logger.warning(f"Failed to configure git user settings: {e}")
 
     async def clone_or_init_git_repo(
         self,
@@ -232,66 +232,66 @@ class AppConversationServiceBase(AppConversationService, ABC):
         # Create the projects directory if it does not exist yet
         parent = Path(workspace.working_dir).parent
         result = await workspace.execute_command(
-            f'mkdir {workspace.working_dir}', parent
+            f"mkdir {workspace.working_dir}", parent
         )
         if result.exit_code:
-            _logger.warning(f'mkdir failed: {result.stderr}')
+            _logger.warning(f"mkdir failed: {result.stderr}")
 
         # Configure git user settings from user preferences
         await self._configure_git_user_settings(workspace)
 
         if not request.selected_repository:
             if self.init_git_in_empty_workspace:
-                _logger.debug('Initializing a new git repository in the workspace.')
+                _logger.debug("Initializing a new git repository in the workspace.")
                 cmd = (
-                    'git init && git config --global '
-                    f'--add safe.directory {workspace.working_dir}'
+                    "git init && git config --global "
+                    f"--add safe.directory {workspace.working_dir}"
                 )
                 result = await workspace.execute_command(cmd, workspace.working_dir)
                 if result.exit_code:
-                    _logger.warning(f'Git init failed: {result.stderr}')
+                    _logger.warning(f"Git init failed: {result.stderr}")
             else:
-                _logger.info('Not initializing a new git repository.')
+                _logger.info("Not initializing a new git repository.")
             return
 
         remote_repo_url: str = await self.user_context.get_authenticated_git_url(
             request.selected_repository
         )
         if not remote_repo_url:
-            raise ValueError('Missing either Git token or valid repository')
+            raise ValueError("Missing either Git token or valid repository")
 
-        dir_name = request.selected_repository.split('/')[-1]
+        dir_name = request.selected_repository.split("/")[-1]
 
         # Clone the repo - this is the slow part!
-        clone_command = f'git clone {remote_repo_url} {dir_name}'
+        clone_command = f"git clone {remote_repo_url} {dir_name}"
         result = await workspace.execute_command(
             clone_command, workspace.working_dir, 120
         )
         if result.exit_code:
-            _logger.warning(f'Git clone failed: {result.stderr}')
+            _logger.warning(f"Git clone failed: {result.stderr}")
 
         # Checkout the appropriate branch
         if request.selected_branch:
-            checkout_command = f'git checkout {request.selected_branch}'
+            checkout_command = f"git checkout {request.selected_branch}"
         else:
             # Generate a random branch name to avoid conflicts
             random_str = base62.encodebytes(os.urandom(16))
-            openhands_workspace_branch = f'openhands-workspace-{random_str}'
-            checkout_command = f'git checkout -b {openhands_workspace_branch}'
+            openhands_workspace_branch = f"openhands-workspace-{random_str}"
+            checkout_command = f"git checkout -b {openhands_workspace_branch}"
         git_dir = Path(workspace.working_dir) / dir_name
         result = await workspace.execute_command(checkout_command, git_dir)
         if result.exit_code:
-            _logger.warning(f'Git checkout failed: {result.stderr}')
+            _logger.warning(f"Git checkout failed: {result.stderr}")
 
     async def maybe_run_setup_script(
         self,
         workspace: AsyncRemoteWorkspace,
     ):
         """Run .openhands/setup.sh if it exists in the workspace or repository."""
-        setup_script = workspace.working_dir + '/.openhands/setup.sh'
+        setup_script = workspace.working_dir + "/.openhands/setup.sh"
 
         await workspace.execute_command(
-            f'chmod +x {setup_script} && source {setup_script}', timeout=600
+            f"chmod +x {setup_script} && source {setup_script}", timeout=600
         )
 
         # TODO: Does this need to be done?
@@ -304,45 +304,45 @@ class AppConversationServiceBase(AppConversationService, ABC):
         workspace: AsyncRemoteWorkspace,
     ):
         """Set up git hooks if .openhands/pre-commit.sh exists in the workspace or repository."""
-        command = 'mkdir -p .git/hooks && chmod +x .openhands/pre-commit.sh'
+        command = "mkdir -p .git/hooks && chmod +x .openhands/pre-commit.sh"
         result = await workspace.execute_command(command, workspace.working_dir)
         if result.exit_code:
             return
 
         # Check if there's an existing pre-commit hook
-        with tempfile.TemporaryFile(mode='w+t') as temp_file:
+        with tempfile.TemporaryFile(mode="w+t") as temp_file:
             result = workspace.file_download(PRE_COMMIT_HOOK, str(temp_file))
-            if result.get('success'):
-                _logger.info('Preserving existing pre-commit hook')
+            if result.get("success"):
+                _logger.info("Preserving existing pre-commit hook")
                 # an existing pre-commit hook exists
-                if 'This hook was installed by OpenHands' not in temp_file.read():
+                if "This hook was installed by OpenHands" not in temp_file.read():
                     # Move the existing hook to pre-commit.local
                     command = (
-                        f'mv {PRE_COMMIT_HOOK} {PRE_COMMIT_LOCAL} &&'
-                        f'chmod +x {PRE_COMMIT_LOCAL}'
+                        f"mv {PRE_COMMIT_HOOK} {PRE_COMMIT_LOCAL} &&"
+                        f"chmod +x {PRE_COMMIT_LOCAL}"
                     )
                     result = await workspace.execute_command(
                         command, workspace.working_dir
                     )
                     if result.exit_code != 0:
                         _logger.error(
-                            f'Failed to preserve existing pre-commit hook: {result.stderr}',
+                            f"Failed to preserve existing pre-commit hook: {result.stderr}",
                         )
                         return
 
         # write the pre-commit hook
         await workspace.file_upload(
-            source_path=Path(__file__).parent / 'git' / 'pre-commit.sh',
+            source_path=Path(__file__).parent / "git" / "pre-commit.sh",
             destination_path=PRE_COMMIT_HOOK,
         )
 
         # Make the pre-commit hook executable
-        result = await workspace.execute_command(f'chmod +x {PRE_COMMIT_HOOK}')
+        result = await workspace.execute_command(f"chmod +x {PRE_COMMIT_HOOK}")
         if result.exit_code:
-            _logger.error(f'Failed to make pre-commit hook executable: {result.stderr}')
+            _logger.error(f"Failed to make pre-commit hook executable: {result.stderr}")
             return
 
-        _logger.info('Git pre-commit hook installed successfully')
+        _logger.info("Git pre-commit hook installed successfully")
 
     def _create_condenser(
         self,
@@ -362,19 +362,19 @@ class AppConversationServiceBase(AppConversationService, ABC):
         """
         # LLMSummarizingCondenser has defaults: max_size=120, keep_first=4
         condenser_kwargs = {
-            'llm': llm.model_copy(
+            "llm": llm.model_copy(
                 update={
-                    'usage_id': (
-                        'condenser'
+                    "usage_id": (
+                        "condenser"
                         if agent_type == AgentType.DEFAULT
-                        else 'planning_condenser'
+                        else "planning_condenser"
                     )
                 }
             ),
         }
         # Only override max_size if user has a custom value
         if condenser_max_size is not None:
-            condenser_kwargs['max_size'] = condenser_max_size
+            condenser_kwargs["max_size"] = condenser_max_size
 
         condenser = LLMSummarizingCondenser(**condenser_kwargs)
 

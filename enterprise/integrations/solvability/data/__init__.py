@@ -21,12 +21,12 @@ def load_classifier(name: str) -> SolvabilityClassifier:
         SolvabilityClassifier: The loaded classifier instance.
     """
     data_dir = Path(__file__).parent
-    classifier_path = data_dir / f'{name}.json'
+    classifier_path = data_dir / f"{name}.json"
 
     if not classifier_path.exists():
         raise FileNotFoundError(f"Classifier '{name}' not found at {classifier_path}")
 
-    with classifier_path.open('r') as f:
+    with classifier_path.open("r") as f:
         return SolvabilityClassifier.model_validate_json(f.read())
 
 
@@ -38,4 +38,4 @@ def available_classifiers() -> list[str]:
         list[str]: A list of classifier names (without the .json extension).
     """
     data_dir = Path(__file__).parent
-    return [f.stem for f in data_dir.glob('*.json') if f.is_file()]
+    return [f.stem for f in data_dir.glob("*.json") if f.is_file()]

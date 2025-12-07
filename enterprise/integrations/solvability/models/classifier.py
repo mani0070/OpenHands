@@ -82,10 +82,10 @@ class SolvabilityClassifier(BaseModel):
     """
 
     model_config = {
-        'arbitrary_types_allowed': True,
+        "arbitrary_types_allowed": True,
     }
 
-    @model_validator(mode='after')
+    @model_validator(mode="after")
     def validate_random_state(self) -> SolvabilityClassifier:
         """
         Validate the random state configuration between this object and the classifier.
@@ -94,7 +94,7 @@ class SolvabilityClassifier(BaseModel):
         if self.random_state is not None and self.classifier.random_state is not None:
             if self.random_state != self.classifier.random_state:
                 raise ValueError(
-                    'The random state of the classifier and the top-level classifier must agree.'
+                    "The random state of the classifier and the top-level classifier must agree."
                 )
 
         # Otherwise, we'll always set the classifier's random state to the top-level one.
@@ -107,34 +107,34 @@ class SolvabilityClassifier(BaseModel):
         """
         Get the features used by the classifier for the most recent inputs.
         """
-        if 'features_' not in self._classifier_attrs:
+        if "features_" not in self._classifier_attrs:
             raise ValueError(
-                'SolvabilityClassifier.transform() has not yet been called.'
+                "SolvabilityClassifier.transform() has not yet been called."
             )
-        return self._classifier_attrs['features_']
+        return self._classifier_attrs["features_"]
 
     @property
     def cost_(self) -> pd.DataFrame:
         """
         Get the cost of the classifier for the most recent inputs.
         """
-        if 'cost_' not in self._classifier_attrs:
+        if "cost_" not in self._classifier_attrs:
             raise ValueError(
-                'SolvabilityClassifier.transform() has not yet been called.'
+                "SolvabilityClassifier.transform() has not yet been called."
             )
-        return self._classifier_attrs['cost_']
+        return self._classifier_attrs["cost_"]
 
     @property
     def feature_importances_(self) -> np.ndarray:
         """
         Get the feature importances for the most recent inputs.
         """
-        if 'feature_importances_' not in self._classifier_attrs:
+        if "feature_importances_" not in self._classifier_attrs:
             raise ValueError(
-                'No SolvabilityClassifier methods that produce feature importances (.fit(), .predict_proba(), and '
-                '.predict()) have been called.'
+                "No SolvabilityClassifier methods that produce feature importances (.fit(), .predict_proba(), and "
+                ".predict()) have been called."
             )
-        return self._classifier_attrs['feature_importances_']  # type: ignore[no-any-return]
+        return self._classifier_attrs["feature_importances_"]  # type: ignore[no-any-return]
 
     @property
     def is_fitted(self) -> bool:
@@ -175,8 +175,8 @@ class SolvabilityClassifier(BaseModel):
         cost_columns = [col for col in df.columns if col not in feature_columns]
 
         # Store both sets for access via properties
-        self._classifier_attrs['features_'] = df[feature_columns]
-        self._classifier_attrs['cost_'] = df[cost_columns]
+        self._classifier_attrs["features_"] = df[feature_columns]
+        self._classifier_attrs["cost_"] = df[cost_columns]
 
         return self.features_
 
@@ -200,8 +200,8 @@ class SolvabilityClassifier(BaseModel):
         self.classifier.fit(features, labels)
 
         # Store labels for permutation importance calculation
-        self._classifier_attrs['labels_'] = labels
-        self._classifier_attrs['feature_importances_'] = self._importance(
+        self._classifier_attrs["labels_"] = labels
+        self._classifier_attrs["feature_importances_"] = self._importance(
             features, self.classifier.predict_proba(features), labels
         )
 
@@ -227,16 +227,16 @@ class SolvabilityClassifier(BaseModel):
 
         # Calculate feature importances based on the configured strategy
         # For permutation importance, we need ground truth labels if available
-        labels = self._classifier_attrs.get('labels_')
+        labels = self._classifier_attrs.get("labels_")
         if (
             self.importance_strategy == ImportanceStrategy.PERMUTATION
             and labels is not None
         ):
-            self._classifier_attrs['feature_importances_'] = self._importance(
+            self._classifier_attrs["feature_importances_"] = self._importance(
                 features, scores, labels
             )
         else:
-            self._classifier_attrs['feature_importances_'] = self._importance(
+            self._classifier_attrs["feature_importances_"] = self._importance(
                 features, scores
             )
 
@@ -293,7 +293,7 @@ class SolvabilityClassifier(BaseModel):
             case ImportanceStrategy.PERMUTATION:
                 # Permutation importance requires ground truth labels
                 if labels is None:
-                    raise ValueError('Labels are required for permutation importance')
+                    raise ValueError("Labels are required for permutation importance")
                 result = permutation_importance(
                     self.classifier,
                     features,
@@ -309,7 +309,7 @@ class SolvabilityClassifier(BaseModel):
 
             case _:
                 raise ValueError(
-                    f'Unknown importance strategy: {self.importance_strategy}'
+                    f"Unknown importance strategy: {self.importance_strategy}"
                 )
 
     def add_features(self, features: list[Feature]) -> SolvabilityClassifier:
@@ -351,15 +351,15 @@ class SolvabilityClassifier(BaseModel):
                 continue
         return self
 
-    @field_serializer('classifier')
+    @field_serializer("classifier")
     @staticmethod
     def _rfc_to_json(rfc: RandomForestClassifier) -> str:
         """
         Convert a RandomForestClassifier to a JSON-compatible value (a string).
         """
-        return base64.b64encode(pickle.dumps(rfc)).decode('utf-8')
+        return base64.b64encode(pickle.dumps(rfc)).decode("utf-8")
 
-    @field_validator('classifier', mode='before')
+    @field_validator("classifier", mode="before")
     @staticmethod
     def _json_to_rfc(value: str | RandomForestClassifier) -> RandomForestClassifier:
         """
@@ -374,10 +374,10 @@ class SolvabilityClassifier(BaseModel):
                 if isinstance(model, RandomForestClassifier):
                     return model
             except Exception as e:
-                raise ValueError(f'Failed to decode the classifier: {e}')
+                raise ValueError(f"Failed to decode the classifier: {e}")
 
         raise ValueError(
-            'The classifier must be a RandomForestClassifier or a JSON-compatible dictionary.'
+            "The classifier must be a RandomForestClassifier or a JSON-compatible dictionary."
         )
 
     def solvability_report(
@@ -396,7 +396,7 @@ class SolvabilityClassifier(BaseModel):
         """
         if not self.is_fitted:
             raise ValueError(
-                'The classifier must be fitted before generating a report.'
+                "The classifier must be fitted before generating a report."
             )
 
         scores = self.predict_proba(pd.Series([issue]), llm_config=llm_config)

@@ -36,17 +36,17 @@ class ExperimentAssignmentStore:
                 variant=variant,
             )
             stmt = stmt.on_conflict_do_nothing(
-                constraint='uq_experiment_assignments_conversation_experiment'
+                constraint="uq_experiment_assignments_conversation_experiment"
             )
 
             session.execute(stmt)
             session.commit()
 
             logger.info(
-                'experiment_assignment_store:upserted_variant',
+                "experiment_assignment_store:upserted_variant",
                 extra={
-                    'conversation_id': conversation_id,
-                    'experiment_name': experiment_name,
-                    'variant': variant,
+                    "conversation_id": conversation_id,
+                    "experiment_name": experiment_name,
+                    "variant": variant,
                 },
             )

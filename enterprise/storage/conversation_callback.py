@@ -24,7 +24,7 @@ class ConversationCallbackProcessor(BaseModel, ABC):
 
     model_config = ConfigDict(
         # Allow extra fields for flexibility
-        extra='allow',
+        extra="allow",
         # Allow arbitrary types
         arbitrary_types_allowed=True,
     )
@@ -48,9 +48,9 @@ class ConversationCallbackProcessor(BaseModel, ABC):
 class CallbackStatus(Enum):
     """Status of a conversation callback."""
 
-    ACTIVE = 'ACTIVE'
-    COMPLETED = 'COMPLETED'
-    ERROR = 'ERROR'
+    ACTIVE = "ACTIVE"
+    COMPLETED = "COMPLETED"
+    ERROR = "ERROR"
 
 
 class ConversationCallback(Base):  # type: ignore
@@ -58,12 +58,12 @@ class ConversationCallback(Base):  # type: ignore
     Model for storing conversation callbacks that process conversation events.
     """
 
-    __tablename__ = 'conversation_callbacks'
+    __tablename__ = "conversation_callbacks"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     conversation_id = Column(
         String,
-        ForeignKey('conversation_metadata.conversation_id'),
+        ForeignKey("conversation_metadata.conversation_id"),
         nullable=False,
         index=True,
     )
@@ -74,12 +74,12 @@ class ConversationCallback(Base):  # type: ignore
     processor_json = Column(Text, nullable=False)
     created_at = Column(
         DateTime,
-        server_default=text('CURRENT_TIMESTAMP'),
+        server_default=text("CURRENT_TIMESTAMP"),
         nullable=False,
     )
     updated_at = Column(
         DateTime,
-        server_default=text('CURRENT_TIMESTAMP'),
+        server_default=text("CURRENT_TIMESTAMP"),
         onupdate=datetime.now,
         nullable=False,
     )
@@ -106,6 +106,6 @@ class ConversationCallback(Base):  # type: ignore
             processor: The ConversationCallbackProcessor instance to store
         """
         self.processor_type = (
-            f'{processor.__class__.__module__}.{processor.__class__.__name__}'
+            f"{processor.__class__.__module__}.{processor.__class__.__name__}"
         )
         self.processor_json = processor.model_dump_json()

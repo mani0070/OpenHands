@@ -7,17 +7,17 @@ class ImportanceStrategy(str, Enum):
     in training loops and explanations.
     """
 
-    SHAP = 'shap'
+    SHAP = "shap"
     """
     Use SHAP (SHapley Additive exPlanations) to calculate feature importances.
     """
 
-    PERMUTATION = 'permutation'
+    PERMUTATION = "permutation"
     """
     Use the permutation-based feature importances.
     """
 
-    IMPURITY = 'impurity'
+    IMPURITY = "impurity"
     """
     Use the impurity-based feature importances from the RandomForestClassifier.
     """

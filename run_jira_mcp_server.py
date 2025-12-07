@@ -14,6 +14,7 @@ Usage:
 
     # OpenHands will connect via: http://host.docker.internal:8080/mcp/sse
 """
+
 import argparse
 import asyncio
 import json
@@ -50,16 +51,17 @@ def get_jira():
         token = os.getenv("JIRA_TOKEN")
 
         if not all([site, email, token]):
-            raise ValueError("Missing required environment variables: JIRA_SITE, JIRA_EMAIL, JIRA_TOKEN")
+            raise ValueError(
+                "Missing required environment variables: JIRA_SITE, JIRA_EMAIL, JIRA_TOKEN"
+            )
 
-        _jira = JIRA(
-            server=site,
-            basic_auth=(email, token)
-        )
+        _jira = JIRA(server=site, basic_auth=(email, token))
     return _jira
+
 
 # Create MCP server
 app_mcp = Server("jira-mcp-server")
+
 
 @app_mcp.list_tools()
 async def list_tools():
@@ -72,11 +74,11 @@ async def list_tools():
                 "properties": {
                     "jql": {
                         "type": "string",
-                        "description": "JQL query string (e.g., 'project = PROJ AND status = Open')"
+                        "description": "JQL query string (e.g., 'project = PROJ AND status = Open')",
                     }
                 },
-                "required": ["jql"]
-            }
+                "required": ["jql"],
+            },
         ),
         types.Tool(
             name="jira_create_issue",
@@ -86,20 +88,17 @@ async def list_tools():
                 "properties": {
                     "project": {
                         "type": "string",
-                        "description": "Project key (e.g., 'PROJ')"
+                        "description": "Project key (e.g., 'PROJ')",
                     },
-                    "summary": {
-                        "type": "string",
-                        "description": "Issue summary/title"
-                    },
+                    "summary": {"type": "string", "description": "Issue summary/title"},
                     "issuetype": {
                         "type": "string",
                         "description": "Issue type (default: 'Task')",
-                        "default": "Task"
-                    }
+                        "default": "Task",
+                    },
                 },
-                "required": ["project", "summary"]
-            }
+                "required": ["project", "summary"],
+            },
         ),
         types.Tool(
             name="jira_add_comment",
@@ -109,15 +108,12 @@ async def list_tools():
                 "properties": {
                     "issue_key": {
                         "type": "string",
-                        "description": "Issue key (e.g., 'PROJ-123')"
+                        "description": "Issue key (e.g., 'PROJ-123')",
                     },
-                    "comment": {
-                        "type": "string",
-                        "description": "Comment text"
-                    }
+                    "comment": {"type": "string", "description": "Comment text"},
                 },
-                "required": ["issue_key", "comment"]
-            }
+                "required": ["issue_key", "comment"],
+            },
         ),
         types.Tool(
             name="jira_transition",
@@ -127,17 +123,18 @@ async def list_tools():
                 "properties": {
                     "issue_key": {
                         "type": "string",
-                        "description": "Issue key (e.g., 'PROJ-123')"
+                        "description": "Issue key (e.g., 'PROJ-123')",
                     },
                     "status": {
                         "type": "string",
-                        "description": "Target status name (e.g., 'In Progress', 'Done')"
-                    }
+                        "description": "Target status name (e.g., 'In Progress', 'Done')",
+                    },
                 },
-                "required": ["issue_key", "status"]
-            }
-        )
+                "required": ["issue_key", "status"],
+            },
+        ),
     ]
+
 
 @app_mcp.call_tool()
 async def call_tool(name: str, arguments: dict):
@@ -150,7 +147,7 @@ async def call_tool(name: str, arguments: dict):
                 {
                     "key": issue.key,
                     "summary": issue.fields.summary,
-                    "status": issue.fields.status.name
+                    "status": issue.fields.status.name,
                 }
                 for issue in issues
             ]
@@ -160,31 +157,49 @@ async def call_tool(name: str, arguments: dict):
             issue = jira.create_issue(
                 project=arguments["project"],
                 summary=arguments["summary"],
-                issuetype=arguments.get("issuetype", "Task")
+                issuetype=arguments.get("issuetype", "Task"),
             )
             return [types.TextContent(type="text", text=f"Created {issue.key}")]
 
         elif name == "jira_add_comment":
             jira.add_comment(arguments["issue_key"], arguments["comment"])
-            return [types.TextContent(type="text", text=f"Comment added to {arguments['issue_key']}")]
+            return [
+                types.TextContent(
+                    type="text", text=f"Comment added to {arguments['issue_key']}"
+                )
+            ]
 
         elif name == "jira_transition":
             transitions = jira.transitions(arguments["issue_key"])
             target = next(
-                (t for t in transitions if t["name"].lower() == arguments["status"].lower()),
-                None
+                (
+                    t
+                    for t in transitions
+                    if t["name"].lower() == arguments["status"].lower()
+                ),
+                None,
             )
             if target:
                 jira.transition_issue(arguments["issue_key"], target["id"])
-                return [types.TextContent(type="text", text=f"Moved {arguments['issue_key']} → {arguments['status']}")]
+                return [
+                    types.TextContent(
+                        type="text",
+                        text=f"Moved {arguments['issue_key']} → {arguments['status']}",
+                    )
+                ]
             else:
-                return [types.TextContent(type="text", text=f"Status '{arguments['status']}' not found")]
+                return [
+                    types.TextContent(
+                        type="text", text=f"Status '{arguments['status']}' not found"
+                    )
+                ]
 
         else:
             raise ValueError(f"Unknown tool: {name}")
 
     except Exception as e:
         return [types.TextContent(type="text", text=f"Error: {str(e)}")]
+
 
 async def main():
     """Main entry point."""
@@ -224,31 +239,30 @@ async def main():
                 # GET request - establish SSE connection
                 async with sse.connect_sse(scope, receive, send) as streams:
                     await app_mcp.run(
-                        streams[0],
-                        streams[1],
-                        app_mcp.create_initialization_options()
+                        streams[0], streams[1], app_mcp.create_initialization_options()
                     )
             elif scope["method"] == "POST":
                 # POST request - handle MCP message (this sends response itself)
                 await sse.handle_post_message(scope, receive, send)
         else:
             # 404 for other paths
-            await send({
-                "type": "http.response.start",
-                "status": 404,
-                "headers": [[b"content-type", b"text/plain"]],
-            })
-            await send({
-                "type": "http.response.body",
-                "body": b"Not Found",
-            })
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 404,
+                    "headers": [[b"content-type", b"text/plain"]],
+                }
+            )
+            await send(
+                {
+                    "type": "http.response.body",
+                    "body": b"Not Found",
+                }
+            )
 
     # Run server
     config = uvicorn.Config(
-        sse_asgi_app,
-        host=args.host,
-        port=args.port,
-        log_level="info"
+        sse_asgi_app, host=args.host, port=args.port, log_level="info"
     )
     server = uvicorn.Server(config)
     await server.serve()

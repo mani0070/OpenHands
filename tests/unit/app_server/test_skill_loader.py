@@ -28,8 +28,8 @@ from openhands.app_server.app_conversation.skill_loader import (
 def mock_skill():
     """Create a mock Skill object."""
     skill = Mock()
-    skill.name = 'test_skill'
-    skill.content = 'Test content'
+    skill.name = "test_skill"
+    skill.content = "Test content"
     return skill
 
 
@@ -39,8 +39,8 @@ def mock_skills_list():
     skills = []
     for i in range(3):
         skill = Mock()
-        skill.name = f'skill_{i}'
-        skill.content = f'Content {i}'
+        skill.name = f"skill_{i}"
+        skill.content = f"Content {i}"
         skills.append(skill)
     return skills
 
@@ -70,7 +70,7 @@ triggers:
 
 This is a test skill for testing purposes.
 """
-        (root / 'test_skill.md').write_text(test_skill)
+        (root / "test_skill.md").write_text(test_skill)
 
         another_skill = """---
 name: another_skill
@@ -80,10 +80,10 @@ name: another_skill
 
 Another test skill.
 """
-        (root / 'another_skill.md').write_text(another_skill)
+        (root / "another_skill.md").write_text(another_skill)
 
         # Create README.md which should be ignored
-        (root / 'README.md').write_text('# README\n\nThis should be ignored.')
+        (root / "README.md").write_text("# README\n\nThis should be ignored.")
 
         yield root
 
@@ -93,7 +93,7 @@ def command_result_success():
     """Create a successful command result."""
     result = Mock()
     result.exit_code = 0
-    result.stdout = 'test output'
+    result.stdout = "test output"
     return result
 
 
@@ -102,7 +102,7 @@ def command_result_failure():
     """Create a failed command result."""
     result = Mock()
     result.exit_code = 1
-    result.stdout = ''
+    result.stdout = ""
     return result
 
 
@@ -114,18 +114,18 @@ class TestDetermineRepoRoot:
 
     def test_with_selected_repository(self):
         """Test determining repo root with selected repository."""
-        result = _determine_repo_root('/workspace/project', 'owner/repo-name')
-        assert result == '/workspace/project/repo-name'
+        result = _determine_repo_root("/workspace/project", "owner/repo-name")
+        assert result == "/workspace/project/repo-name"
 
     def test_without_selected_repository(self):
         """Test determining repo root without selected repository."""
-        result = _determine_repo_root('/workspace/project', None)
-        assert result == '/workspace/project'
+        result = _determine_repo_root("/workspace/project", None)
+        assert result == "/workspace/project"
 
     def test_with_complex_repository_name(self):
         """Test with complex repository name."""
-        result = _determine_repo_root('/workspace', 'org-name/complex-repo-123')
-        assert result == '/workspace/complex-repo-123'
+        result = _determine_repo_root("/workspace", "org-name/complex-repo-123")
+        assert result == "/workspace/complex-repo-123"
 
 
 class TestReadFileFromWorkspace:
@@ -136,18 +136,18 @@ class TestReadFileFromWorkspace:
         self, mock_async_remote_workspace, command_result_success
     ):
         """Test successfully reading a file from workspace."""
-        command_result_success.stdout = 'file content\n'
+        command_result_success.stdout = "file content\n"
         mock_async_remote_workspace.execute_command.return_value = (
             command_result_success
         )
 
         result = await _read_file_from_workspace(
-            mock_async_remote_workspace, '/path/to/file.md', '/workspace'
+            mock_async_remote_workspace, "/path/to/file.md", "/workspace"
         )
 
-        assert result == 'file content\n'
+        assert result == "file content\n"
         mock_async_remote_workspace.execute_command.assert_called_once_with(
-            'cat /path/to/file.md', cwd='/workspace', timeout=10.0
+            "cat /path/to/file.md", cwd="/workspace", timeout=10.0
         )
 
     @pytest.mark.asyncio
@@ -160,7 +160,7 @@ class TestReadFileFromWorkspace:
         )
 
         result = await _read_file_from_workspace(
-            mock_async_remote_workspace, '/nonexistent/file.md', '/workspace'
+            mock_async_remote_workspace, "/nonexistent/file.md", "/workspace"
         )
 
         assert result is None
@@ -170,11 +170,11 @@ class TestReadFileFromWorkspace:
         """Test reading an empty file."""
         result_obj = Mock()
         result_obj.exit_code = 0
-        result_obj.stdout = '   '  # Only whitespace
+        result_obj.stdout = "   "  # Only whitespace
         mock_async_remote_workspace.execute_command.return_value = result_obj
 
         result = await _read_file_from_workspace(
-            mock_async_remote_workspace, '/empty/file.md', '/workspace'
+            mock_async_remote_workspace, "/empty/file.md", "/workspace"
         )
 
         assert result is None
@@ -183,11 +183,11 @@ class TestReadFileFromWorkspace:
     async def test_command_exception(self, mock_async_remote_workspace):
         """Test handling exception during file read."""
         mock_async_remote_workspace.execute_command.side_effect = Exception(
-            'Connection error'
+            "Connection error"
         )
 
         result = await _read_file_from_workspace(
-            mock_async_remote_workspace, '/path/to/file.md', '/workspace'
+            mock_async_remote_workspace, "/path/to/file.md", "/workspace"
         )
 
         assert result is None
@@ -198,9 +198,9 @@ class TestLoadSpecialFiles:
 
     @pytest.mark.asyncio
     @patch(
-        'openhands.app_server.app_conversation.skill_loader._read_file_from_workspace'
+        "openhands.app_server.app_conversation.skill_loader._read_file_from_workspace"
     )
-    @patch('openhands.app_server.app_conversation.skill_loader.Skill')
+    @patch("openhands.app_server.app_conversation.skill_loader.Skill")
     async def test_load_all_special_files(
         self,
         mock_skill_class,
@@ -211,16 +211,16 @@ class TestLoadSpecialFiles:
         """Test loading all special files successfully."""
         # Mock reading files - return content for each special file
         mock_read_file.side_effect = [
-            'cursorrules content',
-            'agents.md content',
-            'agent.md content',
+            "cursorrules content",
+            "agents.md content",
+            "agent.md content",
         ]
 
         # Mock skill creation
         mock_skill_class.load.side_effect = mock_skills_list
 
         result = await _load_special_files(
-            mock_async_remote_workspace, '/repo', '/workspace'
+            mock_async_remote_workspace, "/repo", "/workspace"
         )
 
         assert len(result) == 3
@@ -230,19 +230,19 @@ class TestLoadSpecialFiles:
 
     @pytest.mark.asyncio
     @patch(
-        'openhands.app_server.app_conversation.skill_loader._read_file_from_workspace'
+        "openhands.app_server.app_conversation.skill_loader._read_file_from_workspace"
     )
-    @patch('openhands.app_server.app_conversation.skill_loader.Skill')
+    @patch("openhands.app_server.app_conversation.skill_loader.Skill")
     async def test_load_partial_special_files(
         self, mock_skill_class, mock_read_file, mock_async_remote_workspace, mock_skill
     ):
         """Test loading when only some special files exist."""
         # Only .cursorrules exists
-        mock_read_file.side_effect = ['cursorrules content', None, None]
+        mock_read_file.side_effect = ["cursorrules content", None, None]
         mock_skill_class.load.return_value = mock_skill
 
         result = await _load_special_files(
-            mock_async_remote_workspace, '/repo', '/workspace'
+            mock_async_remote_workspace, "/repo", "/workspace"
         )
 
         assert len(result) == 1
@@ -252,7 +252,7 @@ class TestLoadSpecialFiles:
 
     @pytest.mark.asyncio
     @patch(
-        'openhands.app_server.app_conversation.skill_loader._read_file_from_workspace'
+        "openhands.app_server.app_conversation.skill_loader._read_file_from_workspace"
     )
     async def test_load_no_special_files(
         self, mock_read_file, mock_async_remote_workspace
@@ -261,7 +261,7 @@ class TestLoadSpecialFiles:
         mock_read_file.return_value = None
 
         result = await _load_special_files(
-            mock_async_remote_workspace, '/repo', '/workspace'
+            mock_async_remote_workspace, "/repo", "/workspace"
         )
 
         assert len(result) == 0
@@ -272,9 +272,9 @@ class TestFindAndLoadSkillMdFiles:
 
     @pytest.mark.asyncio
     @patch(
-        'openhands.app_server.app_conversation.skill_loader._read_file_from_workspace'
+        "openhands.app_server.app_conversation.skill_loader._read_file_from_workspace"
     )
-    @patch('openhands.app_server.app_conversation.skill_loader.Skill')
+    @patch("openhands.app_server.app_conversation.skill_loader.Skill")
     async def test_find_and_load_files_success(
         self,
         mock_skill_class,
@@ -286,29 +286,29 @@ class TestFindAndLoadSkillMdFiles:
         result_obj = Mock()
         result_obj.exit_code = 0
         result_obj.stdout = (
-            '/repo/.openhands/skills/test1.md\n/repo/.openhands/skills/test2.md\n'
+            "/repo/.openhands/skills/test1.md\n/repo/.openhands/skills/test2.md\n"
         )
         mock_async_remote_workspace.execute_command.return_value = result_obj
 
-        mock_read_file.side_effect = ['content1', 'content2']
+        mock_read_file.side_effect = ["content1", "content2"]
         mock_skill_class.load.side_effect = mock_skills_list[:2]
 
         result = await _find_and_load_skill_md_files(
-            mock_async_remote_workspace, '/repo/.openhands/skills', '/workspace'
+            mock_async_remote_workspace, "/repo/.openhands/skills", "/workspace"
         )
 
         assert len(result) == 2
         assert result == mock_skills_list[:2]
 
         # Verify relative paths are used
-        assert mock_skill_class.load.call_args_list[0][1]['path'] == 'test1.md'
-        assert mock_skill_class.load.call_args_list[1][1]['path'] == 'test2.md'
+        assert mock_skill_class.load.call_args_list[0][1]["path"] == "test1.md"
+        assert mock_skill_class.load.call_args_list[1][1]["path"] == "test2.md"
 
     @pytest.mark.asyncio
     @patch(
-        'openhands.app_server.app_conversation.skill_loader._read_file_from_workspace'
+        "openhands.app_server.app_conversation.skill_loader._read_file_from_workspace"
     )
-    @patch('openhands.app_server.app_conversation.skill_loader.Skill')
+    @patch("openhands.app_server.app_conversation.skill_loader.Skill")
     async def test_find_and_load_excludes_readme(
         self, mock_skill_class, mock_read_file, mock_async_remote_workspace, mock_skill
     ):
@@ -316,15 +316,15 @@ class TestFindAndLoadSkillMdFiles:
         result_obj = Mock()
         result_obj.exit_code = 0
         result_obj.stdout = (
-            '/repo/.openhands/skills/test.md\n/repo/.openhands/skills/README.md\n'
+            "/repo/.openhands/skills/test.md\n/repo/.openhands/skills/README.md\n"
         )
         mock_async_remote_workspace.execute_command.return_value = result_obj
 
-        mock_read_file.return_value = 'content'
+        mock_read_file.return_value = "content"
         mock_skill_class.load.return_value = mock_skill
 
         result = await _find_and_load_skill_md_files(
-            mock_async_remote_workspace, '/repo/.openhands/skills', '/workspace'
+            mock_async_remote_workspace, "/repo/.openhands/skills", "/workspace"
         )
 
         assert len(result) == 1
@@ -342,7 +342,7 @@ class TestFindAndLoadSkillMdFiles:
         )
 
         result = await _find_and_load_skill_md_files(
-            mock_async_remote_workspace, '/nonexistent', '/workspace'
+            mock_async_remote_workspace, "/nonexistent", "/workspace"
         )
 
         assert len(result) == 0
@@ -351,18 +351,18 @@ class TestFindAndLoadSkillMdFiles:
     async def test_find_and_load_exception(self, mock_async_remote_workspace):
         """Test handling exception during file search."""
         mock_async_remote_workspace.execute_command.side_effect = Exception(
-            'Command error'
+            "Command error"
         )
 
         result = await _find_and_load_skill_md_files(
-            mock_async_remote_workspace, '/repo/.openhands/skills', '/workspace'
+            mock_async_remote_workspace, "/repo/.openhands/skills", "/workspace"
         )
 
         assert len(result) == 0
 
     @pytest.mark.asyncio
     @patch(
-        'openhands.app_server.app_conversation.skill_loader._read_file_from_workspace'
+        "openhands.app_server.app_conversation.skill_loader._read_file_from_workspace"
     )
     async def test_find_and_load_some_missing(
         self, mock_read_file, mock_async_remote_workspace
@@ -371,22 +371,22 @@ class TestFindAndLoadSkillMdFiles:
         result_obj = Mock()
         result_obj.exit_code = 0
         result_obj.stdout = (
-            '/repo/.openhands/skills/test1.md\n/repo/.openhands/skills/missing.md\n'
+            "/repo/.openhands/skills/test1.md\n/repo/.openhands/skills/missing.md\n"
         )
         mock_async_remote_workspace.execute_command.return_value = result_obj
 
-        mock_read_file.side_effect = ['content1', None]
+        mock_read_file.side_effect = ["content1", None]
 
         with patch(
-            'openhands.app_server.app_conversation.skill_loader.Skill'
+            "openhands.app_server.app_conversation.skill_loader.Skill"
         ) as mock_skill_class:
             mock_skill = Mock()
             mock_skill_class.load.return_value = mock_skill
 
             result = await _find_and_load_skill_md_files(
                 mock_async_remote_workspace,
-                '/repo/.openhands/skills',
-                '/workspace',
+                "/repo/.openhands/skills",
+                "/workspace",
             )
 
             assert len(result) == 1
@@ -396,13 +396,13 @@ class TestFindAndLoadSkillMdFiles:
 class TestFindAndLoadGlobalSkillFiles:
     """Test _find_and_load_global_skill_files helper function."""
 
-    @patch('openhands.app_server.app_conversation.skill_loader.Skill')
+    @patch("openhands.app_server.app_conversation.skill_loader.Skill")
     def test_find_and_load_global_files_success(
         self, mock_skill_class, temp_skills_dir, mock_skills_list
     ):
         """Test successfully finding and loading global skill files."""
-        file_paths = list(temp_skills_dir.glob('*.md'))
-        file_paths = [f for f in file_paths if f.name.lower() != 'readme.md']
+        file_paths = list(temp_skills_dir.glob("*.md"))
+        file_paths = [f for f in file_paths if f.name.lower() != "readme.md"]
 
         mock_skill_class.load.side_effect = mock_skills_list[: len(file_paths)]
 
@@ -414,16 +414,16 @@ class TestFindAndLoadGlobalSkillFiles:
         skill_names = [s.name for s in result]
         assert len(skill_names) == len(file_paths)
 
-    @patch('openhands.app_server.app_conversation.skill_loader.Skill')
+    @patch("openhands.app_server.app_conversation.skill_loader.Skill")
     def test_find_and_load_global_files_with_errors(
         self, mock_skill_class, temp_skills_dir, mock_skill
     ):
         """Test loading when some files fail to parse."""
-        file_paths = list(temp_skills_dir.glob('*.md'))
-        file_paths = [f for f in file_paths if f.name.lower() != 'readme.md']
+        file_paths = list(temp_skills_dir.glob("*.md"))
+        file_paths = [f for f in file_paths if f.name.lower() != "readme.md"]
 
         # First file succeeds, second file fails
-        mock_skill_class.load.side_effect = [mock_skill, Exception('Parse error')]
+        mock_skill_class.load.side_effect = [mock_skill, Exception("Parse error")]
 
         result = _find_and_load_global_skill_files(temp_skills_dir)
 
@@ -437,7 +437,7 @@ class TestFindAndLoadGlobalSkillFiles:
 
     def test_find_and_load_global_files_nonexistent_dir(self):
         """Test finding and loading files in non-existent directory."""
-        nonexistent = Path('/nonexistent/path')
+        nonexistent = Path("/nonexistent/path")
         result = _find_and_load_global_skill_files(nonexistent)
         assert len(result) == 0
 
@@ -448,9 +448,9 @@ class TestFindAndLoadGlobalSkillFiles:
 class TestLoadGlobalSkills:
     """Test load_global_skills main function."""
 
-    @patch('openhands.app_server.app_conversation.skill_loader.Path')
+    @patch("openhands.app_server.app_conversation.skill_loader.Path")
     @patch(
-        'openhands.app_server.app_conversation.skill_loader._find_and_load_global_skill_files'
+        "openhands.app_server.app_conversation.skill_loader._find_and_load_global_skill_files"
     )
     def test_load_global_skills_success(
         self,
@@ -471,7 +471,7 @@ class TestLoadGlobalSkills:
         assert len(result) == len(mock_skills_list)
         assert result == mock_skills_list
 
-    @patch('openhands.app_server.app_conversation.skill_loader.Path')
+    @patch("openhands.app_server.app_conversation.skill_loader.Path")
     def test_load_global_skills_dir_not_exists(self, mock_path_class):
         """Test when global skills directory doesn't exist."""
         mock_path_obj = MagicMock()
@@ -482,9 +482,9 @@ class TestLoadGlobalSkills:
 
         assert len(result) == 0
 
-    @patch('openhands.app_server.app_conversation.skill_loader.Path')
+    @patch("openhands.app_server.app_conversation.skill_loader.Path")
     @patch(
-        'openhands.app_server.app_conversation.skill_loader._find_and_load_global_skill_files'
+        "openhands.app_server.app_conversation.skill_loader._find_and_load_global_skill_files"
     )
     def test_load_global_skills_exception(self, mock_find_and_load, mock_path_class):
         """Test handling exception during global skill loading."""
@@ -492,7 +492,7 @@ class TestLoadGlobalSkills:
         mock_path_obj.exists.return_value = True
         mock_path_class.return_value = mock_path_obj
 
-        mock_find_and_load.side_effect = Exception('File system error')
+        mock_find_and_load.side_effect = Exception("File system error")
 
         result = load_global_skills()
 
@@ -503,9 +503,9 @@ class TestLoadRepoSkills:
     """Test load_repo_skills main function."""
 
     @pytest.mark.asyncio
-    @patch('openhands.app_server.app_conversation.skill_loader._load_special_files')
+    @patch("openhands.app_server.app_conversation.skill_loader._load_special_files")
     @patch(
-        'openhands.app_server.app_conversation.skill_loader._find_and_load_skill_md_files'
+        "openhands.app_server.app_conversation.skill_loader._find_and_load_skill_md_files"
     )
     async def test_load_repo_skills_success(
         self,
@@ -524,7 +524,7 @@ class TestLoadRepoSkills:
         mock_find_and_load.side_effect = [skills_dir_skills, microagents_dir_skills]
 
         result = await load_repo_skills(
-            mock_async_remote_workspace, 'owner/repo', '/workspace/project'
+            mock_async_remote_workspace, "owner/repo", "/workspace/project"
         )
 
         assert len(result) == 3
@@ -534,9 +534,9 @@ class TestLoadRepoSkills:
         assert microagents_dir_skills[0] in result
 
     @pytest.mark.asyncio
-    @patch('openhands.app_server.app_conversation.skill_loader._load_special_files')
+    @patch("openhands.app_server.app_conversation.skill_loader._load_special_files")
     @patch(
-        'openhands.app_server.app_conversation.skill_loader._find_and_load_skill_md_files'
+        "openhands.app_server.app_conversation.skill_loader._find_and_load_skill_md_files"
     )
     async def test_load_repo_skills_no_selected_repository(
         self,
@@ -550,27 +550,27 @@ class TestLoadRepoSkills:
         mock_find_and_load.return_value = []
 
         result = await load_repo_skills(
-            mock_async_remote_workspace, None, '/workspace/project'
+            mock_async_remote_workspace, None, "/workspace/project"
         )
 
         assert len(result) == 1
         # Verify repo root is working_dir when no repository selected
         mock_load_special.assert_called_once_with(
-            mock_async_remote_workspace, '/workspace/project', '/workspace/project'
+            mock_async_remote_workspace, "/workspace/project", "/workspace/project"
         )
         # Verify both directories were checked
         assert mock_find_and_load.call_count == 2
 
     @pytest.mark.asyncio
-    @patch('openhands.app_server.app_conversation.skill_loader._load_special_files')
+    @patch("openhands.app_server.app_conversation.skill_loader._load_special_files")
     async def test_load_repo_skills_exception(
         self, mock_load_special, mock_async_remote_workspace
     ):
         """Test handling exception during repo skill loading."""
-        mock_load_special.side_effect = Exception('Workspace error')
+        mock_load_special.side_effect = Exception("Workspace error")
 
         result = await load_repo_skills(
-            mock_async_remote_workspace, 'owner/repo', '/workspace/project'
+            mock_async_remote_workspace, "owner/repo", "/workspace/project"
         )
 
         assert len(result) == 0
@@ -582,40 +582,40 @@ class TestMergeSkills:
     def test_merge_skills_no_duplicates(self):
         """Test merging skills with no duplicates."""
         skill1 = Mock()
-        skill1.name = 'skill1'
+        skill1.name = "skill1"
         skill2 = Mock()
-        skill2.name = 'skill2'
+        skill2.name = "skill2"
         skill3 = Mock()
-        skill3.name = 'skill3'
+        skill3.name = "skill3"
 
         result = merge_skills([[skill1], [skill2], [skill3]])
 
         assert len(result) == 3
         names = {s.name for s in result}
-        assert names == {'skill1', 'skill2', 'skill3'}
+        assert names == {"skill1", "skill2", "skill3"}
 
     def test_merge_skills_with_duplicates(self):
         """Test merging skills with duplicates - later takes precedence."""
         skill1_v1 = Mock()
-        skill1_v1.name = 'skill1'
-        skill1_v1.version = 'v1'
+        skill1_v1.name = "skill1"
+        skill1_v1.version = "v1"
 
         skill1_v2 = Mock()
-        skill1_v2.name = 'skill1'
-        skill1_v2.version = 'v2'
+        skill1_v2.name = "skill1"
+        skill1_v2.version = "v2"
 
         skill2 = Mock()
-        skill2.name = 'skill2'
+        skill2.name = "skill2"
 
         result = merge_skills([[skill1_v1, skill2], [skill1_v2]])
 
         assert len(result) == 2
         names = {s.name for s in result}
-        assert names == {'skill1', 'skill2'}
+        assert names == {"skill1", "skill2"}
 
         # Verify later version takes precedence
-        skill1_result = next(s for s in result if s.name == 'skill1')
-        assert skill1_result.version == 'v2'
+        skill1_result = next(s for s in result if s.name == "skill1")
+        assert skill1_result.version == "v2"
 
     def test_merge_skills_empty_lists(self):
         """Test merging empty skill lists."""
@@ -625,9 +625,9 @@ class TestMergeSkills:
     def test_merge_skills_single_list(self):
         """Test merging single skill list."""
         skill1 = Mock()
-        skill1.name = 'skill1'
+        skill1.name = "skill1"
         skill2 = Mock()
-        skill2.name = 'skill2'
+        skill2.name = "skill2"
 
         result = merge_skills([[skill1, skill2]])
 
@@ -637,30 +637,30 @@ class TestMergeSkills:
         """Test that skill precedence follows list order."""
         # Create three versions of the same skill
         skill_v1 = Mock()
-        skill_v1.name = 'test_skill'
-        skill_v1.priority = 'low'
+        skill_v1.name = "test_skill"
+        skill_v1.priority = "low"
 
         skill_v2 = Mock()
-        skill_v2.name = 'test_skill'
-        skill_v2.priority = 'medium'
+        skill_v2.name = "test_skill"
+        skill_v2.priority = "medium"
 
         skill_v3 = Mock()
-        skill_v3.name = 'test_skill'
-        skill_v3.priority = 'high'
+        skill_v3.name = "test_skill"
+        skill_v3.priority = "high"
 
         # List order: low -> medium -> high
         # Should result in high priority (last one)
         result = merge_skills([[skill_v1], [skill_v2], [skill_v3]])
 
         assert len(result) == 1
-        assert result[0].priority == 'high'
+        assert result[0].priority == "high"
 
     def test_merge_skills_mixed_empty_and_filled(self):
         """Test merging with mix of empty and filled lists."""
         skill1 = Mock()
-        skill1.name = 'skill1'
+        skill1.name = "skill1"
         skill2 = Mock()
-        skill2.name = 'skill2'
+        skill2.name = "skill2"
 
         result = merge_skills([[], [skill1], [], [skill2], []])
 
@@ -674,9 +674,9 @@ class TestSkillLoaderIntegration:
     """Integration tests for the skill loader."""
 
     @pytest.mark.asyncio
-    @patch('openhands.app_server.app_conversation.skill_loader.load_global_skills')
-    @patch('openhands.sdk.context.skills.load_user_skills')
-    @patch('openhands.app_server.app_conversation.skill_loader.load_repo_skills')
+    @patch("openhands.app_server.app_conversation.skill_loader.load_global_skills")
+    @patch("openhands.sdk.context.skills.load_user_skills")
+    @patch("openhands.app_server.app_conversation.skill_loader.load_repo_skills")
     async def test_full_loading_workflow(
         self,
         mock_load_repo,
@@ -687,13 +687,13 @@ class TestSkillLoaderIntegration:
         """Test the full workflow of loading all skill types."""
         # Create distinct mock skills for each source
         global_skill = Mock()
-        global_skill.name = 'global_skill'
+        global_skill.name = "global_skill"
 
         user_skill = Mock()
-        user_skill.name = 'user_skill'
+        user_skill.name = "user_skill"
 
         repo_skill = Mock()
-        repo_skill.name = 'repo_skill'
+        repo_skill.name = "repo_skill"
 
         mock_load_global.return_value = [global_skill]
         mock_load_user.return_value = [user_skill]
@@ -703,7 +703,7 @@ class TestSkillLoaderIntegration:
         global_skills = mock_load_global()
         user_skills = mock_load_user()
         repo_skills = await mock_load_repo(
-            mock_async_remote_workspace, 'owner/repo', '/workspace'
+            mock_async_remote_workspace, "owner/repo", "/workspace"
         )
 
         # Merge all skills
@@ -711,12 +711,12 @@ class TestSkillLoaderIntegration:
 
         assert len(all_skills) == 3
         names = {s.name for s in all_skills}
-        assert names == {'global_skill', 'user_skill', 'repo_skill'}
+        assert names == {"global_skill", "user_skill", "repo_skill"}
 
     @pytest.mark.asyncio
-    @patch('openhands.app_server.app_conversation.skill_loader.load_global_skills')
-    @patch('openhands.sdk.context.skills.load_user_skills')
-    @patch('openhands.app_server.app_conversation.skill_loader.load_repo_skills')
+    @patch("openhands.app_server.app_conversation.skill_loader.load_global_skills")
+    @patch("openhands.sdk.context.skills.load_user_skills")
+    @patch("openhands.app_server.app_conversation.skill_loader.load_repo_skills")
     async def test_loading_with_override_precedence(
         self,
         mock_load_repo,
@@ -727,16 +727,16 @@ class TestSkillLoaderIntegration:
         """Test that repo skills override user skills, and user skills override global."""
         # Create skills with same name but different sources
         global_skill = Mock()
-        global_skill.name = 'common_skill'
-        global_skill.source = 'global'
+        global_skill.name = "common_skill"
+        global_skill.source = "global"
 
         user_skill = Mock()
-        user_skill.name = 'common_skill'
-        user_skill.source = 'user'
+        user_skill.name = "common_skill"
+        user_skill.source = "user"
 
         repo_skill = Mock()
-        repo_skill.name = 'common_skill'
-        repo_skill.source = 'repo'
+        repo_skill.name = "common_skill"
+        repo_skill.source = "repo"
 
         mock_load_global.return_value = [global_skill]
         mock_load_user.return_value = [user_skill]
@@ -746,11 +746,11 @@ class TestSkillLoaderIntegration:
         global_skills = mock_load_global()
         user_skills = mock_load_user()
         repo_skills = await mock_load_repo(
-            mock_async_remote_workspace, 'owner/repo', '/workspace'
+            mock_async_remote_workspace, "owner/repo", "/workspace"
         )
 
         all_skills = merge_skills([global_skills, user_skills, repo_skills])
 
         # Should have only one skill with repo source (highest precedence)
         assert len(all_skills) == 1
-        assert all_skills[0].source == 'repo'
+        assert all_skills[0].source == "repo"

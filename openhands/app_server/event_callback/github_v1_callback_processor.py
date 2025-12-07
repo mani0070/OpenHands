@@ -50,12 +50,12 @@ class GithubV1CallbackProcessor(EventCallbackProcessor):
             return None
 
         # Only act when execution has finished
-        if not (event.key == 'execution_status' and event.value == 'finished'):
+        if not (event.key == "execution_status" and event.value == "finished"):
             return None
 
-        _logger.info('[GitHub V1] Callback agent state was %s', event)
+        _logger.info("[GitHub V1] Callback agent state was %s", event)
         _logger.info(
-            '[GitHub V1] Should request summary: %s', self.should_request_summary
+            "[GitHub V1] Should request summary: %s", self.should_request_summary
         )
 
         if not self.should_request_summary:
@@ -75,24 +75,24 @@ class GithubV1CallbackProcessor(EventCallbackProcessor):
                 detail=summary,
             )
         except Exception as e:
-            _logger.exception('[GitHub V1] Error processing callback: %s', e)
+            _logger.exception("[GitHub V1] Error processing callback: %s", e)
 
             # Only try to post error to GitHub if we have basic requirements
             try:
                 # Check if we have installation ID and credentials before posting
                 if (
-                    self.github_view_data.get('installation_id')
-                    and os.getenv('GITHUB_APP_CLIENT_ID')
-                    and os.getenv('GITHUB_APP_PRIVATE_KEY')
+                    self.github_view_data.get("installation_id")
+                    and os.getenv("GITHUB_APP_CLIENT_ID")
+                    and os.getenv("GITHUB_APP_PRIVATE_KEY")
                 ):
                     await self._post_summary_to_github(
-                        f'OpenHands encountered an error: **{str(e)}**.\n\n'
-                        f'[See the conversation]({get_conversation_url().format(conversation_id)})'
-                        'for more information.'
+                        f"OpenHands encountered an error: **{str(e)}**.\n\n"
+                        f"[See the conversation]({get_conversation_url().format(conversation_id)})"
+                        "for more information."
                     )
             except Exception as post_error:
                 _logger.warning(
-                    '[GitHub V1] Failed to post error message to GitHub: %s', post_error
+                    "[GitHub V1] Failed to post error message to GitHub: %s", post_error
                 )
 
             return EventCallbackResult(
@@ -108,20 +108,20 @@ class GithubV1CallbackProcessor(EventCallbackProcessor):
     # -------------------------------------------------------------------------
 
     def _get_installation_access_token(self) -> str:
-        installation_id = self.github_view_data.get('installation_id')
+        installation_id = self.github_view_data.get("installation_id")
 
         if not installation_id:
             raise ValueError(
-                f'Missing installation ID for GitHub payload: {self.github_view_data}'
+                f"Missing installation ID for GitHub payload: {self.github_view_data}"
             )
 
-        github_app_client_id = os.getenv('GITHUB_APP_CLIENT_ID', '').strip()
-        github_app_private_key = os.getenv('GITHUB_APP_PRIVATE_KEY', '').replace(
-            '\\n', '\n'
+        github_app_client_id = os.getenv("GITHUB_APP_CLIENT_ID", "").strip()
+        github_app_private_key = os.getenv("GITHUB_APP_PRIVATE_KEY", "").replace(
+            "\\n", "\n"
         )
 
         if not github_app_client_id or not github_app_private_key:
-            raise ValueError('GitHub App credentials are not configured')
+            raise ValueError("GitHub App credentials are not configured")
 
         github_integration = GithubIntegration(
             github_app_client_id,
@@ -135,17 +135,17 @@ class GithubV1CallbackProcessor(EventCallbackProcessor):
         installation_token = self._get_installation_access_token()
 
         if not installation_token:
-            raise RuntimeError('Missing GitHub credentials')
+            raise RuntimeError("Missing GitHub credentials")
 
-        full_repo_name = self.github_view_data['full_repo_name']
-        issue_number = self.github_view_data['issue_number']
+        full_repo_name = self.github_view_data["full_repo_name"]
+        issue_number = self.github_view_data["issue_number"]
 
         if self.inline_pr_comment:
             with Github(installation_token) as github_client:
                 repo = github_client.get_repo(full_repo_name)
                 pr = repo.get_pull(issue_number)
                 pr.create_review_comment_reply(
-                    comment_id=self.github_view_data.get('comment_id', ''), body=summary
+                    comment_id=self.github_view_data.get("comment_id", ""), body=summary
                 )
             return
 
@@ -170,10 +170,10 @@ class GithubV1CallbackProcessor(EventCallbackProcessor):
         send_message_request = AskAgentRequest(question=message_content)
 
         url = (
-            f'{agent_server_url.rstrip("/")}'
-            f'/api/conversations/{conversation_id}/ask_agent'
+            f"{agent_server_url.rstrip('/')}"
+            f"/api/conversations/{conversation_id}/ask_agent"
         )
-        headers = {'X-Session-API-Key': session_api_key}
+        headers = {"X-Session-API-Key": session_api_key}
         payload = send_message_request.model_dump()
 
         try:
@@ -189,29 +189,29 @@ class GithubV1CallbackProcessor(EventCallbackProcessor):
             return agent_response.response
 
         except httpx.HTTPStatusError as e:
-            error_detail = f'HTTP {e.response.status_code} error'
+            error_detail = f"HTTP {e.response.status_code} error"
             try:
                 error_body = e.response.text
                 if error_body:
-                    error_detail += f': {error_body}'
+                    error_detail += f": {error_body}"
             except Exception:  # noqa: BLE001
                 pass
 
             _logger.error(
-                '[GitHub V1] HTTP error sending message to %s: %s. '
-                'Request payload: %s. Response headers: %s',
+                "[GitHub V1] HTTP error sending message to %s: %s. "
+                "Request payload: %s. Response headers: %s",
                 url,
                 error_detail,
                 payload,
                 dict(e.response.headers),
                 exc_info=True,
             )
-            raise Exception(f'Failed to send message to agent server: {error_detail}')
+            raise Exception(f"Failed to send message to agent server: {error_detail}")
 
         except httpx.TimeoutException:
-            error_detail = f'Request timeout after 30 seconds to {url}'
+            error_detail = f"Request timeout after 30 seconds to {url}"
             _logger.error(
-                '[GitHub V1] %s. Request payload: %s',
+                "[GitHub V1] %s. Request payload: %s",
                 error_detail,
                 payload,
                 exc_info=True,
@@ -219,9 +219,9 @@ class GithubV1CallbackProcessor(EventCallbackProcessor):
             raise Exception(error_detail)
 
         except httpx.RequestError as e:
-            error_detail = f'Request error to {url}: {str(e)}'
+            error_detail = f"Request error to {url}: {str(e)}"
             _logger.error(
-                '[GitHub V1] %s. Request payload: %s',
+                "[GitHub V1] %s. Request payload: %s",
                 error_detail,
                 payload,
                 exc_info=True,
@@ -276,7 +276,7 @@ class GithubV1CallbackProcessor(EventCallbackProcessor):
             )
 
             assert sandbox.session_api_key is not None, (
-                f'No session API key for sandbox: {sandbox.id}'
+                f"No session API key for sandbox: {sandbox.id}"
             )
 
             # 3. URL + instruction
@@ -284,7 +284,7 @@ class GithubV1CallbackProcessor(EventCallbackProcessor):
             agent_server_url = get_agent_server_url_from_sandbox(sandbox)
 
             # Prepare message based on agent state
-            message_content = get_prompt_template('summary_prompt.j2')
+            message_content = get_prompt_template("summary_prompt.j2")
 
             # Ask the agent and return the response text
             return await self._ask_question(

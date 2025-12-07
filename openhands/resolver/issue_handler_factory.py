@@ -35,7 +35,7 @@ class IssueHandlerFactory:
         self.llm_config = llm_config
 
     def create(self) -> ServiceContextIssue | ServiceContextPR:
-        if self.issue_type == 'issue':
+        if self.issue_type == "issue":
             if self.platform == ProviderType.GITHUB:
                 return ServiceContextIssue(
                     GithubIssueHandler(
@@ -71,10 +71,10 @@ class IssueHandlerFactory:
                 )
             elif self.platform == ProviderType.AZURE_DEVOPS:
                 # Parse owner as organization/project
-                parts = self.owner.split('/')
+                parts = self.owner.split("/")
                 if len(parts) < 2:
                     raise ValueError(
-                        f'Invalid Azure DevOps owner format: {self.owner}. Expected format: organization/project'
+                        f"Invalid Azure DevOps owner format: {self.owner}. Expected format: organization/project"
                     )
 
                 organization = parts[0]
@@ -90,8 +90,8 @@ class IssueHandlerFactory:
                     self.llm_config,
                 )
             else:
-                raise ValueError(f'Unsupported platform: {self.platform}')
-        elif self.issue_type == 'pr':
+                raise ValueError(f"Unsupported platform: {self.platform}")
+        elif self.issue_type == "pr":
             if self.platform == ProviderType.GITHUB:
                 return ServiceContextPR(
                     GithubPRHandler(
@@ -127,10 +127,10 @@ class IssueHandlerFactory:
                 )
             elif self.platform == ProviderType.AZURE_DEVOPS:
                 # Parse owner as organization/project
-                parts = self.owner.split('/')
+                parts = self.owner.split("/")
                 if len(parts) < 2:
                     raise ValueError(
-                        f'Invalid Azure DevOps owner format: {self.owner}. Expected format: organization/project'
+                        f"Invalid Azure DevOps owner format: {self.owner}. Expected format: organization/project"
                     )
 
                 organization = parts[0]
@@ -147,6 +147,6 @@ class IssueHandlerFactory:
                     self.llm_config,
                 )
             else:
-                raise ValueError(f'Unsupported platform: {self.platform}')
+                raise ValueError(f"Unsupported platform: {self.platform}")
         else:
-            raise ValueError(f'Invalid issue type: {self.issue_type}')
+            raise ValueError(f"Invalid issue type: {self.issue_type}")

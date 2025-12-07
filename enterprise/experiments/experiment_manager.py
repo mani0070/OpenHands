@@ -22,14 +22,14 @@ class SaaSExperimentManager(ExperimentManager):
     ) -> Agent:
         if not ENABLE_EXPERIMENT_MANAGER:
             logger.info(
-                'experiment_manager:run_conversation_variant_test:skipped',
-                extra={'reason': 'experiment_manager_disabled'},
+                "experiment_manager:run_conversation_variant_test:skipped",
+                extra={"reason": "experiment_manager_disabled"},
             )
             return agent
 
         if EXPERIMENT_SYSTEM_PROMPT_EXPERIMENT:
             agent = agent.model_copy(
-                update={'system_prompt_filename': 'system_prompt_long_horizon.j2'}
+                update={"system_prompt_filename": "system_prompt_long_horizon.j2"}
             )
 
         return agent
@@ -51,8 +51,8 @@ class SaaSExperimentManager(ExperimentManager):
             The modified conversation settings
         """
         logger.debug(
-            'experiment_manager:run_conversation_variant_test:started',
-            extra={'user_id': user_id, 'conversation_id': conversation_id},
+            "experiment_manager:run_conversation_variant_test:started",
+            extra={"user_id": user_id, "conversation_id": conversation_id},
         )
 
         return conversation_settings
@@ -74,15 +74,15 @@ class SaaSExperimentManager(ExperimentManager):
             The modified OpenHands configuration
         """
         logger.info(
-            'experiment_manager:run_config_variant_test:started',
-            extra={'user_id': user_id},
+            "experiment_manager:run_config_variant_test:started",
+            extra={"user_id": user_id},
         )
 
         # Skip all experiment processing if the experiment manager is disabled
         if not ENABLE_EXPERIMENT_MANAGER:
             logger.info(
-                'experiment_manager:run_config_variant_test:skipped',
-                extra={'reason': 'experiment_manager_disabled'},
+                "experiment_manager:run_config_variant_test:skipped",
+                extra={"reason": "experiment_manager_disabled"},
             )
             return config
 

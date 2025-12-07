@@ -28,11 +28,11 @@ from integrations.solvability.models.importance_strategy import ImportanceStrate
 from integrations.solvability.models.report import SolvabilityReport
 
 __all__ = [
-    'Feature',
-    'EmbeddingDimension',
-    'FeatureEmbedding',
-    'Featurizer',
-    'ImportanceStrategy',
-    'SolvabilityClassifier',
-    'SolvabilityReport',
+    "Feature",
+    "EmbeddingDimension",
+    "FeatureEmbedding",
+    "Featurizer",
+    "ImportanceStrategy",
+    "SolvabilityClassifier",
+    "SolvabilityReport",
 ]

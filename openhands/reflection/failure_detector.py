@@ -13,17 +13,17 @@ from openhands.events.observation.commands import CmdOutputObservation
 class FailureType(Enum):
     """Types of failures the agent can encounter."""
 
-    COMMAND_ERROR = 'command_error'
-    SYNTAX_ERROR = 'syntax_error'
-    LOGIC_ERROR = 'logic_error'
-    TIMEOUT = 'timeout'
-    INFINITE_LOOP = 'infinite_loop'
-    INCORRECT_OUTPUT = 'incorrect_output'
-    MISSING_DEPENDENCY = 'missing_dependency'
-    PERMISSION_ERROR = 'permission_error'
-    FILE_NOT_FOUND = 'file_not_found'
-    NETWORK_ERROR = 'network_error'
-    UNKNOWN = 'unknown'
+    COMMAND_ERROR = "command_error"
+    SYNTAX_ERROR = "syntax_error"
+    LOGIC_ERROR = "logic_error"
+    TIMEOUT = "timeout"
+    INFINITE_LOOP = "infinite_loop"
+    INCORRECT_OUTPUT = "incorrect_output"
+    MISSING_DEPENDENCY = "missing_dependency"
+    PERMISSION_ERROR = "permission_error"
+    FILE_NOT_FOUND = "file_not_found"
+    NETWORK_ERROR = "network_error"
+    UNKNOWN = "unknown"
 
 
 class FailureAnalysis(BaseModel):
@@ -35,8 +35,8 @@ class FailureAnalysis(BaseModel):
     severity: float = Field(ge=0.0, le=1.0)  # 0.0 to 1.0
     recoverable: bool
     suggested_actions: list[str] = Field(default_factory=list)
-    error_message: str = ''
-    observation_content: str = ''
+    error_message: str = ""
+    observation_content: str = ""
 
 
 class FailureDetector:
@@ -44,41 +44,41 @@ class FailureDetector:
 
     # Patterns for detecting specific error types
     SYNTAX_ERROR_PATTERNS = [
-        r'SyntaxError',
-        r'IndentationError',
-        r'TabError',
-        r'unexpected token',
-        r'invalid syntax',
+        r"SyntaxError",
+        r"IndentationError",
+        r"TabError",
+        r"unexpected token",
+        r"invalid syntax",
     ]
 
     PERMISSION_ERROR_PATTERNS = [
-        r'Permission denied',
-        r'PermissionError',
-        r'Access is denied',
-        r'Operation not permitted',
+        r"Permission denied",
+        r"PermissionError",
+        r"Access is denied",
+        r"Operation not permitted",
     ]
 
     FILE_NOT_FOUND_PATTERNS = [
-        r'FileNotFoundError',
-        r'No such file or directory',
-        r'cannot find',
-        r'does not exist',
+        r"FileNotFoundError",
+        r"No such file or directory",
+        r"cannot find",
+        r"does not exist",
     ]
 
     MISSING_DEPENDENCY_PATTERNS = [
-        r'ModuleNotFoundError',
-        r'ImportError',
-        r'No module named',
-        r'cannot import',
-        r'command not found',
+        r"ModuleNotFoundError",
+        r"ImportError",
+        r"No module named",
+        r"cannot import",
+        r"command not found",
     ]
 
     NETWORK_ERROR_PATTERNS = [
-        r'ConnectionError',
-        r'TimeoutError',
-        r'Connection refused',
-        r'Network is unreachable',
-        r'Unable to connect',
+        r"ConnectionError",
+        r"TimeoutError",
+        r"Connection refused",
+        r"Network is unreachable",
+        r"Unable to connect",
     ]
 
     def __init__(self):
@@ -105,7 +105,7 @@ class FailureDetector:
                 return self._analyze_command_failure(observation)
 
         # Check for other failure indicators in content
-        if hasattr(observation, 'content') and observation.content:
+        if hasattr(observation, "content") and observation.content:
             content = str(observation.content)
             if self._contains_error_indicators(content):
                 return self._analyze_content_failure(observation, content)
@@ -150,7 +150,7 @@ class FailureDetector:
                 return FailureType.NETWORK_ERROR
 
         # Check timeout
-        if 'timeout' in error_lower or 'timed out' in error_lower:
+        if "timeout" in error_lower or "timed out" in error_lower:
             return FailureType.TIMEOUT
 
         return FailureType.UNKNOWN
@@ -189,8 +189,8 @@ class FailureDetector:
 
         return FailureAnalysis(
             failure_type=failure_type,
-            description=f'Error observation: {failure_type.value}',
-            context={'observation_type': 'ErrorObservation'},
+            description=f"Error observation: {failure_type.value}",
+            context={"observation_type": "ErrorObservation"},
             severity=0.7,
             recoverable=self._is_type_recoverable(failure_type),
             suggested_actions=self._suggest_actions(failure_type, error_content),
@@ -210,10 +210,10 @@ class FailureDetector:
 
         return FailureAnalysis(
             failure_type=failure_type,
-            description=f'Command failed with exit code {exit_code}',
+            description=f"Command failed with exit code {exit_code}",
             context={
-                'exit_code': exit_code,
-                'command': getattr(observation, 'command', 'unknown'),
+                "exit_code": exit_code,
+                "command": getattr(observation, "command", "unknown"),
             },
             severity=severity,
             recoverable=True,
@@ -230,8 +230,8 @@ class FailureDetector:
 
         return FailureAnalysis(
             failure_type=failure_type,
-            description=f'Failure detected in observation content: {failure_type.value}',
-            context={'observation_type': type(observation).__name__},
+            description=f"Failure detected in observation content: {failure_type.value}",
+            context={"observation_type": type(observation).__name__},
             severity=0.5,
             recoverable=True,
             suggested_actions=self._suggest_actions(failure_type, content),
@@ -242,12 +242,12 @@ class FailureDetector:
     def _contains_error_indicators(self, content: str) -> bool:
         """Check if content contains error indicators."""
         error_keywords = [
-            'error',
-            'failed',
-            'exception',
-            'traceback',
-            'fatal',
-            'critical',
+            "error",
+            "failed",
+            "exception",
+            "traceback",
+            "fatal",
+            "critical",
         ]
         content_lower = content.lower()
         return any(keyword in content_lower for keyword in error_keywords)
@@ -266,45 +266,45 @@ class FailureDetector:
         """Suggest corrective actions based on failure type."""
         suggestions = {
             FailureType.SYNTAX_ERROR: [
-                'Review the code syntax carefully',
-                'Check for missing parentheses, brackets, or quotes',
-                'Verify proper indentation',
-                'Use a linter to identify syntax issues',
+                "Review the code syntax carefully",
+                "Check for missing parentheses, brackets, or quotes",
+                "Verify proper indentation",
+                "Use a linter to identify syntax issues",
             ],
             FailureType.FILE_NOT_FOUND: [
-                'Verify the file path is correct',
-                'Check if the file exists using ls or find',
-                'Consider creating the file if it should exist',
-                'Use absolute paths instead of relative paths',
+                "Verify the file path is correct",
+                "Check if the file exists using ls or find",
+                "Consider creating the file if it should exist",
+                "Use absolute paths instead of relative paths",
             ],
             FailureType.MISSING_DEPENDENCY: [
-                'Install the missing dependency',
-                'Check if the module name is correct',
-                'Verify the package is in the correct environment',
-                'Update import statements if module name changed',
+                "Install the missing dependency",
+                "Check if the module name is correct",
+                "Verify the package is in the correct environment",
+                "Update import statements if module name changed",
             ],
             FailureType.PERMISSION_ERROR: [
-                'Check file/directory permissions',
-                'Consider using sudo if appropriate',
-                'Verify you have necessary access rights',
-                'Contact administrator for access',
+                "Check file/directory permissions",
+                "Consider using sudo if appropriate",
+                "Verify you have necessary access rights",
+                "Contact administrator for access",
             ],
             FailureType.COMMAND_ERROR: [
-                'Verify command syntax and arguments',
-                'Check command documentation',
-                'Test command with simpler arguments first',
-                'Ensure command is available in PATH',
+                "Verify command syntax and arguments",
+                "Check command documentation",
+                "Test command with simpler arguments first",
+                "Ensure command is available in PATH",
             ],
             FailureType.TIMEOUT: [
-                'Increase timeout limit if appropriate',
-                'Optimize the operation for better performance',
-                'Break down into smaller operations',
-                'Check for blocking operations',
+                "Increase timeout limit if appropriate",
+                "Optimize the operation for better performance",
+                "Break down into smaller operations",
+                "Check for blocking operations",
             ],
         }
 
         return suggestions.get(
-            failure_type, ['Analyze the error message', 'Try alternative approach']
+            failure_type, ["Analyze the error message", "Try alternative approach"]
         )
 
     def add_to_history(self, failure: FailureAnalysis) -> None:
