@@ -49,6 +49,20 @@ from openhands.runtime.plugins import (
 from openhands.utils.prompt import PromptManager
 
 
+class SWEPromptManager(PromptManager):
+    """Extended PromptManager that provides state-aware system messages."""
+    
+    def __init__(self, prompt_dir: str, system_prompt_filename: str, state_tracker: 'AgentStateTracker'):
+        super().__init__(prompt_dir, system_prompt_filename)
+        self.state_tracker = state_tracker
+    
+    def get_system_message(self, **context) -> str:
+        """Override to inject state variables into system prompt rendering."""
+        # Merge state variables into context
+        state_context = {**context, **self.state_tracker.to_dict()}
+        return super().get_system_message(**state_context)
+
+
 @dataclass
 class AgentStateTracker:
     """Tracks the agent's working context for state-aware prompting.
@@ -144,6 +158,10 @@ class SWEAgent(Agent):
         """
         super().__init__(config, llm_registry)
         self.pending_actions: deque['Action'] = deque()
+        
+        # Initialize state tracker FIRST - needed by prompt_manager
+        self.state_tracker = AgentStateTracker()
+        
         self.reset()
         self.tools = self._get_tools()
 
@@ -155,16 +173,14 @@ class SWEAgent(Agent):
 
         # Override with router if needed
         self.llm = self.llm_registry.get_router(self.config)
-        
-        # Initialize state tracker for SWE-agent style context awareness
-        self.state_tracker = AgentStateTracker()
 
     @property
     def prompt_manager(self) -> PromptManager:
         if self._prompt_manager is None:
-            self._prompt_manager = PromptManager(
+            self._prompt_manager = SWEPromptManager(
                 prompt_dir=os.path.join(os.path.dirname(__file__), 'prompts'),
                 system_prompt_filename=self.config.resolved_system_prompt_filename,
+                state_tracker=self.state_tracker,
             )
 
         return self._prompt_manager
@@ -409,7 +425,7 @@ class SWEAgent(Agent):
         """Constructs the message history for the LLM conversation.
         
         Uses ConversationMemory to process events into properly formatted messages.
-        Injects state variables into the system prompt for state-aware reasoning.
+        State variables are available through the PromptManager for template rendering.
         """
         if not self.prompt_manager:
             raise Exception('Prompt Manager not instantiated.')
@@ -417,7 +433,7 @@ class SWEAgent(Agent):
         # Process recent observations to update state and detect errors
         self._process_recent_observations(events)
         
-        # Add state variables to prompt manager context for system prompt rendering
+        # Log state for debugging
         logger.debug(f'State tracker values: {self.state_tracker.to_dict()}')
 
         messages = self.conversation_memory.process_events(
@@ -425,7 +441,6 @@ class SWEAgent(Agent):
             initial_user_action=initial_user_message,
             max_message_chars=self.llm.config.max_message_chars,
             vision_is_active=self.llm.vision_is_active(),
-            **self.state_tracker.to_dict(),  # Pass state variables to templates
         )
 
         if self.llm.is_caching_prompt_active():
