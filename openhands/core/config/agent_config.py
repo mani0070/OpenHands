@@ -39,6 +39,12 @@ class AgentConfig(BaseModel):
     """Whether to enable finish tool"""
     enable_condensation_request: bool = Field(default=False)
     """Whether to enable condensation request tool"""
+    enable_pytest_coverage: bool = Field(default=True)
+    """Whether to enable pytest with coverage tool"""
+    enable_search_codebase: bool = Field(default=True)
+    """Whether to enable codebase search tool using ripgrep"""
+    enable_git_branch: bool = Field(default=True)
+    """Whether to enable git branch creation tool"""
     enable_prompt_extensions: bool = Field(default=True)
     """Whether to enable prompt extensions"""
     enable_mcp: bool = Field(default=True)

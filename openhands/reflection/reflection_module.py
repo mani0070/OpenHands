@@ -61,7 +61,7 @@ class ReflectionModule:
         self.reflection_history: list[dict[str, Any]] = []
 
         # Load prompt templates
-        self.prompt_dir = os.path.join(os.path.dirname(__file__), "prompts")
+        self.prompt_dir = os.path.join(os.path.dirname(__file__), 'prompts')
 
     def analyze_failure(
         self,
@@ -95,13 +95,13 @@ class ReflectionModule:
 
             # Check for repeated failures
             if self.failure_detector.detect_repeated_failures():
-                logger.warning("Repeated failures detected of same type")
+                logger.warning('Repeated failures detected of same type')
                 failure_analysis.severity = min(failure_analysis.severity + 0.2, 1.0)
 
             logger.info(
-                f"Failure detected: {failure_analysis.failure_type.value} "
-                f"(severity: {failure_analysis.severity:.2f}, "
-                f"recoverable: {failure_analysis.recoverable})"
+                f'Failure detected: {failure_analysis.failure_type.value} '
+                f'(severity: {failure_analysis.severity:.2f}, '
+                f'recoverable: {failure_analysis.recoverable})'
             )
 
         return failure_analysis
@@ -109,8 +109,8 @@ class ReflectionModule:
     async def generate_self_critique(
         self,
         failure_analysis: FailureAnalysis,
-        task_description: str = "",
-        action_taken: str = "",
+        task_description: str = '',
+        action_taken: str = '',
         previous_attempts: list[str] | None = None,
     ) -> SelfCritique:
         """
@@ -126,23 +126,23 @@ class ReflectionModule:
             SelfCritique object containing the critique
         """
         logger.info(
-            f"Generating self-critique (reflection #{self.reflection_count + 1})"
+            f'Generating self-critique (reflection #{self.reflection_count + 1})'
         )
 
         # Load prompt template
-        template = self._load_template("self_critique.jinja")
+        template = self._load_template('self_critique.jinja')
 
         # Prepare context for prompt
         prompt_context = {
-            "task_description": task_description or "Complete the assigned task",
-            "action_taken": action_taken or "Unknown action",
-            "observation": failure_analysis.observation_content,
-            "failure_type": failure_analysis.failure_type.value,
-            "failure_description": failure_analysis.description,
-            "error_message": failure_analysis.error_message,
-            "suggested_actions": failure_analysis.suggested_actions,
-            "reflection_number": self.reflection_count + 1,
-            "previous_attempts": previous_attempts or [],
+            'task_description': task_description or 'Complete the assigned task',
+            'action_taken': action_taken or 'Unknown action',
+            'observation': failure_analysis.observation_content,
+            'failure_type': failure_analysis.failure_type.value,
+            'failure_description': failure_analysis.description,
+            'error_message': failure_analysis.error_message,
+            'suggested_actions': failure_analysis.suggested_actions,
+            'reflection_number': self.reflection_count + 1,
+            'previous_attempts': previous_attempts or [],
         }
 
         # Generate prompt
@@ -153,10 +153,10 @@ class ReflectionModule:
             response = self.llm.completion(
                 messages=[
                     {
-                        "role": "system",
-                        "content": "You are an AI agent performing self-reflection on your failures to improve your problem-solving approach.",
+                        'role': 'system',
+                        'content': 'You are an AI agent performing self-reflection on your failures to improve your problem-solving approach.',
                     },
-                    {"role": "user", "content": prompt},
+                    {'role': 'user', 'content': prompt},
                 ]
             )
 
@@ -165,19 +165,19 @@ class ReflectionModule:
             # Parse critique (simplified - in production, use more robust parsing)
             self_critique = self._parse_critique(critique_text, failure_analysis)
 
-            logger.info(f"Self-critique generated: {len(critique_text)} characters")
+            logger.info(f'Self-critique generated: {len(critique_text)} characters')
 
             return self_critique
 
         except Exception as e:
-            logger.error(f"Error generating self-critique: {e}")
+            logger.error(f'Error generating self-critique: {e}')
             # Return a basic critique if LLM fails
             return SelfCritique(
-                critique_text=f"Failed to generate detailed critique. Error: {failure_analysis.description}",
+                critique_text=f'Failed to generate detailed critique. Error: {failure_analysis.description}',
                 root_cause=failure_analysis.failure_type.value,
                 mistakes=[failure_analysis.description],
                 alternative_approaches=failure_analysis.suggested_actions,
-                specific_adjustments=["Try alternative approach based on error type"],
+                specific_adjustments=['Try alternative approach based on error type'],
             )
 
     def adjust_strategy(
@@ -213,8 +213,8 @@ class ReflectionModule:
                 new_strategy.constraints.append(adjustment)
 
         logger.info(
-            f"Strategy adjusted: {len(new_strategy.learned_lessons)} lessons learned, "
-            f"{len(new_strategy.constraints)} constraints"
+            f'Strategy adjusted: {len(new_strategy.learned_lessons)} lessons learned, '
+            f'{len(new_strategy.constraints)} constraints'
         )
 
         return new_strategy
@@ -232,7 +232,7 @@ class ReflectionModule:
         # Don't reflect if max reflections reached
         if self.reflection_count >= self.max_reflections:
             logger.info(
-                f"Max reflections ({self.max_reflections}) reached, skipping reflection"
+                f'Max reflections ({self.max_reflections}) reached, skipping reflection'
             )
             return False
 
@@ -242,7 +242,7 @@ class ReflectionModule:
 
         # Don't reflect on non-recoverable failures
         if not failure_analysis.recoverable:
-            logger.info("Failure not recoverable, skipping reflection")
+            logger.info('Failure not recoverable, skipping reflection')
             return False
 
         # Don't reflect on low-severity failures (unless repeated)
@@ -250,7 +250,7 @@ class ReflectionModule:
             failure_analysis.severity < 0.3
             and not self.failure_detector.detect_repeated_failures()
         ):
-            logger.info("Failure severity too low, skipping reflection")
+            logger.info('Failure severity too low, skipping reflection')
             return False
 
         return True
@@ -262,11 +262,11 @@ class ReflectionModule:
     def increment_reflection_count(self) -> None:
         """Increment the reflection counter."""
         self.reflection_count += 1
-        logger.info(f"Reflection count: {self.reflection_count}/{self.max_reflections}")
+        logger.info(f'Reflection count: {self.reflection_count}/{self.max_reflections}')
 
     def reset_reflection_count(self) -> None:
         """Reset the reflection counter (e.g., on successful completion)."""
-        logger.info(f"Resetting reflection count from {self.reflection_count} to 0")
+        logger.info(f'Resetting reflection count from {self.reflection_count} to 0')
         self.reflection_count = 0
         self.reflection_history.clear()
 
@@ -277,19 +277,19 @@ class ReflectionModule:
     def get_reflection_summary(self) -> str:
         """Get a summary of all reflections performed."""
         if not self.reflection_history:
-            return "No reflections performed yet."
+            return 'No reflections performed yet.'
 
         summary_parts = [
-            f"Total reflections: {len(self.reflection_history)}",
-            "\nReflection history:",
+            f'Total reflections: {len(self.reflection_history)}',
+            '\nReflection history:',
         ]
 
         for i, reflection in enumerate(self.reflection_history, 1):
-            summary_parts.append(f"\n{i}. {reflection.get('failure_type', 'Unknown')}")
-            if "critique_summary" in reflection:
-                summary_parts.append(f"   Critique: {reflection['critique_summary']}")
+            summary_parts.append(f'\n{i}. {reflection.get("failure_type", "Unknown")}')
+            if 'critique_summary' in reflection:
+                summary_parts.append(f'   Critique: {reflection["critique_summary"]}')
 
-        return "\n".join(summary_parts)
+        return '\n'.join(summary_parts)
 
     def _load_template(self, template_name: str) -> jinja2.Template:
         """Load a Jinja2 template from the prompts directory."""
@@ -298,21 +298,21 @@ class ReflectionModule:
         # Check if template file exists
         if not os.path.exists(template_path):
             logger.warning(
-                f"Template {template_name} not found at {template_path}, using fallback"
+                f'Template {template_name} not found at {template_path}, using fallback'
             )
             return self._get_fallback_template(template_name)
 
         try:
-            with open(template_path, "r") as f:
+            with open(template_path, 'r') as f:
                 template_content = f.read()
             return jinja2.Template(template_content)
         except Exception as e:
-            logger.error(f"Error loading template {template_name}: {e}")
+            logger.error(f'Error loading template {template_name}: {e}')
             return self._get_fallback_template(template_name)
 
     def _get_fallback_template(self, template_name: str) -> jinja2.Template:
         """Get a fallback template if file loading fails."""
-        if template_name == "self_critique.jinja":
+        if template_name == 'self_critique.jinja':
             fallback = """You are analyzing a failure in your task execution.
 
 Task: {{ task_description }}
@@ -332,7 +332,7 @@ Analyze what went wrong and provide:
 
 Be honest, specific, and actionable in your critique."""
         else:
-            fallback = "Analyze the failure and provide specific recommendations."
+            fallback = 'Analyze the failure and provide specific recommendations.'
 
         return jinja2.Template(fallback)
 
@@ -350,7 +350,7 @@ Be honest, specific, and actionable in your critique."""
             Structured SelfCritique object
         """
         # Simple parsing - in production, this would be more sophisticated
-        lines = critique_text.split("\n")
+        lines = critique_text.split('\n')
 
         root_cause = failure_analysis.description
         mistakes = []
@@ -362,22 +362,22 @@ Be honest, specific, and actionable in your critique."""
         for line in lines:
             line_lower = line.lower().strip()
 
-            if "root cause" in line_lower or "what went wrong" in line_lower:
-                current_section = "root_cause"
-            elif "mistake" in line_lower or "error in" in line_lower:
-                current_section = "mistakes"
-            elif "alternative" in line_lower or "different approach" in line_lower:
-                current_section = "alternatives"
-            elif "adjustment" in line_lower or "change" in line_lower:
-                current_section = "adjustments"
-            elif line.strip().startswith("-") or line.strip().startswith("•"):
+            if 'root cause' in line_lower or 'what went wrong' in line_lower:
+                current_section = 'root_cause'
+            elif 'mistake' in line_lower or 'error in' in line_lower:
+                current_section = 'mistakes'
+            elif 'alternative' in line_lower or 'different approach' in line_lower:
+                current_section = 'alternatives'
+            elif 'adjustment' in line_lower or 'change' in line_lower:
+                current_section = 'adjustments'
+            elif line.strip().startswith('-') or line.strip().startswith('•'):
                 # Bullet point
-                content = line.strip().lstrip("-•").strip()
-                if current_section == "mistakes":
+                content = line.strip().lstrip('-•').strip()
+                if current_section == 'mistakes':
                     mistakes.append(content)
-                elif current_section == "alternatives":
+                elif current_section == 'alternatives':
                     alternative_approaches.append(content)
-                elif current_section == "adjustments":
+                elif current_section == 'adjustments':
                     specific_adjustments.append(content)
 
         # Fallback to failure analysis suggestions if nothing parsed
@@ -386,8 +386,8 @@ Be honest, specific, and actionable in your critique."""
 
         if not specific_adjustments:
             specific_adjustments = [
-                "Carefully review the error message",
-                "Test with simpler inputs",
+                'Carefully review the error message',
+                'Test with simpler inputs',
             ]
 
         return SelfCritique(

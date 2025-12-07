@@ -59,22 +59,22 @@ class ProviderToken(BaseModel):
         if isinstance(token_value, cls):
             return token_value
         elif isinstance(token_value, dict):
-            token_str = token_value.get("token", "")
+            token_str = token_value.get('token', '')
             # Override with emtpy string if it was set to None
             # Cannot pass None to SecretStr
             if token_str is None:
-                token_str = ""  # type: ignore[unreachable]
-            user_id = token_value.get("user_id")
-            host = token_value.get("host")
+                token_str = ''  # type: ignore[unreachable]
+            user_id = token_value.get('user_id')
+            host = token_value.get('host')
             return cls(token=SecretStr(token_str), user_id=user_id, host=host)
 
         else:
-            raise ValueError("Unsupported Provider token type")
+            raise ValueError('Unsupported Provider token type')
 
 
 class CustomSecret(BaseModel):
-    secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
-    description: str = Field(default="")
+    secret: SecretStr = Field(default_factory=lambda: SecretStr(''))
+    description: str = Field(default='')
 
     model_config = ConfigDict(
         frozen=True,  # Makes the entire model immutable
@@ -87,12 +87,12 @@ class CustomSecret(BaseModel):
         if isinstance(secret_value, CustomSecret):
             return secret_value
         elif isinstance(secret_value, dict):
-            secret = secret_value.get("secret", "")
-            description = secret_value.get("description", "")
+            secret = secret_value.get('secret', '')
+            description = secret_value.get('description', '')
             return cls(secret=SecretStr(secret), description=description)
 
         else:
-            raise ValueError("Unsupport Provider token type")
+            raise ValueError('Unsupport Provider token type')
 
 
 PROVIDER_TOKEN_TYPE = Mapping[ProviderType, ProviderToken]
@@ -102,10 +102,10 @@ CUSTOM_SECRETS_TYPE = Mapping[str, CustomSecret]
 class ProviderHandler:
     # Class variable for provider domains
     PROVIDER_DOMAINS: dict[ProviderType, str] = {
-        ProviderType.GITHUB: "github.com",
-        ProviderType.GITLAB: "gitlab.com",
-        ProviderType.BITBUCKET: "bitbucket.org",
-        ProviderType.AZURE_DEVOPS: "dev.azure.com",
+        ProviderType.GITHUB: 'github.com',
+        ProviderType.GITLAB: 'gitlab.com',
+        ProviderType.BITBUCKET: 'bitbucket.org',
+        ProviderType.AZURE_DEVOPS: 'dev.azure.com',
     }
 
     def __init__(
@@ -119,7 +119,7 @@ class ProviderHandler:
     ):
         if not isinstance(provider_tokens, MappingProxyType):
             raise TypeError(
-                f"provider_tokens must be a MappingProxyType, got {type(provider_tokens).__name__}"
+                f'provider_tokens must be a MappingProxyType, got {type(provider_tokens).__name__}'
             )
 
         self.service_class_map: dict[ProviderType, type[GitService]] = {
@@ -135,9 +135,9 @@ class ProviderHandler:
         self.session_api_key = session_api_key
         self.sid = sid
         self._provider_tokens = provider_tokens
-        WEB_HOST = os.getenv("WEB_HOST", "").strip()
+        WEB_HOST = os.getenv('WEB_HOST', '').strip()
         self.REFRESH_TOKEN_URL = (
-            f"https://{WEB_HOST}/api/refresh-tokens" if WEB_HOST else None
+            f'https://{WEB_HOST}/api/refresh-tokens' if WEB_HOST else None
         )
 
     @property
@@ -166,7 +166,7 @@ class ProviderHandler:
                 return await service.get_user()
             except Exception:
                 continue
-        raise AuthenticationError("Need valid provider token")
+        raise AuthenticationError('Need valid provider token')
 
     async def _get_latest_provider_token(
         self, provider: ProviderType
@@ -177,9 +177,9 @@ class ProviderHandler:
                 resp = await client.get(
                     self.REFRESH_TOKEN_URL,
                     headers={
-                        "X-Session-API-Key": self.session_api_key,
+                        'X-Session-API-Key': self.session_api_key,
                     },
-                    params={"provider": provider.value, "sid": self.sid},
+                    params={'provider': provider.value, 'sid': self.sid},
                 )
 
             resp.raise_for_status()
@@ -188,7 +188,7 @@ class ProviderHandler:
 
         except Exception as e:
             logger.error(
-                f"Failed to fetch latest token for provider {provider}: {e}",
+                f'Failed to fetch latest token for provider {provider}: {e}',
                 exc_info=True,
             )
 
@@ -199,7 +199,7 @@ class ProviderHandler:
         try:
             return await service.get_installations()
         except Exception as e:
-            logger.warning(f"Failed to get github installations {e}")
+            logger.warning(f'Failed to get github installations {e}')
 
         return []
 
@@ -208,7 +208,7 @@ class ProviderHandler:
         try:
             return await service.get_installations()
         except Exception as e:
-            logger.warning(f"Failed to get bitbucket workspaces {e}")
+            logger.warning(f'Failed to get bitbucket workspaces {e}')
 
         return []
 
@@ -219,7 +219,7 @@ class ProviderHandler:
         try:
             return await service.get_installations()
         except Exception as e:
-            logger.warning(f"Failed to get azure devops organizations {e}")
+            logger.warning(f'Failed to get azure devops organizations {e}')
 
         return []
 
@@ -239,7 +239,7 @@ class ProviderHandler:
 
         if selected_provider:
             if not page or not per_page:
-                raise ValueError("Failed to provider params for paginating repos")
+                raise ValueError('Failed to provider params for paginating repos')
 
             service = self.get_service(selected_provider)
             return await service.get_paginated_repos(
@@ -253,7 +253,7 @@ class ProviderHandler:
                 service_repos = await service.get_all_repositories(sort, app_mode)
                 all_repos.extend(service_repos)
             except Exception as e:
-                logger.warning(f"Error fetching repos from {provider}: {e}")
+                logger.warning(f'Error fetching repos from {provider}: {e}')
 
         return all_repos
 
@@ -266,7 +266,7 @@ class ProviderHandler:
                 service_repos = await service.get_suggested_tasks()
                 tasks.extend(service_repos)
             except Exception as e:
-                logger.warning(f"Error fetching repos from {provider}: {e}")
+                logger.warning(f'Error fetching repos from {provider}: {e}')
 
         return tasks
 
@@ -284,7 +284,7 @@ class ProviderHandler:
                 return await service.search_branches(repository, query, per_page)
             except Exception as e:
                 logger.warning(
-                    f"Error searching branches from selected provider {selected_provider}: {e}"
+                    f'Error searching branches from selected provider {selected_provider}: {e}'
                 )
                 return []
 
@@ -294,7 +294,7 @@ class ProviderHandler:
             service = self.get_service(repo_details.git_provider)
             return await service.search_branches(repository, query, per_page)
         except Exception as e:
-            logger.warning(f"Error searching branches for {repository}: {e}")
+            logger.warning(f'Error searching branches for {repository}: {e}')
             return []
 
     async def search_repositories(
@@ -324,7 +324,7 @@ class ProviderHandler:
                 )
                 all_repos.extend(service_repos)
             except Exception as e:
-                logger.warning(f"Error searching repos from {provider}: {e}")
+                logger.warning(f'Error searching repos from {provider}: {e}')
                 continue
 
         return all_repos
@@ -335,7 +335,7 @@ class ProviderHandler:
         custom_host_exists = custom_host and custom_host in query
         default_host_exists = self.PROVIDER_DOMAINS[provider] in query
 
-        return query.startswith(("http://", "https://")) and (
+        return query.startswith(('http://', 'https://')) and (
             custom_host_exists or default_host_exists
         )
 
@@ -422,7 +422,7 @@ class ProviderHandler:
                 token = (
                     self.provider_tokens[provider].token
                     if self.provider_tokens
-                    else SecretStr("")
+                    else SecretStr('')
                 )
 
                 if get_latest and self.REFRESH_TOKEN_URL and self.sid:
@@ -456,7 +456,7 @@ class ProviderHandler:
     @classmethod
     def get_provider_env_key(cls, provider: ProviderType) -> str:
         """Map ProviderType value to the environment variable name in the runtime"""
-        return f"{provider.value}_token".lower()
+        return f'{provider.value}_token'.lower()
 
     async def verify_repo_provider(
         self,
@@ -471,14 +471,14 @@ class ProviderHandler:
                 service = self.get_service(specified_provider)
                 return await service.get_repository_details_from_repo_name(repository)
             except Exception as e:
-                errors.append(f"{specified_provider.value}: {str(e)}")
+                errors.append(f'{specified_provider.value}: {str(e)}')
 
         for provider in self.provider_tokens:
             try:
                 service = self.get_service(provider)
                 return await service.get_repository_details_from_repo_name(repository)
             except Exception as e:
-                errors.append(f"{provider.value}: {str(e)}")
+                errors.append(f'{provider.value}: {str(e)}')
 
         # Log detailed error based on whether we had tokens or not
         # For optional repositories (like org-level microagents), use debug level
@@ -486,20 +486,20 @@ class ProviderHandler:
 
         if not self.provider_tokens:
             log_fn(
-                f"Failed to access repository {repository}: No provider tokens available. "
-                f"provider_tokens dict is empty."
+                f'Failed to access repository {repository}: No provider tokens available. '
+                f'provider_tokens dict is empty.'
             )
         elif errors:
             log_fn(
-                f"Failed to access repository {repository} with all available providers. "
-                f"Tried providers: {list(self.provider_tokens.keys())}. "
-                f"Errors: {'; '.join(errors)}"
+                f'Failed to access repository {repository} with all available providers. '
+                f'Tried providers: {list(self.provider_tokens.keys())}. '
+                f'Errors: {"; ".join(errors)}'
             )
         else:
             log_fn(
-                f"Failed to access repository {repository}: Unknown error (no providers tried, no errors recorded)"
+                f'Failed to access repository {repository}: Unknown error (no providers tried, no errors recorded)'
             )
-        raise AuthenticationError(f"Unable to access repo {repository}")
+        raise AuthenticationError(f'Unable to access repo {repository}')
 
     async def get_branches(
         self,
@@ -525,7 +525,7 @@ class ProviderHandler:
                 return await service.get_paginated_branches(repository, page, per_page)
             except Exception as e:
                 logger.warning(
-                    f"Error fetching branches from {specified_provider}: {e}"
+                    f'Error fetching branches from {specified_provider}: {e}'
                 )
 
         for provider in self.provider_tokens:
@@ -533,7 +533,7 @@ class ProviderHandler:
                 service = self.get_service(provider)
                 return await service.get_paginated_branches(repository, page, per_page)
             except Exception as e:
-                logger.warning(f"Error fetching branches from {provider}: {e}")
+                logger.warning(f'Error fetching branches from {provider}: {e}')
 
         # Return empty response if no provider worked
         return PaginatedBranchesResponse(
@@ -567,20 +567,20 @@ class ProviderHandler:
                     return result
                 # If we got an empty array, continue checking other providers
                 logger.debug(
-                    f"No microagents found on {provider} for {repository}, trying other providers"
+                    f'No microagents found on {provider} for {repository}, trying other providers'
                 )
             except Exception as e:
-                errors.append(f"{provider.value}: {str(e)}")
+                errors.append(f'{provider.value}: {str(e)}')
                 logger.warning(
-                    f"Error fetching microagents from {provider} for {repository}: {e}"
+                    f'Error fetching microagents from {provider} for {repository}: {e}'
                 )
 
         # If all providers failed or returned empty results, return empty array
         if errors:
             logger.error(
-                f"Failed to fetch microagents for {repository} with all available providers. Errors: {'; '.join(errors)}"
+                f'Failed to fetch microagents for {repository} with all available providers. Errors: {"; ".join(errors)}'
             )
-            raise AuthenticationError(f"Unable to fetch microagents for {repository}")
+            raise AuthenticationError(f'Unable to fetch microagents for {repository}')
 
         # All providers returned empty arrays
         return []
@@ -611,35 +611,35 @@ class ProviderHandler:
                     return result
                 # If we got empty content, continue checking other providers
                 logger.debug(
-                    f"No content found on {provider} for {repository}/{file_path}, trying other providers"
+                    f'No content found on {provider} for {repository}/{file_path}, trying other providers'
                 )
             except ResourceNotFoundError:
                 logger.debug(
-                    f"File not found on {provider} for {repository}/{file_path}, trying other providers"
+                    f'File not found on {provider} for {repository}/{file_path}, trying other providers'
                 )
                 continue
             except MicroagentParseError as e:
                 # Parsing errors are specific to the provider, add to errors list
-                errors.append(f"{provider.value}: {str(e)}")
+                errors.append(f'{provider.value}: {str(e)}')
                 logger.warning(
-                    f"Error parsing microagent content from {provider} for {repository}: {e}"
+                    f'Error parsing microagent content from {provider} for {repository}: {e}'
                 )
             except Exception as e:
                 # For other errors (auth, rate limit, etc.), add to errors list
-                errors.append(f"{provider.value}: {str(e)}")
+                errors.append(f'{provider.value}: {str(e)}')
                 logger.warning(
-                    f"Error fetching microagent content from {provider} for {repository}: {e}"
+                    f'Error fetching microagent content from {provider} for {repository}: {e}'
                 )
 
         # If all providers failed or returned empty results, raise an error
         if errors:
             logger.error(
-                f"Failed to fetch microagent content for {repository} with all available providers. Errors: {'; '.join(errors)}"
+                f'Failed to fetch microagent content for {repository} with all available providers. Errors: {"; ".join(errors)}'
             )
 
         # All providers returned empty content or file not found
         raise AuthenticationError(
-            f"Microagent file {file_path} not found in {repository}"
+            f'Microagent file {file_path} not found in {repository}'
         )
 
     async def get_authenticated_git_url(
@@ -659,7 +659,7 @@ class ProviderHandler:
                 repo_name, is_optional=is_optional
             )
         except AuthenticationError:
-            raise Exception("Git provider authentication issue when getting remote URL")
+            raise Exception('Git provider authentication issue when getting remote URL')
 
         provider = repository.git_provider
         repo_name = repository.full_name
@@ -679,16 +679,16 @@ class ProviderHandler:
                 token_value = git_token.get_secret_value()
                 if provider == ProviderType.GITLAB:
                     remote_url = (
-                        f"https://oauth2:{token_value}@{domain}/{repo_name}.git"
+                        f'https://oauth2:{token_value}@{domain}/{repo_name}.git'
                     )
                 elif provider == ProviderType.BITBUCKET:
                     # For Bitbucket, handle username:app_password format
-                    if ":" in token_value:
+                    if ':' in token_value:
                         # App token format: username:app_password
-                        remote_url = f"https://{token_value}@{domain}/{repo_name}.git"
+                        remote_url = f'https://{token_value}@{domain}/{repo_name}.git'
                     else:
                         # Access token format: use x-token-auth
-                        remote_url = f"https://x-token-auth:{token_value}@{domain}/{repo_name}.git"
+                        remote_url = f'https://x-token-auth:{token_value}@{domain}/{repo_name}.git'
                 elif provider == ProviderType.AZURE_DEVOPS:
                     # Azure DevOps uses PAT with Basic auth
                     # Format: https://{anything}:{PAT}@dev.azure.com/{org}/{project}/_git/{repo}
@@ -696,63 +696,63 @@ class ProviderHandler:
                     # We use the org name as the username for clarity
                     # repo_name is in format: org/project/repo
                     logger.info(
-                        f"[Azure DevOps] Constructing authenticated git URL for repository: {repo_name}"
+                        f'[Azure DevOps] Constructing authenticated git URL for repository: {repo_name}'
                     )
-                    logger.debug(f"[Azure DevOps] Original domain: {domain}")
+                    logger.debug(f'[Azure DevOps] Original domain: {domain}')
                     logger.debug(
-                        f"[Azure DevOps] Token available: {bool(token_value)}, "
-                        f"Token length: {len(token_value) if token_value else 0}"
+                        f'[Azure DevOps] Token available: {bool(token_value)}, '
+                        f'Token length: {len(token_value) if token_value else 0}'
                     )
 
                     # Remove domain prefix if it exists in domain variable
-                    clean_domain = domain.replace("https://", "").replace("http://", "")
-                    logger.debug(f"[Azure DevOps] Cleaned domain: {clean_domain}")
+                    clean_domain = domain.replace('https://', '').replace('http://', '')
+                    logger.debug(f'[Azure DevOps] Cleaned domain: {clean_domain}')
 
-                    parts = repo_name.split("/")
+                    parts = repo_name.split('/')
                     logger.debug(
-                        f"[Azure DevOps] Repository parts: {parts} (length: {len(parts)})"
+                        f'[Azure DevOps] Repository parts: {parts} (length: {len(parts)})'
                     )
 
                     if len(parts) >= 3:
                         org, project, repo = parts[0], parts[1], parts[2]
                         logger.info(
-                            f"[Azure DevOps] Parsed repository - org: {org}, project: {project}, repo: {repo}"
+                            f'[Azure DevOps] Parsed repository - org: {org}, project: {project}, repo: {repo}'
                         )
                         # URL-encode org, project, and repo to handle spaces and special characters
-                        org_encoded = quote(org, safe="")
-                        project_encoded = quote(project, safe="")
-                        repo_encoded = quote(repo, safe="")
+                        org_encoded = quote(org, safe='')
+                        project_encoded = quote(project, safe='')
+                        repo_encoded = quote(repo, safe='')
                         logger.debug(
-                            f"[Azure DevOps] URL-encoded parts - org: {org_encoded}, project: {project_encoded}, repo: {repo_encoded}"
+                            f'[Azure DevOps] URL-encoded parts - org: {org_encoded}, project: {project_encoded}, repo: {repo_encoded}'
                         )
                         # Use org name as username (it's ignored by Azure DevOps but required for git)
-                        remote_url = f"https://{org}:***@{clean_domain}/{org_encoded}/{project_encoded}/_git/{repo_encoded}"
+                        remote_url = f'https://{org}:***@{clean_domain}/{org_encoded}/{project_encoded}/_git/{repo_encoded}'
                         logger.info(
-                            f"[Azure DevOps] Constructed git URL (token masked): {remote_url}"
+                            f'[Azure DevOps] Constructed git URL (token masked): {remote_url}'
                         )
                         # Set the actual URL with token
-                        remote_url = f"https://{org}:{token_value}@{clean_domain}/{org_encoded}/{project_encoded}/_git/{repo_encoded}"
+                        remote_url = f'https://{org}:{token_value}@{clean_domain}/{org_encoded}/{project_encoded}/_git/{repo_encoded}'
                     else:
                         # Fallback if format is unexpected
                         logger.warning(
-                            f"[Azure DevOps] Unexpected repository format: {repo_name}. "
-                            f"Expected org/project/repo (3 parts), got {len(parts)} parts. "
-                            "Using fallback URL format."
+                            f'[Azure DevOps] Unexpected repository format: {repo_name}. '
+                            f'Expected org/project/repo (3 parts), got {len(parts)} parts. '
+                            'Using fallback URL format.'
                         )
                         remote_url = (
-                            f"https://user:{token_value}@{clean_domain}/{repo_name}.git"
+                            f'https://user:{token_value}@{clean_domain}/{repo_name}.git'
                         )
                         logger.warning(
-                            f"[Azure DevOps] Fallback URL constructed (token masked): "
-                            f"https://user:***@{clean_domain}/{repo_name}.git"
+                            f'[Azure DevOps] Fallback URL constructed (token masked): '
+                            f'https://user:***@{clean_domain}/{repo_name}.git'
                         )
                 else:
                     # GitHub
-                    remote_url = f"https://{token_value}@{domain}/{repo_name}.git"
+                    remote_url = f'https://{token_value}@{domain}/{repo_name}.git'
             else:
-                remote_url = f"https://{domain}/{repo_name}.git"
+                remote_url = f'https://{domain}/{repo_name}.git'
         else:
-            remote_url = f"https://{domain}/{repo_name}.git"
+            remote_url = f'https://{domain}/{repo_name}.git'
 
         return remote_url
 
@@ -777,8 +777,8 @@ class ProviderHandler:
 
         except Exception as e:
             logger.warning(
-                f"Could not determine PR status for {repository}#{pr_number}: {e}. "
-                f"Including conversation to be safe."
+                f'Could not determine PR status for {repository}#{pr_number}: {e}. '
+                f'Including conversation to be safe.'
             )
             # If we can't determine the PR status, include the conversation to be safe
             return True

@@ -18,8 +18,15 @@ from openhands.agenthub.codeact_agent.tools.condensation_request import (
     CondensationRequestTool,
 )
 from openhands.agenthub.codeact_agent.tools.finish import FinishTool
+from openhands.agenthub.codeact_agent.tools.git_branch import create_git_branch_tool
 from openhands.agenthub.codeact_agent.tools.ipython import IPythonTool
 from openhands.agenthub.codeact_agent.tools.llm_based_edit import LLMBasedFileEditTool
+from openhands.agenthub.codeact_agent.tools.pytest_coverage import (
+    create_pytest_coverage_tool,
+)
+from openhands.agenthub.codeact_agent.tools.search_codebase import (
+    create_search_codebase_tool,
+)
 from openhands.agenthub.codeact_agent.tools.str_replace_editor import (
     create_str_replace_editor_tool,
 )
@@ -149,6 +156,18 @@ class CodeActAgent(Agent):
                     use_short_description=use_short_tool_desc,
                     runtime_type=self.config.runtime,
                 )
+            )
+        if self.config.enable_pytest_coverage:
+            tools.append(
+                create_pytest_coverage_tool(use_short_description=use_short_tool_desc)
+            )
+        if self.config.enable_search_codebase:
+            tools.append(
+                create_search_codebase_tool(use_short_description=use_short_tool_desc)
+            )
+        if self.config.enable_git_branch:
+            tools.append(
+                create_git_branch_tool(use_short_description=use_short_tool_desc)
             )
         return tools
 

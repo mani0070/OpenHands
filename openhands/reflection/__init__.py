@@ -9,10 +9,10 @@ from openhands.reflection.reflection_module import ReflectionModule
 from openhands.reflection.strategy_adjuster import Strategy, StrategyAdjuster
 
 __all__ = [
-    "ReflectionModule",
-    "FailureDetector",
-    "FailureType",
-    "FailureAnalysis",
-    "StrategyAdjuster",
-    "Strategy",
+    'ReflectionModule',
+    'FailureDetector',
+    'FailureType',
+    'FailureAnalysis',
+    'StrategyAdjuster',
+    'Strategy',
 ]

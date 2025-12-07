@@ -4,6 +4,7 @@ This is similar to the functionality of `CodeActResponseParser`.
 """
 
 import json
+import shlex
 
 from litellm import (
     ModelResponse,
@@ -17,6 +18,9 @@ from openhands.agenthub.codeact_agent.tools import (
     LLMBasedFileEditTool,
     ThinkTool,
     create_cmd_run_tool,
+    create_git_branch_tool,
+    create_pytest_coverage_tool,
+    create_search_codebase_tool,
     create_str_replace_editor_tool,
 )
 from openhands.agenthub.codeact_agent.tools.security_utils import RISK_LEVELS
@@ -251,6 +255,132 @@ def response_to_actions(
                 set_security_risk(action, arguments)
 
             # ================================================
+            # PytestCoverageTool
+            # ================================================
+            elif tool_call.function.name == create_pytest_coverage_tool()["function"]["name"]:
+                if "test_path" not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "test_path" in tool call {tool_call.function.name}'
+                    )
+                
+                # Build pytest command with coverage
+                command_parts = ["pytest", arguments["test_path"]]
+                
+                # Add coverage options if coverage_path is specified
+                if "coverage_path" in arguments and arguments["coverage_path"]:
+                    command_parts.extend(["--cov", arguments["coverage_path"]])
+                    command_parts.append("--cov-report=term-missing")
+                
+                # Add additional arguments if provided
+                if "additional_args" in arguments and arguments["additional_args"]:
+                    command_parts.append(arguments["additional_args"])
+                
+                command = " ".join(command_parts)
+                action = CmdRunAction(command=command)
+                
+                # Set hard timeout if provided
+                if "timeout" in arguments:
+                    try:
+                        action.set_hard_timeout(float(arguments["timeout"]))
+                    except ValueError as e:
+                        raise FunctionCallValidationError(
+                            f"Invalid float passed to 'timeout' argument: {arguments['timeout']}"
+                        ) from e
+                set_security_risk(action, arguments)
+
+            # ================================================
+            # SearchCodebaseTool (ripgrep)
+            # ================================================
+            elif tool_call.function.name == create_search_codebase_tool()["function"]["name"]:
+                if "pattern" not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "pattern" in tool call {tool_call.function.name}'
+                    )
+                
+                # Build ripgrep command
+                command_parts = ["rg"]
+                
+                # Add regex flag if specified
+                if not arguments.get("regex", False):
+                    command_parts.append("--fixed-strings")
+                
+                # Add case sensitivity flag
+                if arguments.get("case_sensitive", False):
+                    command_parts.append("--case-sensitive")
+                else:
+                    command_parts.append("--ignore-case")
+                
+                # Add context lines if specified
+                if "context_lines" in arguments and arguments["context_lines"]:
+                    command_parts.extend(["-C", str(arguments["context_lines"])])
+                
+                # Add max results limit
+                max_results = arguments.get("max_results", 100)
+                command_parts.extend(["--max-count", str(max_results)])
+                
+                # Add line numbers
+                command_parts.append("--line-number")
+                
+                # Add file pattern if specified
+                if "file_pattern" in arguments and arguments["file_pattern"]:
+                    command_parts.extend(["--glob", arguments["file_pattern"]])
+                
+                # Add the search pattern (properly quoted)
+                import shlex
+                command_parts.append(shlex.quote(arguments["pattern"]))
+                
+                # Add path if specified
+                if "path" in arguments and arguments["path"]:
+                    command_parts.append(shlex.quote(arguments["path"]))
+                
+                command = " ".join(command_parts)
+                action = CmdRunAction(command=command)
+                set_security_risk(action, arguments)
+
+            # ================================================
+            # GitCreateBranchTool
+            # ================================================
+            elif tool_call.function.name == create_git_branch_tool()["function"]["name"]:
+                if "branch_name" not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "branch_name" in tool call {tool_call.function.name}'
+                    )
+                
+                # Build git branch command
+                command_parts = []
+                
+                # Change to path if specified
+                path = arguments.get("path", "")
+                if path:
+                    command_parts.append(f"cd {shlex.quote(path)} &&")
+                
+                # Build the git command
+                git_cmd = ["git", "branch"]
+                
+                # Add force flag if specified
+                if arguments.get("force", False):
+                    git_cmd.append("-f")
+                
+                # Add branch name
+                import shlex
+                git_cmd.append(shlex.quote(arguments["branch_name"]))
+                
+                # Add start point if specified
+                if "start_point" in arguments and arguments["start_point"]:
+                    git_cmd.append(shlex.quote(arguments["start_point"]))
+                
+                command_parts.append(" ".join(git_cmd))
+                
+                # Add checkout command if specified (default is True)
+                if arguments.get("checkout", True):
+                    command_parts.append("&&")
+                    command_parts.append(f"git checkout {shlex.quote(arguments['branch_name'])}")
+                
+                command = " ".join(command_parts)
+                action = CmdRunAction(command=command)
+                set_security_risk(action, arguments)
+
+            # ================================================
             # TaskTrackingAction
             # ================================================
             elif tool_call.function.name == TASK_TRACKER_TOOL_NAME:
@@ -294,6 +424,149 @@ def response_to_actions(
                     command=arguments["command"],
                     task_list=normalized_task_list,
                 )
+
+            # ================================================
+            # PytestCoverageTool
+            # ================================================
+            elif (
+                tool_call.function.name
+                == create_pytest_coverage_tool()["function"]["name"]
+            ):
+                if "test_path" not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "test_path" in tool call {tool_call.function.name}'
+                    )
+
+                # Build pytest command with coverage
+                test_path = arguments["test_path"]
+                coverage_path = arguments.get("coverage_path", "")
+                additional_args = arguments.get("additional_args", "")
+
+                # Construct the pytest command
+                cmd_parts = ["pytest"]
+                if coverage_path:
+                    cmd_parts.append(f"--cov={coverage_path}")
+                cmd_parts.append("--cov-report=term-missing")
+                if additional_args:
+                    cmd_parts.append(additional_args)
+                cmd_parts.append(test_path)
+
+                command = " ".join(cmd_parts)
+                action = CmdRunAction(command=command)
+
+                # Set hard timeout if provided
+                if "timeout" in arguments:
+                    try:
+                        action.set_hard_timeout(float(arguments["timeout"]))
+                    except ValueError as e:
+                        raise FunctionCallValidationError(
+                            f"Invalid float passed to 'timeout' argument: {arguments['timeout']}"
+                        ) from e
+                set_security_risk(action, arguments)
+
+            # ================================================
+            # SearchCodebaseTool (ripgrep)
+            # ================================================
+            elif (
+                tool_call.function.name
+                == create_search_codebase_tool()["function"]["name"]
+            ):
+                if "pattern" not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "pattern" in tool call {tool_call.function.name}'
+                    )
+
+                # Build ripgrep command
+                pattern = arguments["pattern"]
+                path = arguments.get("path", ".")
+                file_pattern = arguments.get("file_pattern", "")
+                case_sensitive = arguments.get("case_sensitive", False)
+                regex = arguments.get("regex", False)
+                max_results = arguments.get("max_results", 100)
+                context_lines = arguments.get("context_lines", 0)
+
+                # Construct the rg command
+                cmd_parts = ["rg", "--line-number", "--color=never"]
+
+                # Add case sensitivity flag
+                if not case_sensitive:
+                    cmd_parts.append("--ignore-case")
+
+                # Add regex/fixed-strings flag
+                if not regex:
+                    cmd_parts.append("--fixed-strings")
+
+                # Add context lines
+                if context_lines > 0:
+                    cmd_parts.append(f"--context={context_lines}")
+
+                # Add max count
+                cmd_parts.append(f"--max-count={max_results}")
+
+                # Add file pattern
+                if file_pattern:
+                    cmd_parts.append(f"--glob={file_pattern}")
+
+                # Add pattern (quoted for safety)
+                import shlex
+
+                cmd_parts.append(shlex.quote(pattern))
+
+                # Add path
+                cmd_parts.append(path)
+
+                command = " ".join(cmd_parts)
+                action = CmdRunAction(command=command)
+                set_security_risk(action, arguments)
+
+            # ================================================
+            # GitCreateBranchTool
+            # ================================================
+            elif (
+                tool_call.function.name
+                == create_git_branch_tool()["function"]["name"]
+            ):
+                if "branch_name" not in arguments:
+                    raise FunctionCallValidationError(
+                        f'Missing required argument "branch_name" in tool call {tool_call.function.name}'
+                    )
+
+                # Build git branch command
+                branch_name = arguments["branch_name"]
+                checkout = arguments.get("checkout", True)
+                start_point = arguments.get("start_point", "")
+                force = arguments.get("force", False)
+                path = arguments.get("path", ".")
+
+                # Construct the git command
+                cmd_parts = []
+
+                # Change to path if specified
+                if path != ".":
+                    cmd_parts.append(f"cd {path} &&")
+
+                # Build git checkout command
+                if checkout:
+                    cmd_parts.append("git checkout")
+                    if force:
+                        cmd_parts.append("-B")
+                    else:
+                        cmd_parts.append("-b")
+                    cmd_parts.append(branch_name)
+                    if start_point:
+                        cmd_parts.append(start_point)
+                else:
+                    # Create branch without checking out
+                    cmd_parts.append("git branch")
+                    if force:
+                        cmd_parts.append("-f")
+                    cmd_parts.append(branch_name)
+                    if start_point:
+                        cmd_parts.append(start_point)
+
+                command = " ".join(cmd_parts)
+                action = CmdRunAction(command=command)
+                set_security_risk(action, arguments)
 
             # ================================================
             # MCPAction (MCP)

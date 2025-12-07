@@ -13,7 +13,7 @@ from typing import Any, Callable, TypeVar
 
 from openhands.core.logger import openhands_logger as logger
 
-T = TypeVar("T")
+T = TypeVar('T')
 
 
 class RetryConfig:
@@ -51,15 +51,15 @@ class RetryConfig:
             retry_exceptions: Tuple of exception types to retry on
         """
         if max_retries < 0:
-            raise ValueError("max_retries must be non-negative")
+            raise ValueError('max_retries must be non-negative')
         if initial_delay < 0:
-            raise ValueError("initial_delay must be non-negative")
+            raise ValueError('initial_delay must be non-negative')
         if max_delay < initial_delay:
-            raise ValueError("max_delay must be greater than or equal to initial_delay")
+            raise ValueError('max_delay must be greater than or equal to initial_delay')
         if exponential_base <= 1.0:
-            raise ValueError("exponential_base must be greater than 1.0")
+            raise ValueError('exponential_base must be greater than 1.0')
         if not 0.0 <= jitter_factor <= 1.0:
-            raise ValueError("jitter_factor must be between 0.0 and 1.0")
+            raise ValueError('jitter_factor must be between 0.0 and 1.0')
 
         self.max_retries = max_retries
         self.initial_delay = initial_delay
@@ -182,8 +182,8 @@ class RetryManager:
                     if attempt < self.config.max_retries:
                         delay = self.calculate_delay(attempt)
                         logger.warning(
-                            f"Attempt {attempt + 1}/{self.config.max_retries + 1} failed "
-                            f"for {func.__name__}: {e}. Retrying in {delay:.2f}s..."
+                            f'Attempt {attempt + 1}/{self.config.max_retries + 1} failed '
+                            f'for {func.__name__}: {e}. Retrying in {delay:.2f}s...'
                         )
 
                         if on_retry:
@@ -192,14 +192,14 @@ class RetryManager:
                         time.sleep(delay)
                     else:
                         logger.error(
-                            f"All {self.config.max_retries + 1} attempts failed "
-                            f"for {func.__name__}: {e}"
+                            f'All {self.config.max_retries + 1} attempts failed '
+                            f'for {func.__name__}: {e}'
                         )
 
             # This should never be None due to loop structure, but satisfies type checker
             if last_exception is not None:
                 raise last_exception
-            raise RuntimeError("Unexpected retry loop completion")
+            raise RuntimeError('Unexpected retry loop completion')
 
         return wrapper
 
@@ -231,8 +231,8 @@ class RetryManager:
                     if attempt < self.config.max_retries:
                         delay = self.calculate_delay(attempt)
                         logger.warning(
-                            f"Attempt {attempt + 1}/{self.config.max_retries + 1} failed "
-                            f"for {func.__name__}: {e}. Retrying in {delay:.2f}s..."
+                            f'Attempt {attempt + 1}/{self.config.max_retries + 1} failed '
+                            f'for {func.__name__}: {e}. Retrying in {delay:.2f}s...'
                         )
 
                         if on_retry:
@@ -241,14 +241,14 @@ class RetryManager:
                         await asyncio.sleep(delay)
                     else:
                         logger.error(
-                            f"All {self.config.max_retries + 1} attempts failed "
-                            f"for {func.__name__}: {e}"
+                            f'All {self.config.max_retries + 1} attempts failed '
+                            f'for {func.__name__}: {e}'
                         )
 
             # This should never be None due to loop structure, but satisfies type checker
             if last_exception is not None:
                 raise last_exception
-            raise RuntimeError("Unexpected retry loop completion")
+            raise RuntimeError('Unexpected retry loop completion')
 
         return wrapper
 
