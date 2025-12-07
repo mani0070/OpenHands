@@ -160,14 +160,31 @@ async def call_tool(name: str, arguments: dict):
             print(f"DEBUG: Searching Jira with JQL: {jql}")
             issues = jira.search_issues(jql, maxResults=50)
             print(f"DEBUG: Found {len(issues)} issues")
-            results = [
-                {
+            results = []
+            for issue in issues:
+                # Get comments
+                comments = []
+                try:
+                    comments = [
+                        {"author": c.author.displayName, "body": c.body, "created": c.created}
+                        for c in jira.comments(issue.key)
+                    ]
+                except Exception as e:
+                    print(f"DEBUG: Error fetching comments for {issue.key}: {e}")
+                # Get description, assignee, reporter, created, updated, etc.
+                fields = issue.fields
+                result = {
                     "key": issue.key,
-                    "summary": issue.fields.summary,
-                    "status": issue.fields.status.name
+                    "summary": getattr(fields, "summary", None),
+                    "status": getattr(fields.status, "name", None),
+                    "description": getattr(fields, "description", None),
+                    "assignee": getattr(fields.assignee, "displayName", None) if getattr(fields, "assignee", None) else None,
+                    "reporter": getattr(fields.reporter, "displayName", None) if getattr(fields, "reporter", None) else None,
+                    "created": getattr(fields, "created", None),
+                    "updated": getattr(fields, "updated", None),
+                    "comments": comments
                 }
-                for issue in issues
-            ]
+                results.append(result)
             return [types.TextContent(type="text", text=json.dumps(results, indent=2))]
 
         elif name == "jira_create_issue":
