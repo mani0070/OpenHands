@@ -675,3 +675,350 @@ def test_swe_agent_system_prompt_rendering():
     assert 'Working Directory: /workspace/src' in result
     assert 'Open File: main.py' in result
     assert 'Last Command: python test.py' in result
+
+
+# ============================================================================
+# Task 5: Enhanced PromptManager Integration Tests
+# ============================================================================
+
+
+def test_prompt_manager_instance_template_loading(prompt_dir):
+    """Test that instance template is loaded correctly when available."""
+    # Create instance template file
+    instance_template_path = os.path.join(prompt_dir, 'instance_prompt.j2')
+    with open(instance_template_path, 'w') as f:
+        f.write("""<TASK>
+{{ task_description }}
+</TASK>
+{% if repository_info %}
+<REPOSITORY>{{ repository_info.repo_name }}</REPOSITORY>
+{% endif %}""")
+    
+    # Create minimal system prompt
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Check that instance template was loaded
+    assert manager.has_instance_template()
+    assert manager.instance_template is not None
+
+
+def test_prompt_manager_instance_template_missing(prompt_dir):
+    """Test that PromptManager works when instance template is not available."""
+    # Create minimal system prompt without instance template
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Check that instance template is None
+    assert not manager.has_instance_template()
+    assert manager.instance_template is None
+
+
+def test_prompt_manager_demonstration_template_loading(prompt_dir):
+    """Test that demonstration template is loaded correctly when available."""
+    # Create demonstration template file
+    demo_template_path = os.path.join(prompt_dir, 'demonstration.j2')
+    with open(demo_template_path, 'w') as f:
+        f.write("""<DEMONSTRATION>
+Example: Step-by-step problem solving
+</DEMONSTRATION>""")
+    
+    # Create minimal system prompt
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Check that demonstration template was loaded
+    assert manager.has_demonstration_template()
+    assert manager.demonstration_template is not None
+
+
+def test_prompt_manager_demonstration_template_missing(prompt_dir):
+    """Test that PromptManager works when demonstration template is not available."""
+    # Create minimal system prompt without demonstration template
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Check that demonstration template is None
+    assert not manager.has_demonstration_template()
+    assert manager.demonstration_template is None
+
+
+def test_prompt_manager_next_step_template_loading(prompt_dir):
+    """Test that next-step template is loaded correctly when available."""
+    # Create next-step template file
+    next_step_template_path = os.path.join(prompt_dir, 'next_step.j2')
+    with open(next_step_template_path, 'w') as f:
+        f.write("""<CURRENT_STATE>
+Working Dir: {{ working_dir }}
+</CURRENT_STATE>
+<OBSERVATION>
+{{ observation }}
+</OBSERVATION>""")
+    
+    # Create minimal system prompt
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Check that next-step template was loaded
+    assert manager.has_next_step_template()
+    assert manager.next_step_template is not None
+
+
+def test_prompt_manager_next_step_template_missing(prompt_dir):
+    """Test that PromptManager works when next-step template is not available."""
+    # Create minimal system prompt without next-step template
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Check that next-step template is None
+    assert not manager.has_next_step_template()
+    assert manager.next_step_template is None
+
+
+def test_get_instance_message_with_template(prompt_dir):
+    """Test get_instance_message() renders correctly when template exists."""
+    # Create instance template
+    instance_template_path = os.path.join(prompt_dir, 'instance_prompt.j2')
+    with open(instance_template_path, 'w') as f:
+        f.write("""<TASK_DESCRIPTION>
+{{ task_description }}
+</TASK_DESCRIPTION>
+{% if repository_info %}
+<REPOSITORY>
+Name: {{ repository_info.repo_name }}
+{% endif %}""")
+    
+    # Create minimal system prompt
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Test with just task description
+    result = manager.get_instance_message(task_description='Fix bug in main.py')
+    assert '<TASK_DESCRIPTION>' in result
+    assert 'Fix bug in main.py' in result
+    assert '<REPOSITORY>' not in result
+    
+    # Test with repository info
+    repo_info = RepositoryInfo(repo_name='test-repo')
+    result = manager.get_instance_message(
+        task_description='Implement feature X',
+        repository_info=repo_info
+    )
+    assert '<TASK_DESCRIPTION>' in result
+    assert 'Implement feature X' in result
+    assert '<REPOSITORY>' in result
+    assert 'test-repo' in result
+
+
+def test_get_instance_message_without_template(prompt_dir):
+    """Test get_instance_message() returns empty string when template doesn't exist."""
+    # Create minimal system prompt without instance template
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Should return empty string
+    result = manager.get_instance_message(task_description='Some task')
+    assert result == ''
+
+
+def test_get_demonstration_message_with_template(prompt_dir):
+    """Test get_demonstration_message() renders correctly when template exists."""
+    # Create demonstration template
+    demo_template_path = os.path.join(prompt_dir, 'demonstration.j2')
+    with open(demo_template_path, 'w') as f:
+        f.write("""<DEMONSTRATION_EXAMPLE>
+Step 1: Explore the codebase
+Step 2: Understand the problem
+Step 3: Implement solution
+Step 4: Verify with tests
+</DEMONSTRATION_EXAMPLE>
+
+<COMMON_PATTERNS>
+Pattern 1: Use find to locate files
+Pattern 2: Use grep to search content
+</COMMON_PATTERNS>""")
+    
+    # Create minimal system prompt
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    result = manager.get_demonstration_message()
+    assert '<DEMONSTRATION_EXAMPLE>' in result
+    assert 'Step 1: Explore the codebase' in result
+    assert '<COMMON_PATTERNS>' in result
+    assert 'Pattern 1: Use find to locate files' in result
+
+
+def test_get_demonstration_message_without_template(prompt_dir):
+    """Test get_demonstration_message() returns empty string when template doesn't exist."""
+    # Create minimal system prompt without demonstration template
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Should return empty string
+    result = manager.get_demonstration_message()
+    assert result == ''
+
+
+def test_get_next_step_message_with_template(prompt_dir):
+    """Test get_next_step_message() renders correctly when template exists."""
+    # Create next-step template
+    next_step_template_path = os.path.join(prompt_dir, 'next_step.j2')
+    with open(next_step_template_path, 'w') as f:
+        f.write("""<CURRENT_STATE>
+Working Directory: {{ working_dir }}
+Open File: {{ open_file }}
+Last Command: {{ last_command }}
+Exit Code: {{ last_exit_code }}
+Modified Files: {{ modified_files }}
+</CURRENT_STATE>
+
+<LAST_OBSERVATION>
+{{ observation }}
+</LAST_OBSERVATION>
+
+<NEXT_STEP_GUIDANCE>
+Consider your next action carefully based on the above state and observation.
+</NEXT_STEP_GUIDANCE>""")
+    
+    # Create minimal system prompt
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    result = manager.get_next_step_message(
+        working_dir='/workspace/src',
+        open_file='main.py',
+        last_command='python test.py',
+        last_exit_code=0,
+        modified_files='main.py, utils.py',
+        observation='Tests passed successfully'
+    )
+    
+    assert '<CURRENT_STATE>' in result
+    assert 'Working Directory: /workspace/src' in result
+    assert 'Open File: main.py' in result
+    assert 'Last Command: python test.py' in result
+    assert 'Exit Code: 0' in result
+    assert 'Modified Files: main.py, utils.py' in result
+    assert '<LAST_OBSERVATION>' in result
+    assert 'Tests passed successfully' in result
+    assert '<NEXT_STEP_GUIDANCE>' in result
+
+
+def test_get_next_step_message_without_template(prompt_dir):
+    """Test get_next_step_message() returns empty string when template doesn't exist."""
+    # Create minimal system prompt without next-step template
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    
+    manager = PromptManager(prompt_dir)
+    
+    # Should return empty string
+    result = manager.get_next_step_message(
+        working_dir='/workspace',
+        observation='Some observation'
+    )
+    assert result == ''
+
+
+def test_all_templates_loaded_together(prompt_dir):
+    """Test that all templates can be loaded together without conflicts."""
+    # Create all template files
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt with {{ working_dir }}')
+    
+    with open(os.path.join(prompt_dir, 'instance_prompt.j2'), 'w') as f:
+        f.write('<TASK>{{ task_description }}</TASK>')
+    
+    with open(os.path.join(prompt_dir, 'demonstration.j2'), 'w') as f:
+        f.write('<DEMO>Example demonstrations</DEMO>')
+    
+    with open(os.path.join(prompt_dir, 'next_step.j2'), 'w') as f:
+        f.write('<STATE>{{ working_dir }}</STATE>')
+    
+    with open(os.path.join(prompt_dir, 'error_syntax.j2'), 'w') as f:
+        f.write('Syntax error: {{ error_output }}')
+    
+    with open(os.path.join(prompt_dir, 'error_default.j2'), 'w') as f:
+        f.write('Error: {{ error_message }}')
+    
+    # Load all templates
+    manager = PromptManager(prompt_dir)
+    
+    # Verify all templates are available
+    assert manager.system_template is not None
+    assert manager.has_instance_template()
+    assert manager.has_demonstration_template()
+    assert manager.has_next_step_template()
+    assert len(manager.error_templates) > 0
+    
+    # Test rendering each template type
+    system_msg = manager.get_system_message(working_dir='/workspace')
+    assert 'System prompt with /workspace' in system_msg
+    
+    instance_msg = manager.get_instance_message(task_description='Test task')
+    assert '<TASK>Test task</TASK>' in instance_msg
+    
+    demo_msg = manager.get_demonstration_message()
+    assert '<DEMO>Example demonstrations</DEMO>' in demo_msg
+    
+    next_step_msg = manager.get_next_step_message(working_dir='/workspace')
+    assert '<STATE>/workspace</STATE>' in next_step_msg
+    
+    error_msg = manager.get_error_message('syntax_error', error_output='bash error')
+    assert 'Syntax error: bash error' in error_msg
+
+
+def test_template_backward_compatibility(prompt_dir):
+    """Test that PromptManager maintains backward compatibility without new templates."""
+    # Create only traditional templates (system, user, additional_info, microagent_info)
+    with open(os.path.join(prompt_dir, 'system_prompt.j2'), 'w') as f:
+        f.write('System prompt')
+    
+    with open(os.path.join(prompt_dir, 'user_prompt.j2'), 'w') as f:
+        f.write('User prompt')
+    
+    with open(os.path.join(prompt_dir, 'additional_info.j2'), 'w') as f:
+        f.write('Additional info')
+    
+    with open(os.path.join(prompt_dir, 'microagent_info.j2'), 'w') as f:
+        f.write('Microagent info')
+    
+    # PromptManager should work without errors
+    manager = PromptManager(prompt_dir)
+    
+    # Traditional methods should work
+    assert manager.get_system_message() == 'System prompt'
+    assert manager.get_example_user_message() == 'User prompt'
+    
+    # New methods should return empty strings gracefully
+    assert manager.get_instance_message(task_description='test') == ''
+    assert manager.get_demonstration_message() == ''
+    assert manager.get_next_step_message(observation='test') == ''
+    
+    # Template checks should return False
+    assert not manager.has_instance_template()
+    assert not manager.has_demonstration_template()
+    assert not manager.has_next_step_template()

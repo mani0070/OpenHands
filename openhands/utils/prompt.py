@@ -77,6 +77,29 @@ class PromptManager:
             self.default_error_template = self.env.from_string(
                 'An error occurred:\n\n{{ error_message }}\n\nPlease review and try again.'
             )
+        
+        # Load instance and demonstration templates for SWE-agent style prompting
+        self.instance_template: Template | None = None
+        self.demonstration_template: Template | None = None
+        self.next_step_template: Template | None = None
+        
+        try:
+            self.instance_template = self._load_template('instance_prompt.j2')
+        except FileNotFoundError:
+            # Instance template is optional
+            pass
+        
+        try:
+            self.demonstration_template = self._load_template('demonstration.j2')
+        except FileNotFoundError:
+            # Demonstration template is optional
+            pass
+        
+        try:
+            self.next_step_template = self._load_template('next_step.j2')
+        except FileNotFoundError:
+            # Next step template is optional
+            pass
 
     def _load_template(self, template_name: str) -> Template:
         """Load a template from the prompt directory.
@@ -131,6 +154,81 @@ class PromptManager:
         """
         template = self.error_templates.get(error_type, self.default_error_template)
         return template.render(**context).strip()
+    
+    def get_instance_message(self, **context) -> str:
+        """Render the instance prompt with task-specific context.
+        
+        Args:
+            **context: Context variables including:
+                - task_description: The main task/problem statement
+                - repository_info: Optional repository context (name, commits)
+                - workspace_dir: Optional workspace directory path
+                - uploaded_files: Optional list of uploaded files
+                - hints: Optional task-specific hints
+                - constraints: Optional task constraints
+        
+        Returns:
+            Rendered instance prompt string, or empty string if template not available.
+        """
+        if self.instance_template is None:
+            return ''
+        return self.instance_template.render(**context).strip()
+    
+    def get_demonstration_message(self, **context) -> str:
+        """Render the demonstration template with examples and patterns.
+        
+        Args:
+            **context: Optional context variables for demonstration customization
+        
+        Returns:
+            Rendered demonstration prompt string, or empty string if template not available.
+        """
+        if self.demonstration_template is None:
+            return ''
+        return self.demonstration_template.render(**context).strip()
+    
+    def get_next_step_message(self, **context) -> str:
+        """Render the next-step prompt with current state and observation.
+        
+        Args:
+            **context: Context variables including:
+                - working_dir: Current working directory
+                - open_file: Currently open file
+                - last_command: Last executed command
+                - last_exit_code: Exit code of last command
+                - modified_files: List of recently modified files
+                - observation: The latest observation/feedback
+        
+        Returns:
+            Rendered next-step prompt string, or empty string if template not available.
+        """
+        if self.next_step_template is None:
+            return ''
+        return self.next_step_template.render(**context).strip()
+    
+    def has_instance_template(self) -> bool:
+        """Check if instance template is available.
+        
+        Returns:
+            True if instance template was loaded successfully.
+        """
+        return self.instance_template is not None
+    
+    def has_demonstration_template(self) -> bool:
+        """Check if demonstration template is available.
+        
+        Returns:
+            True if demonstration template was loaded successfully.
+        """
+        return self.demonstration_template is not None
+    
+    def has_next_step_template(self) -> bool:
+        """Check if next-step template is available.
+        
+        Returns:
+            True if next-step template was loaded successfully.
+        """
+        return self.next_step_template is not None
 
     def get_system_message(self, **context) -> str:
         from openhands.agenthub.codeact_agent.tools.prompt import refine_prompt

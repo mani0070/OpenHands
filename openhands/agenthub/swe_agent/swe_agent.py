@@ -293,6 +293,115 @@ class SWEAgent(Agent):
                 'Initial user message not found in history. Please report this issue.'
             )
         return initial_user_message
+    
+    def get_instance_context(self, initial_message: MessageAction) -> dict:
+        """Extract context for instance prompt from initial user message.
+        
+        Args:
+            initial_message: The initial user message containing task details
+            
+        Returns:
+            Dictionary with instance context including task_description and optional fields
+        """
+        context = {
+            'task_description': initial_message.content,
+        }
+        
+        # Add repository info if available
+        # This would typically come from state metadata
+        # For now, we'll check if it's available in the message
+        if hasattr(initial_message, 'metadata') and initial_message.metadata:
+            if 'repository_info' in initial_message.metadata:
+                context['repository_info'] = initial_message.metadata['repository_info']
+            if 'workspace_dir' in initial_message.metadata:
+                context['workspace_dir'] = initial_message.metadata['workspace_dir']
+            if 'hints' in initial_message.metadata:
+                context['hints'] = initial_message.metadata['hints']
+            if 'constraints' in initial_message.metadata:
+                context['constraints'] = initial_message.metadata['constraints']
+        
+        return context
+    
+    def should_inject_demonstration(self, state: State) -> bool:
+        """Determine if demonstration template should be injected.
+        
+        Demonstration templates are useful for:
+        - First few steps of a new task
+        - After multiple consecutive errors
+        - When agent appears stuck
+        
+        Args:
+            state: Current agent state
+            
+        Returns:
+            True if demonstration should be included
+        """
+        # Inject on first few turns
+        if state.iteration_flag.current_value <= 3:
+            return True
+        
+        # Check for consecutive errors (simple heuristic)
+        # Count recent error observations
+        recent_errors = 0
+        for event in reversed(state.history[-5:]):  # Check last 5 events
+            from openhands.events.observation.error import ErrorObservation
+            from openhands.events.observation.commands import CmdOutputObservation
+            
+            if isinstance(event, ErrorObservation):
+                recent_errors += 1
+            elif isinstance(event, CmdOutputObservation):
+                if event.metadata.exit_code != 0:
+                    recent_errors += 1
+        
+        # Inject if 2+ errors in last 5 events
+        if recent_errors >= 2:
+            logger.debug(f'Injecting demonstration due to {recent_errors} recent errors')
+            return True
+        
+        return False
+    
+    def get_contextual_guidance(self, state: State) -> str:
+        """Get context-aware guidance based on current agent state.
+        
+        Selects appropriate templates based on:
+        - Current iteration
+        - Recent errors
+        - Agent progress
+        
+        Args:
+            state: Current agent state
+            
+        Returns:
+            Contextual guidance string (may be empty)
+        """
+        guidance_parts = []
+        
+        # Add demonstration on early steps or after errors
+        if self.prompt_manager.has_demonstration_template() and self.should_inject_demonstration(state):
+            demonstration = self.prompt_manager.get_demonstration_message()
+            if demonstration:
+                guidance_parts.append(demonstration)
+                logger.debug('Added demonstration template to guidance')
+        
+        # Add next-step guidance with current state
+        if self.prompt_manager.has_next_step_template():
+            # Get latest observation
+            latest_observation = ''
+            for event in reversed(state.history):
+                from openhands.events.observation import Observation
+                if isinstance(event, Observation):
+                    latest_observation = str(event)
+                    break
+            
+            next_step = self.prompt_manager.get_next_step_message(
+                observation=latest_observation,
+                **self.state_tracker.to_dict()
+            )
+            if next_step:
+                guidance_parts.append(next_step)
+                logger.debug('Added next-step template to guidance')
+        
+        return '\n\n'.join(guidance_parts)
 
     def _get_messages(
         self, events: list[Event], initial_user_message: MessageAction
