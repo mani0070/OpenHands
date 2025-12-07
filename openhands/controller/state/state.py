@@ -118,6 +118,9 @@ class State:
     delegates: dict[tuple[int, int], tuple[str, str]] | None = None
 
     metrics: Metrics = field(default_factory=Metrics)
+    
+    # Reflection strategy for learning from failures
+    strategy: Any = None  # Will be Strategy object when reflection is enabled
 
     def save_to_session(
         self, sid: str, file_store: FileStore, user_id: str | None

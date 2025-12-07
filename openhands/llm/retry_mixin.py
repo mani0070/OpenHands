@@ -1,3 +1,10 @@
+"""Mixin class for retry logic.
+
+This module provides retry logic for LLM operations using the tenacity library.
+For a more general-purpose retry mechanism with exponential backoff and jitter,
+see openhands.utils.retry_manager.RetryManager.
+"""
+
 from typing import Any, Callable
 
 from tenacity import (
@@ -13,7 +20,14 @@ from openhands.utils.tenacity_stop import stop_if_should_exit
 
 
 class RetryMixin:
-    """Mixin class for retry logic."""
+    """Mixin class for LLM-specific retry logic using tenacity.
+    
+    This class provides retry functionality tailored for LLM operations,
+    including special handling for LLMNoResponseError and temperature adjustment.
+    
+    For general-purpose retry logic with exponential backoff and jitter,
+    consider using openhands.utils.retry_manager.RetryManager instead.
+    """
 
     def retry_decorator(self, **kwargs: Any) -> Callable:
         """Create a LLM retry decorator with customizable parameters. This is used for 429 errors, and a few other exceptions in LLM classes.

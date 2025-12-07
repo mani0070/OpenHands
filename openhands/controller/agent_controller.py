@@ -79,9 +79,11 @@ from openhands.events.observation import (
     NullObservation,
     Observation,
     LoopDetectionObservation,
+    ReflectionObservation,
 )
 from openhands.events.serialization.event import truncate_content
 from openhands.llm.metrics import Metrics
+from openhands.reflection import ReflectionModule, Strategy
 from openhands.runtime.runtime_status import RuntimeStatus
 from openhands.server.services.conversation_stats import ConversationStats
 from openhands.storage.files import FileStore
@@ -199,6 +201,20 @@ class AgentController:
         # security analyzer for direct access
         self.security_analyzer = security_analyzer
 
+        # Initialize reflection module
+        self.reflection_enabled = agent.config.get('enable_reflection', True) if hasattr(agent, 'config') and isinstance(agent.config, dict) else True
+        self.reflection_module = None
+        if self.reflection_enabled:
+            try:
+                self.reflection_module = ReflectionModule(
+                    llm=agent.llm,
+                    max_reflections=3
+                )
+                logger.info('Reflection module initialized successfully')
+            except Exception as e:
+                logger.warning(f'Failed to initialize reflection module: {e}')
+                self.reflection_enabled = False
+
         # Add the system message to the event stream
         self._add_system_message()
 
@@ -309,11 +325,128 @@ class AgentController:
             message, extra=extra_merged, exc_info=exc_info, stacklevel=2
         )
 
+    async def _perform_reflection(self, error: Exception) -> bool:
+        """Perform reflection on failure.
+        
+        Args:
+            error: The exception that triggered reflection
+            
+        Returns:
+            True if reflection was performed and agent should retry, False otherwise
+        """
+        if not self.reflection_enabled or self.reflection_module is None:
+            return False
+            
+        logger.info('🔄 Attempting reflection on failure...')
+        
+        try:
+            # Get last action from state
+            last_action = None
+            for event in reversed(self.state.history):
+                if isinstance(event, Action):
+                    last_action = event
+                    break
+            
+            # Analyze failure
+            failure_analysis = self.reflection_module.analyze_failure(
+                self.state,
+                last_action,
+                error
+            )
+            
+            if failure_analysis is None:
+                logger.info('No failure detected, skipping reflection')
+                return False
+            
+            # Check if reflection should be triggered
+            if not self.reflection_module.should_reflect(failure_analysis):
+                logger.info('Reflection not triggered based on failure analysis')
+                return False
+            
+            # Get task description
+            task_description = 'Complete the assigned task'
+            for event in self.state.history:
+                if isinstance(event, MessageAction) and event.source == EventSource.USER:
+                    task_description = event.content[:500]  # First 500 chars
+                    break
+            
+            # Get action description
+            action_taken = str(last_action) if last_action else 'Unknown action'
+            
+            # Generate self-critique
+            self_critique = await self.reflection_module.generate_self_critique(
+                failure_analysis,
+                task_description=task_description,
+                action_taken=action_taken,
+            )
+            
+            # Adjust strategy
+            current_strategy = getattr(self.state, 'strategy', None)
+            if current_strategy is None:
+                current_strategy = Strategy()
+            
+            new_strategy = self.reflection_module.adjust_strategy(
+                self_critique,
+                current_strategy,
+                failure_analysis
+            )
+            
+            # Update state with new strategy
+            self.state.strategy = new_strategy
+            
+            # Increment reflection count
+            self.reflection_module.increment_reflection_count()
+            
+            # Add reflection observation to event stream
+            reflection_obs = ReflectionObservation(
+                critique=self_critique.critique_text,
+                strategy_adjustment={
+                    'approach': new_strategy.approach,
+                    'constraints': new_strategy.constraints,
+                    'learned_lessons': new_strategy.learned_lessons,
+                },
+                reflection_count=self.reflection_module.get_reflection_count(),
+                learned_lessons=new_strategy.learned_lessons,
+                failure_type=failure_analysis.failure_type.value,
+                recoverable=failure_analysis.recoverable,
+            )
+            self.event_stream.add_event(reflection_obs, EventSource.ENVIRONMENT)
+            
+            # Add reflection to history
+            self.reflection_module.add_to_history({
+                'failure_type': failure_analysis.failure_type.value,
+                'critique_summary': self_critique.critique_text[:200],
+                'reflection_count': self.reflection_module.get_reflection_count(),
+            })
+            
+            logger.info(
+                f'✅ Reflection #{self.reflection_module.get_reflection_count()} completed. '
+                f'Learned {len(new_strategy.learned_lessons)} lessons.'
+            )
+            
+            # Return True to indicate retry is appropriate
+            return failure_analysis.recoverable
+            
+        except Exception as reflection_error:
+            logger.error(f'Error during reflection: {reflection_error}', exc_info=True)
+            return False
+
     async def _react_to_exception(
         self,
         e: Exception,
     ) -> None:
         """React to an exception by setting the agent state to error and sending a status message."""
+        # Try reflection first if enabled
+        should_retry = False
+        if self.reflection_enabled and self.reflection_module is not None:
+            should_retry = await self._perform_reflection(e)
+        
+        # If reflection suggests we can recover, don't set error state yet
+        if should_retry:
+            logger.info('Reflection suggests recovery is possible, continuing...')
+            # Don't set error state, let the agent retry
+            return
+        
         # Store the error reason before setting the agent state
         self.state.last_error = f'{type(e).__name__}: {str(e)}'
 

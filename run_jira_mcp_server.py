@@ -48,25 +48,14 @@ def get_jira():
         site = os.getenv("JIRA_SITE")
         email = os.getenv("JIRA_EMAIL")
         token = os.getenv("JIRA_TOKEN")
-        print(f"DEBUG: JIRA_SITE={site}")
-        print(f"DEBUG: JIRA_EMAIL={email}")
-        print(f"DEBUG: JIRA_TOKEN={'SET' if token else 'NOT SET'}")
 
         if not all([site, email, token]):
-            print("DEBUG: Missing one or more Jira environment variables!")
             raise ValueError("Missing required environment variables: JIRA_SITE, JIRA_EMAIL, JIRA_TOKEN")
 
-        try:
-            _jira = JIRA(
-                server=site,
-                basic_auth=(email, token)
-            )
-            print("DEBUG: Jira client initialized successfully.")
-            myself = _jira.myself()
-            print(f"DEBUG: Jira API user: {myself.get('displayName', myself)}")
-        except Exception as e:
-            print(f"DEBUG: Error initializing Jira client: {e}")
-            raise
+        _jira = JIRA(
+            server=site,
+            basic_auth=(email, token)
+        )
     return _jira
 
 # Create MCP server
@@ -156,35 +145,15 @@ async def call_tool(name: str, arguments: dict):
         jira = get_jira()
 
         if name == "jira_search_issues":
-            jql = arguments["jql"]
-            print(f"DEBUG: Searching Jira with JQL: {jql}")
-            issues = jira.search_issues(jql, maxResults=50)
-            print(f"DEBUG: Found {len(issues)} issues")
-            results = []
-            for issue in issues:
-                # Get comments
-                comments = []
-                try:
-                    comments = [
-                        {"author": c.author.displayName, "body": c.body, "created": c.created}
-                        for c in jira.comments(issue.key)
-                    ]
-                except Exception as e:
-                    print(f"DEBUG: Error fetching comments for {issue.key}: {e}")
-                # Get description, assignee, reporter, created, updated, etc.
-                fields = issue.fields
-                result = {
+            issues = jira.search_issues(arguments["jql"], maxResults=50)
+            results = [
+                {
                     "key": issue.key,
-                    "summary": getattr(fields, "summary", None),
-                    "status": getattr(fields.status, "name", None),
-                    "description": getattr(fields, "description", None),
-                    "assignee": getattr(fields.assignee, "displayName", None) if getattr(fields, "assignee", None) else None,
-                    "reporter": getattr(fields.reporter, "displayName", None) if getattr(fields, "reporter", None) else None,
-                    "created": getattr(fields, "created", None),
-                    "updated": getattr(fields, "updated", None),
-                    "comments": comments
+                    "summary": issue.fields.summary,
+                    "status": issue.fields.status.name
                 }
-                results.append(result)
+                for issue in issues
+            ]
             return [types.TextContent(type="text", text=json.dumps(results, indent=2))]
 
         elif name == "jira_create_issue":
@@ -215,7 +184,6 @@ async def call_tool(name: str, arguments: dict):
             raise ValueError(f"Unknown tool: {name}")
 
     except Exception as e:
-        print(f"DEBUG: Jira MCP error: {e}")
         return [types.TextContent(type="text", text=f"Error: {str(e)}")]
 
 async def main():

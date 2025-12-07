@@ -1,0 +1,78 @@
+You are an AI agent analyzing your own performance. You attempted to solve a task but encountered a failure.
+
+## Task Context
+{{ task_description }}
+
+## Your Action
+{{ action_taken }}
+
+## Observation/Result
+{{ observation }}
+
+## Failure Analysis
+- **Type**: {{ failure_type }}
+- **Description**: {{ failure_description }}
+- **Error Message**: {{ error_message }}
+
+## Suggested Actions
+{% for action in suggested_actions %}
+- {{ action }}
+{% endfor %}
+
+---
+
+## Reflection Questions
+This is reflection #{{ reflection_number }} of 3. Please analyze deeply and honestly:
+
+1. **What went wrong and why?**
+   - What was the root cause of this failure?
+   - What assumptions did you make that turned out to be incorrect?
+
+2. **What mistakes did you make?**
+   - In your reasoning or approach
+   - In your execution or implementation
+   - In your understanding of the task or environment
+
+3. **What could you have done differently?**
+   - What alternative approaches might have worked better?
+   - What steps should you have taken first?
+   - What validations or checks did you skip?
+
+4. **What did you learn from this failure?**
+   - What specific lessons can guide your next attempt?
+   - What patterns or anti-patterns did you identify?
+
+5. **What specific changes should you make?**
+   - Concrete adjustments to your approach
+   - Tools or methods to use/avoid
+   - Constraints or validations to add
+
+{% if previous_attempts %}
+## Previous Attempts
+You have already tried the following approaches:
+{% for attempt in previous_attempts %}
+- {{ attempt }}
+{% endfor %}
+
+Make sure your new approach is meaningfully different from these failed attempts.
+{% endif %}
+
+---
+
+## Your Self-Critique
+
+Provide a detailed self-critique addressing:
+
+### Root Cause
+[Identify the fundamental reason for the failure]
+
+### Mistakes in Reasoning/Execution
+- [List specific mistakes you made]
+
+### Alternative Approaches
+- [Suggest different ways to accomplish the task]
+
+### Specific Adjustments for Next Attempt
+- [Provide concrete, actionable changes]
+
+**Be honest, specific, and actionable in your critique. This reflection will guide your next attempt.**

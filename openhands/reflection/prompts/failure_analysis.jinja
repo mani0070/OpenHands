@@ -1,0 +1,71 @@
+Analyze the following failure in detail:
+
+## Task Context
+**Task**: {{ task }}
+
+{% if previous_actions %}
+## Previous Actions
+{% for action in previous_actions %}
+{{ loop.index }}. {{ action }}
+{% endfor %}
+{% endif %}
+
+## Current Action That Failed
+{{ current_action }}
+
+## Failure Observation
+```
+{{ failure_observation }}
+```
+
+---
+
+## Analysis Required
+
+Please provide a structured analysis of this failure:
+
+### 1. Failure Classification
+Classify this failure into one of these categories:
+- Command Error (incorrect command usage or arguments)
+- Syntax Error (code syntax issues)
+- Logic Error (incorrect algorithm or approach)
+- Timeout (operation took too long)
+- File Not Found (missing files or paths)
+- Missing Dependency (required packages or modules missing)
+- Permission Error (access denied)
+- Network Error (connection issues)
+- Other
+
+### 2. Recoverability Assessment
+- Is this failure recoverable? (Yes/No)
+- Can the agent fix this with adjustments? (Yes/No)
+- Does it require external intervention? (Yes/No)
+
+### 3. Root Cause Identification
+What is the fundamental cause of this failure?
+- Was it a mistake in understanding?
+- Was it an incorrect assumption?
+- Was it missing information?
+- Was it a technical limitation?
+
+### 4. Severity Assessment
+Rate the severity of this failure (0.0 to 1.0):
+- 0.0-0.3: Minor issue, easy to fix
+- 0.4-0.6: Moderate issue, requires adjustment
+- 0.7-0.9: Serious issue, significant changes needed
+- 1.0: Critical failure, may be unrecoverable
+
+### 5. Suggested Corrective Actions
+Provide specific, actionable steps to address this failure:
+1. [First corrective action]
+2. [Second corrective action]
+3. [Additional actions as needed]
+
+### 6. Prevention Strategy
+How can similar failures be prevented in the future?
+- [Prevention measure 1]
+- [Prevention measure 2]
+
+---
+
+**Provide your analysis in a clear, structured format.**

@@ -24,6 +24,7 @@ from openhands.mcp.client import MCPClient
 from openhands.mcp.error_collector import mcp_error_collector
 from openhands.runtime.base import Runtime
 from openhands.runtime.impl.cli.cli_runtime import CLIRuntime
+from openhands.utils.retry_manager import RetryConfig, RetryManager
 
 
 def convert_mcp_clients_to_tools(mcp_clients: list[MCPClient] | None) -> list[dict]:
@@ -212,6 +213,9 @@ async def fetch_mcp_tools_from_config(
 async def call_tool_mcp(mcp_clients: list[MCPClient], action: MCPAction) -> Observation:
     """Call a tool on an MCP server and return the observation.
 
+    This function includes retry logic with exponential backoff for transient failures
+    such as network issues and temporary service unavailability.
+
     Args:
         mcp_clients: The list of MCP clients to execute the action on
         action: The MCP action to execute
@@ -249,36 +253,70 @@ async def call_tool_mcp(mcp_clients: list[MCPClient], action: MCPAction) -> Obse
 
     logger.debug(f'Matching client: {matching_client}')
 
-    try:
-        # Call the tool - this will create a new connection internally
-        response = await matching_client.call_tool(action.name, action.arguments)
-        logger.debug(f'MCP response: {response}')
+    # Configure retry logic for tool execution
+    # Retry on network errors and MCP errors, but not on timeouts
+    retry_config = RetryConfig(
+        max_retries=3,
+        initial_delay=1.0,
+        max_delay=30.0,
+        exponential_base=2.0,
+        jitter=True,
+        jitter_factor=0.1,
+        retry_exceptions=(McpError, OSError, ConnectionError),
+    )
+    retry_manager = RetryManager(retry_config)
 
-        return MCPObservation(
-            content=json.dumps(response.model_dump(mode='json')),
-            name=action.name,
-            arguments=action.arguments,
+    async def _execute_tool_call() -> Observation:
+        """Inner function to execute the tool call with retry logic."""
+        try:
+            # Call the tool - this will create a new connection internally
+            response = await matching_client.call_tool(action.name, action.arguments)
+            logger.debug(f'MCP response: {response}')
+
+            return MCPObservation(
+                content=json.dumps(response.model_dump(mode='json')),
+                name=action.name,
+                arguments=action.arguments,
+            )
+        except asyncio.TimeoutError:
+            # Handle timeout errors specifically - don't retry timeouts
+            timeout_val = getattr(matching_client, 'server_timeout', 'unknown')
+            logger.error(f'MCP tool {action.name} timed out after {timeout_val}s')
+            error_content = json.dumps(
+                {
+                    'isError': True,
+                    'error': f'Tool "{action.name}" timed out after {timeout_val} seconds',
+                    'content': [],
+                }
+            )
+            return MCPObservation(
+                content=error_content,
+                name=action.name,
+                arguments=action.arguments,
+            )
+
+    try:
+        # Execute with retry logic
+        return await retry_manager.execute_async(_execute_tool_call)
+    except McpError as e:
+        # Handle MCP errors by returning an error observation after retries exhausted
+        logger.error(
+            f'MCP error when calling tool {action.name} after retries: {e}'
         )
-    except asyncio.TimeoutError:
-        # Handle timeout errors specifically
-        timeout_val = getattr(matching_client, 'server_timeout', 'unknown')
-        logger.error(f'MCP tool {action.name} timed out after {timeout_val}s')
-        error_content = json.dumps(
-            {
-                'isError': True,
-                'error': f'Tool "{action.name}" timed out after {timeout_val} seconds',
-                'content': [],
-            }
-        )
+        error_content = json.dumps({'isError': True, 'error': str(e), 'content': []})
         return MCPObservation(
             content=error_content,
             name=action.name,
             arguments=action.arguments,
         )
-    except McpError as e:
-        # Handle MCP errors by returning an error observation instead of raising
-        logger.error(f'MCP error when calling tool {action.name}: {e}')
-        error_content = json.dumps({'isError': True, 'error': str(e), 'content': []})
+    except (OSError, ConnectionError) as e:
+        # Handle network errors after retries exhausted
+        logger.error(
+            f'Network error when calling tool {action.name} after retries: {e}'
+        )
+        error_content = json.dumps(
+            {'isError': True, 'error': f'Network error: {str(e)}', 'content': []}
+        )
         return MCPObservation(
             content=error_content,
             name=action.name,
