@@ -1,0 +1,49 @@
+{# Template for generating failure signatures for deduplication #}
+# Failure Signature Generation
+
+## Observation Content
+```
+{{ observation_content }}
+```
+
+## Failure Analysis
+**Type:** {{ failure_type }}
+{% if base_failure_type %}
+**Base Type:** {{ base_failure_type }}
+{% endif %}
+
+{% if failure_context %}
+## Extracted Context
+{% for key, value in failure_context.items() %}
+- **{{ key }}:** {{ value }}
+{% endfor %}
+{% endif %}
+
+## Task
+Generate a unique, stable signature for this failure that captures its essential characteristics while being robust to minor variations.
+
+The signature should:
+1. **Include the failure type** - Use the enhanced failure type ({{ failure_type }})
+2. **Capture key identifiers** - Include critical context like file paths, command names, function names
+3. **Normalize variations** - Ignore line numbers, timestamps, memory addresses, process IDs
+4. **Be deterministic** - Same failure should always produce the same signature
+5. **Be concise** - Keep it short but unique enough to distinguish different failures
+
+### Format
+Use the format: `<failure_type>|<key1>:<value1>|<key2>:<value2>`
+
+### Examples
+- File not found: `file_not_found_not_exists|file:data.txt`
+- Permission denied: `permission_denied_file|file:/etc/passwd|operation:write`
+- Command not found: `command_not_found|command:gitt`
+- Import error: `import_error_missing|module:pandas`
+- Syntax error: `syntax_error_missing_quote|file:script.py|line:15`
+
+### Normalization Rules
+- Remove line numbers that may change between runs
+- Remove process IDs, timestamps, memory addresses
+- Use relative paths when possible
+- Convert to lowercase for consistency
+- Extract only the essential identifiers
+
+Generate the signature now:

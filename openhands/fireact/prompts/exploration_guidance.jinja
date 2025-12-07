@@ -1,0 +1,91 @@
+{# Template for providing guidance during exploration #}
+# FireAct Exploration Guidance
+
+## Current Situation
+You are in **exploration mode** using the FireAct approach to recover from a failure.
+
+**Current Exploration Path:** {{ path_id }}
+**Attempts so far:** {{ total_attempts }} / {{ max_attempts }}
+**Recovery Rate:** {{ "%.1f"|format(recovery_rate * 100) }}%
+
+## Failure Being Addressed
+**Type:** {{ failure.enhanced_type }}
+**Severity:** {{ failure.severity }}
+{% if failure.description %}
+**Description:** {{ failure.description }}
+{% endif %}
+
+{% if failure.failure_context %}
+**Context:**
+{% for key, value in failure.failure_context.items() %}
+- {{ key }}: {{ value }}
+{% endfor %}
+{% endif %}
+
+## Selected Exploration Candidate
+**Dimension:** {{ candidate.dimension }}
+**Description:** {{ candidate.description }}
+**Rationale:** {{ candidate.rationale }}
+
+{% if candidate.suggested_actions and candidate.suggested_actions|length > 0 %}
+### Suggested Actions
+{% for action in candidate.suggested_actions %}
+{{ loop.index }}. {{ action }}
+{% endfor %}
+{% endif %}
+
+## Exploration Strategy
+This candidate represents a **{{ candidate.dimension }}** exploration approach:
+{% if candidate.dimension == "path_alternatives" %}
+- Try alternative file paths, command variants, or different ways to achieve the goal
+- Consider environment-specific locations or configuration differences
+{% elif candidate.dimension == "parameter_variations" %}
+- Adjust parameters, flags, or configuration options
+- Try different combinations or ordering of parameters
+{% elif candidate.dimension == "fallback_mechanisms" %}
+- Use alternative tools or methods that accomplish the same goal
+- Implement graceful degradation or workarounds
+{% elif candidate.dimension == "context_adjustments" %}
+- Modify environment variables, working directory, or context
+- Adjust permissions, dependencies, or system state
+{% elif candidate.dimension == "retry_with_modifications" %}
+- Retry with timing adjustments, backoff strategies, or modified conditions
+- Address transient issues or race conditions
+{% endif %}
+
+{% if dimensions_tried and dimensions_tried|length > 0 %}
+## Dimensions Already Explored
+{% for dimension, count in dimensions_tried.items() %}
+- **{{ dimension }}:** {{ count }} attempt(s)
+{% endfor %}
+
+{% if dimensions_tried|length >= 3 and total_attempts >= max_attempts - 1 %}
+⚠️ **Warning:** You've explored multiple dimensions. If this attempt fails, we may need to trigger reflection for deeper analysis.
+{% endif %}
+{% endif %}
+
+{% if past_successes and past_successes|length > 0 %}
+## Patterns That Worked Before
+{% for success in past_successes[:3] %}
+- **{{ success.failure_type }}** → {{ success.dimension }}: {{ success.description }}
+  {% if success.learned_lesson %}
+  - Lesson: {{ success.learned_lesson }}
+  {% endif %}
+{% endfor %}
+{% endif %}
+
+## Your Task
+Execute the suggested actions from the exploration candidate. Focus on:
+
+1. **Follow the guidance** - Implement the suggested approach systematically
+2. **Observe results** - Pay attention to error messages and outcomes
+3. **Learn and adapt** - If this approach reveals new information, use it
+4. **Report clearly** - Document what you tried and what happened
+
+{% if total_attempts >= max_attempts - 2 %}
+⏰ **Time pressure:** You have {{ max_attempts - total_attempts }} attempts remaining before we escalate to reflection mode.
+{% endif %}
+
+Remember: FireAct is about rapid, diverse exploration. Try the candidate approach, learn from the result, and we'll adjust the strategy accordingly.
+
+Good luck! 🔥

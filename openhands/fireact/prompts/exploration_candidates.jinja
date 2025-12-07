@@ -1,0 +1,73 @@
+{# Template for generating exploration candidates based on failure analysis #}
+# Exploration Candidate Generation
+
+## Current Failure Analysis
+**Failure Type:** {{ failure.enhanced_type }}
+**Severity:** {{ failure.severity }}
+**Base Category:** {{ failure.base_failure_type }}
+
+{% if failure.description %}
+**Description:** {{ failure.description }}
+{% endif %}
+
+{% if failure.failure_context %}
+## Failure Context
+{% for key, value in failure.failure_context.items() %}
+- **{{ key }}:** {{ value }}
+{% endfor %}
+{% endif %}
+
+{% if failure.failure_signature %}
+**Failure Signature:** `{{ failure.failure_signature }}`
+{% endif %}
+
+## Task Context
+{{ task_description }}
+
+{% if similar_failures and similar_failures|length > 0 %}
+## Similar Past Failures
+We've encountered similar failures before:
+{% for past_failure in similar_failures[:3] %}
+- **{{ past_failure.failure_type }}** (similarity: {{ "%.0f"|format(past_failure.similarity * 100) }}%)
+  {% if past_failure.successful_resolution %}
+  ✓ Successfully resolved with: {{ past_failure.successful_resolution }}
+  {% endif %}
+{% endfor %}
+{% endif %}
+
+{% if exploration_hints and exploration_hints|length > 0 %}
+## Exploration Hints
+The failure analysis suggests these exploration directions:
+{% for hint in exploration_hints %}
+- {{ hint }}
+{% endfor %}
+{% endif %}
+
+{% if previous_attempts and previous_attempts|length > 0 %}
+## Previous Exploration Attempts
+We've already tried the following approaches:
+{% for attempt in previous_attempts %}
+- **{{ attempt.dimension }}:** {{ attempt.description }}
+  - Action: `{{ attempt.action_taken }}`
+  - Outcome: {{ attempt.outcome }}
+  {% if attempt.new_failure_type %}
+  - New failure: {{ attempt.new_failure_type }}
+  {% endif %}
+{% endfor %}
+{% endif %}
+
+## Your Task
+Generate diverse exploration candidates to recover from this failure. Each candidate should:
+1. Explore a different dimension (path alternatives, parameter variations, fallback mechanisms, context adjustments, or retry strategies)
+2. Provide a clear rationale for why it might succeed
+3. Be distinct from previously attempted approaches
+4. Include specific, actionable suggestions
+
+Focus on creative problem-solving and learning from past attempts. Consider:
+- Alternative approaches that address the root cause
+- Different parameters or configurations that might work
+- Fallback mechanisms when the primary approach fails
+- Environmental or context adjustments
+- Strategic retry patterns with modifications
+
+Generate 3-5 high-quality candidates ranked by likelihood of success.

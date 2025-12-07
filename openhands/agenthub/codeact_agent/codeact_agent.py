@@ -38,6 +38,8 @@ from openhands.controller.agent import Agent
 from openhands.controller.state.state import State
 from openhands.core.config import AgentConfig
 from openhands.core.logger import openhands_logger as logger
+from openhands.cot.cot_reasoning import CoTReasoningModule
+from openhands.cot.cot_metrics import CoTMetrics
 from openhands.core.message import Message
 from openhands.events.action import AgentFinishAction, MessageAction
 from openhands.events.event import Event
@@ -98,6 +100,12 @@ class CodeActAgent(Agent):
 
         self.condenser = Condenser.from_config(self.config.condenser, llm_registry)
         logger.debug(f"Using condenser: {type(self.condenser)}")
+
+        # Initialize CoT (Chain-of-Thought) reasoning module
+        self.cot_module = CoTReasoningModule()
+        self.cot_metrics = CoTMetrics()
+        self.consecutive_failures = 0
+        logger.debug("Initialized CoT reasoning module for CodeActAgent")
 
         # Override with router if needed
         self.llm = self.llm_registry.get_router(self.config)
@@ -176,6 +184,94 @@ class CodeActAgent(Agent):
         super().reset()
         # Only clear pending actions, not LLM metrics
         self.pending_actions.clear()
+        
+        # Log and reset CoT metrics if available
+        if hasattr(self, 'cot_metrics') and self.cot_metrics.tasks_attempted > 0:
+            self.cot_metrics.log_summary()
+            self.cot_metrics.reset()
+        
+        # Reset failure counter
+        if hasattr(self, 'consecutive_failures'):
+            self.consecutive_failures = 0
+
+    def _get_cot_guidance(self, state: State) -> str:
+        """Generate Chain-of-Thought guidance based on task complexity.
+        
+        Args:
+            state: Current agent state
+            
+        Returns:
+            CoT guidance string to inject into prompts, or empty string
+        """
+        try:
+            # Get current task from latest user message
+            latest_user_message = state.get_last_user_message()
+            if not latest_user_message:
+                return ''
+            
+            task_description = latest_user_message.content
+            
+            # Assess task complexity
+            complexity, indicators = self.cot_module.assess_complexity(
+                task=task_description,
+                failure_count=self.consecutive_failures,
+                task_type='code_execution'
+            )
+            
+            # Check if should use CoT
+            recent_failures = []
+            if self.consecutive_failures > 0:
+                # Get recent failed observations from state
+                for event in reversed(state.history[-10:]):
+                    if hasattr(event, 'observation') and hasattr(event.observation, 'error'):
+                        recent_failures.append(str(event.observation.error))
+                        if len(recent_failures) >= self.consecutive_failures:
+                            break
+            
+            should_use_cot, trigger_reason = self.cot_module.should_use_cot(
+                task=task_description,
+                recent_failures=recent_failures,
+                force_cot=False
+            )
+            
+            if not should_use_cot:
+                return ''
+            
+            # Record CoT activation for metrics
+            self.cot_metrics.record_cot_activation(trigger_reason, complexity.name)
+            
+            # Generate CoT guidance
+            guidance_parts = [
+                f"\\n<COT_GUIDANCE complexity='{complexity.name}' trigger='{trigger_reason}'>",
+                "Apply structured reasoning:",
+            ]
+            
+            if indicators.multi_step:
+                guidance_parts.append("• Break task into sequential steps")
+            if indicators.requires_file_search:
+                guidance_parts.append("• Search and analyze files systematically")
+            if indicators.unclear_requirements:
+                guidance_parts.append("• Clarify assumptions explicitly")
+            if indicators.conditional_logic:
+                guidance_parts.append("• Map out conditional branches")
+            if indicators.external_dependencies:
+                guidance_parts.append("• Verify external dependencies")
+            if indicators.state_dependent:
+                guidance_parts.append("• Check current system state")
+            if indicators.error_handling_needed:
+                guidance_parts.append("• Plan error handling")
+            
+            if self.consecutive_failures > 0:
+                guidance_parts.append(f"• Analyze why {self.consecutive_failures} previous attempt(s) failed")
+            
+            guidance_parts.append("\\nUse the 'think' tool to show your reasoning before acting.")
+            guidance_parts.append("</COT_GUIDANCE>\\n")
+            
+            return '\\n'.join(guidance_parts)
+            
+        except Exception as e:
+            logger.warning(f"Error generating CoT guidance: {e}")
+            return ''
 
     def step(self, state: State) -> "Action":
         """Performs one step using the CodeAct Agent.
@@ -199,6 +295,14 @@ class CodeActAgent(Agent):
         - BrowseInteractiveAction(browser_actions) - interact with browser using specified actions
         - MCPAction(name, arguments) - interact with MCP server tools
         """
+        # Generate CoT guidance for this step
+        cot_guidance = self._get_cot_guidance(state)
+        
+        # Record step for CoT metrics
+        used_cot = bool(cot_guidance)
+        if hasattr(self, 'cot_metrics'):
+            self.cot_metrics.record_step(used_cot)
+        
         # Continue with pending actions if any
         if self.pending_actions:
             return self.pending_actions.popleft()

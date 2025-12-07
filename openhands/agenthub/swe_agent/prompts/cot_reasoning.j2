@@ -1,0 +1,116 @@
+<CHAIN_OF_THOUGHT_REASONING>
+
+When approaching {{ task_type | default('complex tasks') }}, use explicit chain-of-thought reasoning to break down your approach systematically.
+
+## Why Use Chain-of-Thought?
+
+Explicit reasoning helps you:
+- Catch potential issues before executing commands
+- Consider alternative approaches
+- Learn from past failures
+- Make better decisions through structured analysis
+
+## Reasoning Framework
+
+### Step 1: Understand the Problem
+- What is the core objective?
+- What are the constraints and requirements?
+- What information do I currently have?
+- What information do I need to gather?
+
+### Step 2: Analyze Current State
+{% if state_context %}
+**Current Context:**
+- Working directory: {{ state_context.working_dir | default('unknown') }}
+- Open file: {{ state_context.open_file | default('n/a') }}
+- Last command: {{ state_context.last_command | default('none') }}
+- Last exit code: {{ state_context.last_exit_code | default('n/a') }}
+{% if state_context.modified_files %}
+- Modified files: {{ state_context.modified_files | join(', ') }}
+{% endif %}
+{% endif %}
+
+Consider: How does the current state affect my approach?
+
+### Step 3: Plan Your Approach
+- What are the key steps needed to solve this?
+- In what order should steps be executed?
+- What are potential challenges or edge cases?
+- What tools/commands are most appropriate?
+
+### Step 4: Assess Risks and Alternatives
+- What could go wrong with this approach?
+- What are the consequences of failure?
+- What alternative approaches exist?
+- Which approach is most reliable?
+
+### Step 5: Make a Decision
+- Based on the analysis, what's the best next action?
+- What will success look like?
+- How will I verify the result?
+
+{% if recent_failures %}
+## Learn from Recent Failures
+
+You recently encountered:
+{% for failure in recent_failures %}
+- **{{ failure.type }}**: {{ failure.description }}
+  {% if failure.lesson %}
+  *Lesson*: {{ failure.lesson }}
+  {% endif %}
+{% endfor %}
+
+**Critical**: Apply these lessons to avoid repeating mistakes.
+{% endif %}
+
+{% if complexity_indicators %}
+## Complexity Indicators Detected
+
+This task has the following complexity factors:
+{% for indicator in complexity_indicators %}
+- {{ indicator }}
+{% endfor %}
+
+**Action**: Use extra care and explicit reasoning given these challenges.
+{% endif %}
+
+## How to Use the Think Tool
+
+Format your reasoning using the `think` tool before taking action:
+
+```
+<function=think>
+<parameter=thought>
+Step 1: Understanding the problem
+[Describe what you need to accomplish and why]
+
+Step 2: Analyzing current state
+[Review working directory, open files, recent actions]
+
+Step 3: Planning approach
+[Outline the steps you'll take]
+
+Step 4: Risk assessment
+[Identify what could go wrong and mitigation strategies]
+
+Step 5: Decision
+[State your chosen action and expected outcome]
+</parameter>
+</function>
+```
+
+Then execute your planned action.
+
+## When to Use Chain-of-Thought
+
+**Always use explicit reasoning when:**
+- Task has multiple steps or dependencies
+- Previous attempts have failed
+- The problem is ambiguous or complex
+- You need to search/analyze multiple files
+- External dependencies or state are involved
+- Making potentially destructive changes
+
+**Simple tasks** (e.g., "print hello world") may not need extensive CoT.
+
+</CHAIN_OF_THOUGHT_REASONING>

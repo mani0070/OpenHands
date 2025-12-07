@@ -1,0 +1,165 @@
+{# Template for recovery strategy recommendations #}
+# FireAct Recovery Strategy
+
+## Exploration Summary
+**Path ID:** {{ path_id }}
+**Status:** {{ status }}
+**Total Attempts:** {{ total_attempts }}
+**Duration:** {{ duration_seconds }}s
+{% if recovery_rate is defined %}
+**Overall Recovery Rate:** {{ "%.1f"|format(recovery_rate * 100) }}%
+{% endif %}
+
+## Initial Failure
+**Type:** {{ initial_failure.enhanced_type }}
+**Severity:** {{ initial_failure.severity }}
+{% if initial_failure.description %}
+**Description:** {{ initial_failure.description }}
+{% endif %}
+
+## Exploration Attempts
+{% for attempt in attempts %}
+### Attempt {{ loop.index }}: {{ attempt.dimension }}
+**Candidate:** {{ attempt.candidate_description }}
+**Action:** `{{ attempt.action_taken }}`
+**Outcome:** {{ attempt.outcome }}
+{% if attempt.outcome_details %}
+**Details:** {{ attempt.outcome_details }}
+{% endif %}
+{% if attempt.new_failure_type %}
+**New Failure:** {{ attempt.new_failure_type }}
+{% endif %}
+{% if attempt.learned_lesson %}
+💡 **Lesson Learned:** {{ attempt.learned_lesson }}
+{% endif %}
+
+{% endfor %}
+
+## Dimension Coverage
+{% for dimension, count in dimensions_tried.items() %}
+- **{{ dimension }}:** {{ count }} attempt(s)
+  {% if dimension_success_rates and dimension in dimension_success_rates %}
+  ({{ "%.0f"|format(dimension_success_rates[dimension] * 100) }}% success rate historically)
+  {% endif %}
+{% endfor %}
+
+{% if status == "resolved" %}
+## ✅ Success!
+The exploration was successful. The issue was resolved through:
+**Successful Approach:** {{ resolution_attempt.dimension }} - {{ resolution_attempt.candidate_description }}
+
+{% if resolution_attempt.learned_lesson %}
+### Key Lesson
+{{ resolution_attempt.learned_lesson }}
+{% endif %}
+
+### Recommendation
+This pattern has been saved and will be prioritized for similar failures in the future.
+
+{% elif status == "stuck" %}
+## ⚠️ Exploration Exhausted
+The exploration has been marked as stuck due to:
+{% if stuck_reason == "max_attempts_reached" %}
+- Maximum exploration attempts ({{ max_attempts }}) reached
+{% elif stuck_reason == "stuck_in_loop" %}
+- Detected repetitive failure pattern
+{% elif stuck_reason == "no_progress" %}
+- No progress made in recent attempts
+{% endif %}
+
+### What We Learned
+{% if insights and insights|length > 0 %}
+{% for insight in insights %}
+- {{ insight }}
+{% endfor %}
+{% else %}
+- Explored {{ dimensions_tried|length }} different dimensions
+- Tried {{ total_attempts }} different approaches
+- No successful resolution found through exploration
+{% endif %}
+
+### Recommended Next Steps
+{% if reflection_triggered %}
+**Triggering Reflection Mode** 🤔
+
+Since exploration has not yielded a solution, we're escalating to deeper reflection analysis. This will:
+1. Analyze the failure at a deeper level
+2. Review the entire task context and history
+3. Consider if the task approach needs fundamental changes
+4. Generate more strategic, long-term solutions
+
+The reflection module will examine:
+- Whether the overall task approach is viable
+- If there are missing dependencies or prerequisites
+- Whether the task needs to be broken down differently
+- Alternative high-level strategies
+{% else %}
+1. **Manual intervention** - This may require human expertise
+2. **Task decomposition** - Break down the task into smaller steps
+3. **Alternative approaches** - Consider fundamentally different strategies
+4. **Environment check** - Verify system setup and dependencies
+{% endif %}
+
+{% elif status == "exploring" %}
+## 🔄 Exploration In Progress
+The exploration is still active. Current insights:
+
+{% if total_attempts < min_attempts %}
+### Early Stage
+Still in the initial exploration phase ({{ total_attempts }}/{{ min_attempts }} minimum attempts).
+Continue exploring diverse approaches.
+{% elif total_attempts >= max_attempts - 2 %}
+### Critical Stage
+Approaching maximum attempts ({{ total_attempts }}/{{ max_attempts }}).
+Focus on the most promising unexplored dimensions:
+{% if unexplored_dimensions and unexplored_dimensions|length > 0 %}
+{% for dimension in unexplored_dimensions %}
+- {{ dimension }}
+{% endfor %}
+{% else %}
+- Consider re-trying successful patterns from other contexts
+- Look for novel combinations of previous attempts
+{% endif %}
+{% else %}
+### Active Exploration
+Making progress through the exploration space.
+{% if dimension_success_rates %}
+Prioritize dimensions with higher success rates:
+{% for dimension, rate in dimension_success_rates.items() %}
+{% if rate > 0.5 %}
+- **{{ dimension }}** ({{ "%.0f"|format(rate * 100) }}% success rate)
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endif %}
+
+{% endif %}
+
+---
+
+{% if similar_past_paths and similar_past_paths|length > 0 %}
+## 📚 Similar Past Explorations
+{% for past_path in similar_past_paths[:3] %}
+### {{ past_path.failure_type }} (Similarity: {{ "%.0f"|format(past_path.similarity * 100) }}%)
+**Status:** {{ past_path.status }}
+**Attempts:** {{ past_path.total_attempts }}
+{% if past_path.status == "resolved" %}
+✓ **Successful resolution:** {{ past_path.resolution_description }}
+{% endif %}
+{% endfor %}
+{% endif %}
+
+## Strategic Insights
+{% if total_attempts > 0 %}
+Based on {{ total_attempts }} exploration attempt(s):
+
+1. **Exploration Efficiency:** {{ "%.1f"|format((total_attempts / max_attempts) * 100) }}% of attempts used
+2. **Dimension Diversity:** Explored {{ dimensions_tried|length }}/5 possible dimensions
+3. **Learning Progress:** {{ insights|length if insights else 0 }} insight(s) gained
+
+{% if status == "exploring" and total_attempts < max_attempts %}
+**Recommendation:** Continue with focused exploration on unexplored dimensions.
+{% elif status == "exploring" and total_attempts >= max_attempts - 1 %}
+**Recommendation:** Make this next attempt count or prepare for reflection escalation.
+{% endif %}
+{% endif %}

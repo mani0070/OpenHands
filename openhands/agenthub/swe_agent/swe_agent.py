@@ -41,7 +41,7 @@ from openhands.controller.agent import Agent
 from openhands.controller.state.state import State
 from openhands.core.config import AgentConfig
 from openhands.core.logger import openhands_logger as logger
-from openhands.core.message import Message
+from openhands.core.message import Message, TextContent
 from openhands.events.action import AgentFinishAction, MessageAction
 from openhands.events.event import Event
 from openhands.llm.llm_utils import check_tools
@@ -54,10 +54,12 @@ from openhands.runtime.plugins import (
     PluginRequirement,
 )
 from openhands.utils.prompt import PromptManager
+from openhands.cot.cot_reasoning import CoTReasoningModule
+from openhands.cot.cot_metrics import CoTMetrics
 
 
 class SWEPromptManager(PromptManager):
-    """Extended PromptManager that provides state-aware system messages."""
+    """Extended PromptManager that provides state-aware system messages and CoT support."""
 
     def __init__(
         self,
@@ -67,12 +69,123 @@ class SWEPromptManager(PromptManager):
     ):
         super().__init__(prompt_dir, system_prompt_filename)
         self.state_tracker = state_tracker
+        
+        # Load CoT templates for chain-of-thought reasoning
+        self.cot_reasoning_template = None
+        self.cot_structure_template = None
+        self.cot_validation_template = None
+        
+        try:
+            self.cot_reasoning_template = self._load_template('cot_reasoning.j2')
+        except FileNotFoundError:
+            # CoT reasoning template is optional
+            pass
+        
+        try:
+            self.cot_structure_template = self._load_template('cot_structure.j2')
+        except FileNotFoundError:
+            # CoT structure template is optional
+            pass
+        
+        try:
+            self.cot_validation_template = self._load_template('cot_validation.j2')
+        except FileNotFoundError:
+            # CoT validation template is optional
+            pass
 
     def get_system_message(self, **context) -> str:
         """Override to inject state variables into system prompt rendering."""
         # Merge state variables into context
         state_context = {**context, **self.state_tracker.to_dict()}
         return super().get_system_message(**state_context)
+    
+    def get_cot_reasoning_message(self, **context) -> str:
+        """Render Chain-of-Thought reasoning prompt with state awareness.
+        
+        Args:
+            **context: Context variables including:
+                - task_type: Type of task
+                - recent_failures: Recent failures to learn from
+                - complexity_indicators: Detected complexity signals
+                - state_context: Current agent state (automatically added)
+        
+        Returns:
+            Rendered CoT reasoning prompt or empty string.
+        """
+        if self.cot_reasoning_template is None:
+            return ''
+        
+        # Add state context
+        context_with_state = {
+            **context,
+            'state_context': self.state_tracker.to_dict()
+        }
+        
+        return self.cot_reasoning_template.render(**context_with_state).strip()
+    
+    def get_cot_structure_message(self, **context) -> str:
+        """Render CoT step structure prompt with state awareness.
+        
+        Args:
+            **context: Context variables including:
+                - step_number: Current step number
+                - last_action_failed: Boolean
+                - failure_reason: Reason for failure
+                - complexity_high: Boolean
+                - task_description: Task description
+                - error_type: Type of error if failed
+                - state_context: Current agent state (automatically added)
+        
+        Returns:
+            Rendered CoT structure prompt or empty string.
+        """
+        if self.cot_structure_template is None:
+            return ''
+        
+        # Add state context
+        context_with_state = {
+            **context,
+            'state_context': self.state_tracker.to_dict()
+        }
+        
+        return self.cot_structure_template.render(**context_with_state).strip()
+    
+    def get_cot_validation_message(self, **context) -> str:
+        """Render CoT validation prompt with state awareness.
+        
+        Args:
+            **context: Context variables including:
+                - required_considerations: List of requirements
+                - primary_approach: Main approach planned
+                - validation_failed_before: Boolean
+                - validation_checkpoints: Specific checks to perform
+                - state_context: Current agent state (automatically added)
+        
+        Returns:
+            Rendered CoT validation prompt or empty string.
+        """
+        if self.cot_validation_template is None:
+            return ''
+        
+        # Add state context
+        context_with_state = {
+            **context,
+            'state_context': self.state_tracker.to_dict()
+        }
+        
+        return self.cot_validation_template.render(**context_with_state).strip()
+    
+    def has_cot_templates(self) -> bool:
+        """Check if CoT templates are available.
+        
+        Returns:
+            True if at least one CoT template is loaded.
+        """
+        return any([
+            self.cot_reasoning_template is not None,
+            self.cot_structure_template is not None,
+            self.cot_validation_template is not None,
+        ])
 
 
 @dataclass
@@ -195,6 +308,12 @@ class SWEAgent(Agent):
 
         # Override with router if needed
         self.llm = self.llm_registry.get_router(self.config)
+        
+        # Initialize CoT reasoning module
+        self.cot_module = CoTReasoningModule()
+        self.recent_failures: list[str] = []
+        self.cot_metrics = CoTMetrics()
+        logger.debug("CoT reasoning module and metrics initialized")
 
     @property
     def prompt_manager(self) -> PromptManager:
@@ -263,6 +382,13 @@ class SWEAgent(Agent):
         self.pending_actions.clear()
         if hasattr(self, "state_tracker"):
             self.state_tracker = AgentStateTracker()
+        if hasattr(self, "recent_failures"):
+            self.recent_failures.clear()
+        if hasattr(self, "cot_metrics"):
+            # Log summary before reset
+            if self.cot_metrics.tasks_attempted > 0:
+                self.cot_metrics.log_summary()
+            self.cot_metrics.reset()
 
     def step(self, state: State) -> "Action":
         """Performs one step using the SWE Agent.
@@ -299,7 +425,23 @@ class SWEAgent(Agent):
         )
 
         initial_user_message = self._get_initial_user_message(state.history)
+        
+        # Track action results for CoT failure-based triggering
+        self._track_action_result(condensed_history)
+        
         messages = self._get_messages(condensed_history, initial_user_message)
+        
+        # Inject CoT guidance if appropriate
+        cot_guidance = self.get_contextual_guidance(state, initial_user_message)
+        used_cot = bool(cot_guidance)
+        
+        if cot_guidance:
+            # Add as a system message to provide guidance without disrupting conversation flow
+            messages.append(Message(role='user', content=[TextContent(text=cot_guidance)]))
+            logger.info(f"Injected CoT guidance ({len(cot_guidance)} chars)")
+        
+        # Record step in metrics
+        self.cot_metrics.record_step(used_cot)
 
         params: dict = {
             "messages": messages,
@@ -406,16 +548,18 @@ class SWEAgent(Agent):
 
         return False
 
-    def get_contextual_guidance(self, state: State) -> str:
+    def get_contextual_guidance(self, state: State, initial_user_message: MessageAction) -> str:
         """Get context-aware guidance based on current agent state.
 
         Selects appropriate templates based on:
         - Current iteration
         - Recent errors
         - Agent progress
+        - Task complexity (for CoT)
 
         Args:
             state: Current agent state
+            initial_user_message: The initial task description
 
         Returns:
             Contextual guidance string (may be empty)
@@ -450,7 +594,110 @@ class SWEAgent(Agent):
                 guidance_parts.append(next_step)
                 logger.debug("Added next-step template to guidance")
 
+        # Add CoT reasoning guidance if appropriate
+        cot_guidance = self._get_cot_guidance(state, initial_user_message)
+        if cot_guidance:
+            guidance_parts.append(cot_guidance)
+
         return "\n\n".join(guidance_parts)
+    
+    def _get_cot_guidance(self, state: State, initial_user_message: MessageAction) -> str:
+        """Generate Chain-of-Thought reasoning guidance if conditions are met.
+        
+        Args:
+            state: Current agent state
+            initial_user_message: The initial task description
+            
+        Returns:
+            CoT guidance string (may be empty)
+        """
+        # Check if CoT templates are available
+        if not self.prompt_manager.has_cot_templates():
+            return ""
+        
+        # Extract task description
+        task_description = initial_user_message.content
+        
+        # Check if CoT should be used based on complexity and failures
+        failure_count = len(self.recent_failures)
+        should_use_cot, reason = self.cot_module.should_use_cot(
+            task_description=task_description,
+            failure_count=failure_count
+        )
+        
+        if not should_use_cot:
+            return ""
+        
+        logger.info(f"Activating CoT reasoning: {reason}")
+        
+        # Assess task complexity
+        complexity, indicators = self.cot_module.assess_complexity(task_description)
+        
+        # Record CoT activation in metrics
+        trigger_reason = "failure" if failure_count >= 2 else "complexity"
+        self.cot_metrics.record_cot_activation(trigger_reason, complexity.name)
+        
+        # Prepare context for CoT templates
+        cot_context = {
+            'task_type': self._infer_task_type(task_description),
+            'recent_failures': self.recent_failures[-3:] if self.recent_failures else [],
+            'complexity_indicators': indicators.to_list(),
+            'step_number': state.iteration_flag.current_value,
+            'last_action_failed': len(self.recent_failures) > 0 and state.iteration_flag.current_value > 1,
+            'complexity_high': complexity.value >= 2,  # HIGH or VERY_HIGH
+            'task_description': task_description,
+        }
+        
+        # Add failure context if recent failure exists
+        if self.recent_failures:
+            cot_context['failure_reason'] = self.recent_failures[-1]
+        
+        guidance_parts = []
+        
+        # Add main CoT reasoning prompt
+        cot_reasoning = self.prompt_manager.get_cot_reasoning_message(**cot_context)
+        if cot_reasoning:
+            guidance_parts.append(cot_reasoning)
+            logger.debug("Added CoT reasoning prompt")
+        
+        # Add step-specific structure guidance
+        cot_structure = self.prompt_manager.get_cot_structure_message(**cot_context)
+        if cot_structure:
+            guidance_parts.append(cot_structure)
+            logger.debug("Added CoT structure guidance")
+        
+        # Add validation checklist if available
+        if complexity.value >= 2:  # For MEDIUM+ complexity
+            cot_validation = self.prompt_manager.get_cot_validation_message(**cot_context)
+            if cot_validation:
+                guidance_parts.append(cot_validation)
+                logger.debug("Added CoT validation checklist")
+        
+        return "\n\n".join(guidance_parts)
+    
+    def _infer_task_type(self, task_description: str) -> str:
+        """Infer the type of task from the description.
+        
+        Args:
+            task_description: The task description
+            
+        Returns:
+            Task type string (e.g., 'debugging', 'implementation', 'analysis')
+        """
+        task_lower = task_description.lower()
+        
+        if any(keyword in task_lower for keyword in ['bug', 'fix', 'error', 'issue', 'problem']):
+            return 'debugging'
+        elif any(keyword in task_lower for keyword in ['implement', 'create', 'add', 'build', 'develop']):
+            return 'implementation'
+        elif any(keyword in task_lower for keyword in ['analyze', 'review', 'investigate', 'examine', 'understand']):
+            return 'analysis'
+        elif any(keyword in task_lower for keyword in ['refactor', 'improve', 'optimize', 'enhance']):
+            return 'refactoring'
+        elif any(keyword in task_lower for keyword in ['test', 'verify', 'validate', 'check']):
+            return 'testing'
+        else:
+            return 'general'
 
     def _get_messages(
         self, events: list[Event], initial_user_message: MessageAction
@@ -480,6 +727,33 @@ class SWEAgent(Agent):
             self.conversation_memory.apply_prompt_caching(messages)
 
         return messages
+    
+    def _track_action_result(self, events: list[Event]) -> None:
+        """Track action results to maintain failure history for CoT.
+        
+        Args:
+            events: List of events to analyze for failures
+        """
+        from openhands.events.observation.commands import CmdOutputObservation
+        from openhands.events.observation.error import ErrorObservation
+        
+        # Look for recent failures in the last few events
+        for event in reversed(events[-3:]):  # Check last 3 events
+            if isinstance(event, ErrorObservation):
+                failure_msg = f"Error: {event.content[:100]}"
+                if failure_msg not in self.recent_failures:
+                    self.recent_failures.append(failure_msg)
+                    logger.debug(f"Tracked failure: {failure_msg}")
+            elif isinstance(event, CmdOutputObservation):
+                if event.metadata.exit_code != 0:
+                    failure_msg = f"Command failed (exit {event.metadata.exit_code}): {event.command}"
+                    if failure_msg not in self.recent_failures:
+                        self.recent_failures.append(failure_msg)
+                        logger.debug(f"Tracked command failure: {failure_msg}")
+        
+        # Keep only last 5 failures
+        if len(self.recent_failures) > 5:
+            self.recent_failures = self.recent_failures[-5:]
 
     def _process_recent_observations(self, events: list[Event]) -> None:
         """Process recent observations to update state and enhance error messages.

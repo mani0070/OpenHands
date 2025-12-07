@@ -1,0 +1,119 @@
+<COT_STEP_STRUCTURE>
+
+{% if step_number == 1 %}
+## Initial Analysis (Step {{ step_number }})
+
+Before taking your first action, use the `think` tool to analyze:
+
+1. **What exactly needs to be done?**
+   - Task: {{ task_description | default('Analyze the task requirements') }}
+   
+2. **What information do I have?**
+   {% if state_context %}
+   - Working directory: {{ state_context.working_dir | default('unknown') }}
+   - Available context: Files, commands, observations
+   {% endif %}
+   
+3. **What's my high-level strategy?**
+   - Outline 3-5 main steps
+   - Identify dependencies between steps
+   - Consider what could go wrong
+
+{% elif step_number <= 3 %}
+## Early Step Analysis (Step {{ step_number }})
+
+Continue building your understanding:
+
+1. **Progress so far:**
+   - What have you learned from previous actions?
+   - Are you on the right track?
+   
+2. **Current action:**
+   - What are you about to do?
+   - Why is this the logical next step?
+   
+3. **Validation:**
+   - How will you know if this succeeds?
+
+{% else %}
+## Progress Check (Step {{ step_number }})
+
+Reflect on your progress:
+
+1. **What have I accomplished so far?**
+   {% if state_context and state_context.modified_files %}
+   - Modified files: {{ state_context.modified_files | join(', ') }}
+   {% endif %}
+   
+2. **Did my last action succeed?**
+   {% if last_action_failed %}
+   ❌ **Previous Action Failed**
+   - Error: {{ failure_reason | default('Unknown failure') }}
+   - Exit code: {{ state_context.last_exit_code | default('unknown') }}
+   {% else %}
+   ✓ Last action succeeded
+   {% endif %}
+   
+3. **What's the next logical step?**
+   - Continue with the plan, or adjust strategy?
+   
+4. **Do I need to adjust my strategy?**
+   - Are there new insights that change the approach?
+   - Should I try a different path?
+
+{% endif %}
+
+{% if last_action_failed %}
+## Failure Analysis Required
+
+**Your previous action failed.** Before proceeding, use the `think` tool to analyze:
+
+1. **Why did it fail?**
+   - Error type: {{ error_type | default('unknown') }}
+   - Error message: {{ failure_reason | default('See observation above') }}
+   - Exit code: {{ state_context.last_exit_code | default('unknown') }}
+
+2. **What does this tell me about the problem?**
+   - Was my assumption incorrect?
+   - Did I misunderstand the requirements?
+   - Is there missing information?
+
+3. **What alternative should I try?**
+   - Different command/tool?
+   - Different parameters?
+   - Different sequence of actions?
+
+4. **How is this different from what I tried before?**
+   - Explain why the new approach will succeed
+   - What specific change addresses the failure?
+
+**Critical**: Don't repeat the same failed action. Adapt your approach.
+{% endif %}
+
+{% if complexity_high %}
+## ⚠️ High Complexity Warning
+
+This task has been identified as highly complex. Extra caution needed:
+
+- **Break it into smaller sub-tasks** - Don't try to do everything at once
+- **Validate intermediate results** - Check each step before proceeding
+- **Have fallback strategies ready** - Plan B if current approach fails
+- **Document your reasoning** - Clear thoughts help debugging if something goes wrong
+
+Consider using the `think` tool to outline your approach before each significant action.
+{% endif %}
+
+{% if state_context and state_context.working_dir %}
+## Current Working Context
+
+- **Directory**: `{{ state_context.working_dir }}`
+- **Open file**: `{{ state_context.open_file | default('none') }}`
+- **Last command**: `{{ state_context.last_command | default('none') }}`
+{% if state_context.modified_files %}
+- **Modified**: {{ state_context.modified_files | join(', ') }}
+{% endif %}
+
+Keep this context in mind when planning your next action.
+{% endif %}
+
+</COT_STEP_STRUCTURE>

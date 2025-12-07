@@ -122,6 +122,10 @@ class State:
     # Reflection strategy for learning from failures
     strategy: Any = None  # Will be Strategy object when reflection is enabled
 
+    # FireAct exploration tracking
+    current_fireact_candidate: Any = None  # Current exploration candidate being tried
+    current_fireact_action: str = ""  # Action description for outcome tracking
+
     def save_to_session(
         self, sid: str, file_store: FileStore, user_id: str | None
     ) -> None:

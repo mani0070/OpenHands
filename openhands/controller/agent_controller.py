@@ -221,6 +221,38 @@ class AgentController:
                 logger.warning(f'Failed to initialize reflection module: {e}')
                 self.reflection_enabled = False
 
+        # Initialize FireAct module (exploration before reflection)
+        self.fireact_enabled = (
+            agent.config.get('enable_fireact', True)
+            if hasattr(agent, 'config') and isinstance(agent.config, dict)
+            else True
+        )
+        self.fireact_module = None
+        if self.fireact_enabled:
+            try:
+                # Import here to avoid circular dependency
+                from openhands.fireact.fireact_module import FireActModule
+                from openhands.fireact.enhanced_stuck_detector import (
+                    EnhancedStuckDetector,
+                )
+
+                self.fireact_module = FireActModule(
+                    llm=agent.llm,
+                    reflection_module=self.reflection_module,
+                    max_exploration_attempts=5,
+                    min_exploration_attempts=2,
+                )
+                # Replace stuck detector with enhanced version
+                if self.fireact_module:
+                    self._stuck_detector = EnhancedStuckDetector(
+                        self.state, self.fireact_module.exploration_memory
+                    )
+                    self.fireact_module.stuck_detector = self._stuck_detector
+                logger.info('FireAct module initialized successfully')
+            except Exception as e:
+                logger.warning(f'Failed to initialize FireAct module: {e}')
+                self.fireact_enabled = False
+
         # Initialize trajectory logger
         self.trajectory_logger = None
         if config and config.trajectory_logging_enabled and not is_delegate:
@@ -392,6 +424,110 @@ class AgentController:
             message, extra=extra_merged, exc_info=exc_info, stacklevel=2
         )
 
+    async def _handle_failure_with_fireact(
+        self, observation: Observation, action: Action | None
+    ) -> dict | None:
+        """Handle failure using FireAct exploration strategy.
+
+        Args:
+            observation: The observation (typically ErrorObservation) indicating failure
+            action: The action that led to the failure
+
+        Returns:
+            Dict with exploration guidance if FireAct should handle it, None otherwise
+        """
+        if not self.fireact_enabled or self.fireact_module is None:
+            return None
+
+        logger.info('🔥 Attempting FireAct exploration on failure...')
+
+        try:
+            # Get task description
+            task_description = 'Complete the assigned task'
+            for event in self.state.history:
+                if (
+                    isinstance(event, MessageAction)
+                    and event.source == EventSource.USER
+                ):
+                    task_description = event.content[:500]  # First 500 chars
+                    break
+
+            # Handle failure with FireAct
+            result = await self.fireact_module.handle_failure(
+                observation=observation,
+                action=action,
+                state=self.state,
+                task_description=task_description,
+            )
+
+            if not result.get('should_explore', False):
+                logger.info('FireAct determined exploration not needed')
+                return None
+
+            # Check if stuck or reflection triggered
+            if result.get('stuck', False):
+                logger.warning(
+                    f"FireAct exploration stuck: {result.get('stuck_reason', 'unknown')}"
+                )
+                # Let reflection take over
+                return None
+
+            if result.get('reflection_triggered', False):
+                logger.info('FireAct triggered reflection fallback')
+                # Let reflection handle it
+                return None
+
+            # Get selected candidate
+            selected_candidate = result.get('selected_candidate')
+            if not selected_candidate:
+                logger.warning('No exploration candidate selected')
+                return None
+
+            # Log exploration attempt
+            logger.info(
+                f"🔥 FireAct selected candidate: {selected_candidate.description} "
+                f"(dimension: {selected_candidate.dimension.value})"
+            )
+
+            # Create a recovery action suggestion for the agent
+            recovery_suggestion = (
+                f"FireAct Exploration Suggestion ({selected_candidate.dimension.value}):\n"
+                f"{selected_candidate.description}\n\n"
+                f"Rationale: {selected_candidate.rationale}\n"
+            )
+
+            if selected_candidate.suggested_actions:
+                recovery_suggestion += "\nSuggested actions:\n"
+                for i, action_text in enumerate(
+                    selected_candidate.suggested_actions, 1
+                ):
+                    recovery_suggestion += f"{i}. {action_text}\n"
+
+            # Add system message with exploration guidance
+            exploration_msg = SystemMessageAction(
+                content=recovery_suggestion,
+            )
+            self.event_stream.add_event(exploration_msg, EventSource.ENVIRONMENT)
+
+            # Store candidate for outcome tracking
+            self.state.current_fireact_candidate = selected_candidate
+            self.state.current_fireact_action = (
+                action.message if action and hasattr(action, 'message') else 'unknown'
+            )
+
+            logger.info(
+                f"✅ FireAct exploration guidance provided. "
+                f"Recovery rate: {result.get('recovery_rate', 0):.1%}"
+            )
+
+            return result
+
+        except Exception as fireact_error:
+            logger.error(
+                f'Error during FireAct exploration: {fireact_error}', exc_info=True
+            )
+            return None
+
     async def _perform_reflection(self, error: Exception) -> bool:
         """Perform reflection on failure.
 
@@ -504,7 +640,34 @@ class AgentController:
         e: Exception,
     ) -> None:
         """React to an exception by setting the agent state to error and sending a status message."""
-        # Try reflection first if enabled
+        # Try FireAct exploration first if enabled (fast, diverse exploration)
+        if self.fireact_enabled and self.fireact_module is not None:
+            # Get last action and observation
+            last_action = None
+            last_observation = None
+            for event in reversed(self.state.history):
+                if isinstance(event, Action) and last_action is None:
+                    last_action = event
+                elif isinstance(event, ErrorObservation) and last_observation is None:
+                    last_observation = event
+                if last_action and last_observation:
+                    break
+
+            # If no error observation, create one from exception
+            if not last_observation:
+                last_observation = ErrorObservation(content=str(e))
+
+            fireact_result = await self._handle_failure_with_fireact(
+                last_observation, last_action
+            )
+
+            # If FireAct provided guidance, let agent try the exploration candidate
+            if fireact_result and fireact_result.get('should_explore'):
+                logger.info('FireAct exploration in progress, continuing...')
+                # Don't set error state, let the agent try the exploration
+                return
+
+        # Try reflection if FireAct didn't handle it or is not enabled
         should_retry = False
         if self.reflection_enabled and self.reflection_module is not None:
             should_retry = await self._perform_reflection(e)
@@ -763,6 +926,42 @@ class AgentController:
             log_level, str(observation_to_print), extra={'msg_type': 'OBSERVATION'}
         )
 
+        # Track FireAct exploration outcomes
+        if (
+            self.fireact_enabled
+            and self.fireact_module
+            and hasattr(self.state, 'current_fireact_candidate')
+            and self.state.current_fireact_candidate
+        ):
+            candidate = self.state.current_fireact_candidate
+            action_taken = getattr(self.state, 'current_fireact_action', 'unknown')
+
+            # Determine outcome based on observation type
+            if isinstance(observation, ErrorObservation):
+                outcome = 'failure'
+            else:
+                # Non-error observation suggests success or progress
+                outcome = 'success'
+
+            # Record the outcome
+            try:
+                self.fireact_module.record_outcome(
+                    candidate=candidate,
+                    action=action_taken,
+                    outcome=outcome,
+                    observation=observation,
+                )
+                logger.info(
+                    f'🔥 FireAct recorded {outcome} for candidate: {candidate.description}'
+                )
+
+                # Clear the tracked candidate
+                self.state.current_fireact_candidate = None
+                self.state.current_fireact_action = None
+
+            except Exception as e:
+                logger.warning(f'Failed to record FireAct outcome: {e}')
+
         # this happens for runnable actions and microagent actions
         if self._pending_action and self._pending_action.id == observation.cause:
             if self.state.agent_state == AgentState.AWAITING_USER_CONFIRMATION:
@@ -963,6 +1162,27 @@ class AgentController:
             AgentState: The current state of the agent.
         """
         return self.state.agent_state
+
+    def get_cot_metrics_summary(self) -> dict | None:
+        """Get CoT metrics from the current agent if available.
+        
+        Returns:
+            Dictionary with CoT metrics summary, or None if not available
+        """
+        if hasattr(self.agent, 'cot_metrics'):
+            try:
+                return self.agent.cot_metrics.get_summary()
+            except Exception as e:
+                logger.warning(f"Error getting CoT metrics: {e}")
+        return None
+
+    def has_cot_support(self) -> bool:
+        """Check if the current agent supports CoT reasoning.
+        
+        Returns:
+            True if agent has CoT module, False otherwise
+        """
+        return hasattr(self.agent, 'cot_module') and hasattr(self.agent, 'cot_metrics')
 
     async def start_delegate(self, action: AgentDelegateAction) -> None:
         """Start a delegate agent to handle a subtask.

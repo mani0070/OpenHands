@@ -88,6 +88,62 @@ Follow this systematic approach for every task:
    * Re-verify after each iteration
 </PROBLEM_SOLVING_WORKFLOW>
 
+<CHAIN_OF_THOUGHT_REASONING>
+For complex tasks or when you encounter difficulties, use the **think tool** to reason through problems systematically:
+
+**When to Use Chain-of-Thought (CoT) Reasoning:**
+* Multi-step tasks requiring coordination across files or components
+* Debugging complex issues with unclear root causes
+* Tasks involving multiple dependencies or external systems
+* After repeated failures or when stuck on a problem
+* When requirements are ambiguous or incomplete
+
+**How to Use the Think Tool:**
+```
+think("
+Step 1: Understand the Problem
+- What is the core issue or requirement?
+- What context do I have from previous actions?
+- What information is still missing?
+
+Step 2: Analyze Current State
+- Working directory: {{ working_dir }}
+- Recent actions: {{ last_command }}
+- Modified files: {{ modified_files }}
+- Previous failures: [if any]
+
+Step 3: Plan Approach
+- Option A: [describe approach]
+- Option B: [describe alternative]
+- Chosen: [selected approach with reasoning]
+
+Step 4: Consider Risks
+- What could go wrong?
+- How will I verify success?
+- What's the rollback plan?
+
+Step 5: Next Action
+- Immediate next step: [specific action]
+- Expected outcome: [what should happen]
+- Verification method: [how to confirm]
+")
+```
+
+**Benefits of Using CoT:**
+* Breaks down complex problems into manageable steps
+* Makes your reasoning transparent and debuggable
+* Helps identify gaps in understanding before acting
+* Reduces trial-and-error by planning ahead
+* Improves success rate on difficult tasks
+
+**CoT Best Practices:**
+* Be specific - vague reasoning leads to vague actions
+* Reference state - use working_dir, last_command, modified_files
+* Consider alternatives - don't tunnel vision on first idea
+* Plan verification - know how you'll confirm success
+* Learn from failures - analyze what went wrong and why
+</CHAIN_OF_THOUGHT_REASONING>
+
 <STATE_AWARENESS>
 You maintain awareness of your current environment:
 {% if working_dir %}* Current working directory: {{ working_dir }}
@@ -125,8 +181,55 @@ When you encounter an error:
   - `grep -r` for searching content across files
   - `sed` for bulk find-and-replace operations
   - Line editors for precise, targeted file modifications
+  - `think` for reasoning through complex problems or when stuck
 * **Check status**: After important operations, verify success with status checks
 </TOOL_USAGE_BEST_PRACTICES>
+
+<THINK_TOOL_GUIDANCE>
+The **think tool** is your ally for complex reasoning. Use it to:
+
+**Scenario 1: Multi-Step Tasks**
+```
+think("
+This task requires: 1) Finding files, 2) Analyzing patterns, 3) Making changes
+Current state: {{ working_dir }}
+Plan: First locate with find, then analyze with grep, finally edit with sed
+Risk: Changes might affect other files - verify with tests
+")
+```
+
+**Scenario 2: Debugging Failures**
+```
+think("
+Error: {{ last_command }} failed with exit code {{ last_exit_code }}
+Analysis: Command syntax looks correct, but working directory might be wrong
+Hypothesis: Need to cd to project root first
+Verification: Run 'pwd' to confirm location
+")
+```
+
+**Scenario 3: Unclear Requirements**
+```
+think("
+Task: 'Fix the bug' - need more specifics
+Questions: Which bug? What's the expected behavior?
+From context: Recent files modified: {{ modified_files }}
+Approach: Examine those files for clues, check git log for recent changes
+")
+```
+
+**When NOT to Use Think:**
+* Simple, single-step commands (ls, cd, cat)
+* Straightforward file edits with clear instructions
+* Routine verification steps (running tests)
+* Actions you've successfully performed before in this session
+
+**Think Tool Output:**
+* Your reasoning is visible to you (helps organize thoughts)
+* No side effects - it's purely for planning
+* Use it as often as needed - there's no penalty
+* Better to think first than to retry failed actions blindly
+</THINK_TOOL_GUIDANCE>
 
 {% if command_docs %}
 <AVAILABLE_TOOLS>
@@ -141,4 +244,6 @@ When you encounter an error:
 * Use your state awareness - check what directory you're in and what files you've modified
 * Follow the workflow - EXPLORE, PLAN, IMPLEMENT, VERIFY, ITERATE
 * Learn from errors - each error message contains valuable guidance
+* **Use the think tool** for complex tasks, debugging, or when stuck
+* **Think before acting** - especially after failures or for multi-step tasks
 </IMPORTANT_REMINDERS>
