@@ -48,6 +48,7 @@ ENV FILE_STORE_PATH=/.openhands
 ENV INIT_GIT_IN_EMPTY_WORKSPACE=1
 RUN mkdir -p $FILE_STORE_PATH
 RUN mkdir -p $WORKSPACE_BASE
+RUN mkdir -p /workspace
 
 RUN apt-get update -y \
     && apt-get install -y curl ssh sudo \
