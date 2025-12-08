@@ -89,17 +89,36 @@ class TestActionNode(unittest.IsolatedAsyncioTestCase):
     
     async def test_action_node_increments_iteration(self):
         """Test that action node increments iteration counter."""
+        from unittest.mock import Mock
+        from openhands.controller.state.state import State
+        
+        # Create mock agent and action
+        mock_agent = Mock()
+        mock_action = Mock()
+        mock_action.to_dict.return_value = {'_type': 'CmdRunAction', 'command': 'test'}
+        mock_agent.step.return_value = mock_action
+        
+        # Create mock state
+        mock_state = Mock(spec=State)
+        
         state: AgentGraphState = {
             'session_id': 'test-123',
             'iteration_flag': {'limit_increase_amount': 10, 'current_value': 5, 'max_value': 100},
-            'pending_action': 'some_action',
+            'pending_action': None,
+            'events': [],
         }
         
-        result = await action_node(state)
+        context = {
+            'agent': mock_agent,
+            'state': mock_state,
+        }
+        
+        result = await action_node(state, context)
         
         self.assertEqual(result['iteration_flag']['current_value'], 6)
-        self.assertIsNone(result['pending_action'])
+        self.assertIsNotNone(result['pending_action'])
         self.assertEqual(result['next_node'], 'observation')
+        mock_agent.step.assert_called_once()
 
 
 class TestObservationNode(unittest.IsolatedAsyncioTestCase):
