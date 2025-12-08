@@ -496,7 +496,10 @@ class AgentController:
                 f'Rationale: {selected_candidate.rationale}\n'
             )
 
-            if hasattr(selected_candidate, 'suggested_actions') and selected_candidate.suggested_actions:
+            if (
+                hasattr(selected_candidate, 'suggested_actions')
+                and selected_candidate.suggested_actions
+            ):
                 recovery_suggestion += '\nSuggested actions:\n'
                 for i, action_text in enumerate(
                     selected_candidate.suggested_actions, 1

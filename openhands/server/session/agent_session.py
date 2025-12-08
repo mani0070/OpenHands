@@ -181,7 +181,7 @@ class AgentSession:
             else:
                 self.controller, restored_state = self._create_controller(
                     agent,
-                    config.security.confirmation_mode,
+                    config,
                     max_iterations,
                     max_budget_per_task=max_budget_per_task,
                     agent_to_llm_config=agent_to_llm_config,
@@ -264,7 +264,7 @@ class AgentSession:
         replay_events = ReplayManager.get_replay_events(json.loads(replay_json))
         self.controller, _ = self._create_controller(
             agent,
-            config.security.confirmation_mode,
+            config,
             max_iterations,
             max_budget_per_task=max_budget_per_task,
             agent_to_llm_config=agent_to_llm_config,
@@ -386,7 +386,7 @@ class AgentSession:
     def _create_controller(
         self,
         agent: Agent,
-        confirmation_mode: bool,
+        config: OpenHandsConfig,
         max_iterations: int,
         max_budget_per_task: float | None = None,
         agent_to_llm_config: dict[str, LLMConfig] | None = None,
@@ -397,7 +397,7 @@ class AgentSession:
 
         Parameters:
         - agent:
-        - confirmation_mode: Whether to use confirmation mode
+        - config: OpenHands configuration
         - max_iterations:
         - max_budget_per_task:
         - agent_to_llm_config:
@@ -424,24 +424,49 @@ class AgentSession:
         )
         self.logger.debug(msg)
         initial_state = self._maybe_restore_state()
-        controller = AgentController(
-            sid=self.sid,
-            user_id=self.user_id,
-            file_store=self.file_store,
-            event_stream=self.event_stream,
-            conversation_stats=self.conversation_stats,
-            agent=agent,
-            iteration_delta=int(max_iterations),
-            budget_per_task_delta=max_budget_per_task,
-            agent_to_llm_config=agent_to_llm_config,
-            agent_configs=agent_configs,
-            confirmation_mode=confirmation_mode,
-            headless_mode=False,
-            status_callback=self._status_callback,
-            initial_state=initial_state,
-            replay_events=replay_events,
-            security_analyzer=self.runtime.security_analyzer if self.runtime else None,
-        )
+
+        # Check if LangGraph workflow is configured
+        if config.workflow_path:
+            from openhands.controller.langgraph_controller import LangGraphController
+            controller = LangGraphController(
+                workflow_path=config.workflow_path,
+                agent=agent,
+                sid=self.sid,
+                event_stream=self.event_stream,
+                conversation_stats=self.conversation_stats,
+                file_store=self.file_store,
+                user_id=self.user_id,
+                iteration_delta=int(max_iterations),
+                budget_per_task_delta=max_budget_per_task,
+                agent_to_llm_config=agent_to_llm_config,
+                agent_configs=agent_configs,
+                confirmation_mode=config.security.confirmation_mode,
+                headless_mode=False,
+                status_callback=self._status_callback,
+                initial_state=initial_state,
+                replay_events=replay_events,
+                security_analyzer=self.runtime.security_analyzer if self.runtime else None,
+            )
+            self.logger.info(f"Using LangGraph controller with workflow: {config.workflow_path}")
+        else:
+            controller = AgentController(
+                sid=self.sid,
+                user_id=self.user_id,
+                file_store=self.file_store,
+                event_stream=self.event_stream,
+                conversation_stats=self.conversation_stats,
+                agent=agent,
+                iteration_delta=int(max_iterations),
+                budget_per_task_delta=max_budget_per_task,
+                agent_to_llm_config=agent_to_llm_config,
+                agent_configs=agent_configs,
+                confirmation_mode=config.security.confirmation_mode,
+                headless_mode=False,
+                status_callback=self._status_callback,
+                initial_state=initial_state,
+                replay_events=replay_events,
+                security_analyzer=self.runtime.security_analyzer if self.runtime else None,
+            )
 
         return (controller, initial_state is not None)
 

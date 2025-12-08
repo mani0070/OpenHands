@@ -418,3 +418,68 @@ async def get_microagents(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={"error": f"Error getting microagents: {e}"},
         )
+
+
+@app.get("/workflow")
+async def get_workflow_state(
+    request: Request,
+    conversation: ServerConversation = Depends(get_conversation),
+) -> JSONResponse:
+    """Get the current workflow state for a conversation.
+    
+    Returns workflow information including current state, completed states,
+    and workflow configuration if using LangGraph controller.
+    """
+    try:
+        # Get the agent session for this conversation
+        agent_session = conversation_manager.get_agent_session(conversation.sid)
+        
+        if not agent_session:
+            return JSONResponse(
+                status_code=status.HTTP_200_OK,
+                content={"workflow_enabled": False}
+            )
+        
+        # Check if controller has workflow state (LangGraphController)
+        if hasattr(agent_session, 'controller'):
+            controller = agent_session.controller
+            
+            # Check if it's a LangGraphController
+            if hasattr(controller, 'workflow_config'):
+                workflow_config = controller.workflow_config
+                current_state = controller.current_workflow_state
+                completed_states = controller.completed_states
+                
+                # Get all states from workflow config
+                all_states = list(workflow_config.get('workflow', {}).get('states', {}).keys())
+                
+                # Build response
+                return JSONResponse(
+                    status_code=status.HTTP_200_OK,
+                    content={
+                        "workflow_enabled": True,
+                        "workflow_name": workflow_config.get('name', 'Unknown'),
+                        "current_state": current_state,
+                        "completed_states": completed_states,
+                        "all_states": all_states,
+                        "workflow_config": {
+                            "name": workflow_config.get('name'),
+                            "description": workflow_config.get('description'),
+                            "agents": workflow_config.get('agents', []),
+                            "states": workflow_config.get('workflow', {}).get('states', {})
+                        }
+                    }
+                )
+        
+        # No workflow enabled
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content={"workflow_enabled": False}
+        )
+        
+    except Exception as e:
+        logger.error(f"Error getting workflow state: {e}")
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"error": f"Error getting workflow state: {str(e)}"}
+        )

@@ -1,0 +1,69 @@
+name: SDLC Workflow
+description: A complete Software Development Lifecycle workflow using multi-agent orchestration
+
+agents:
+  - name: planner
+    type: SWEAgent
+    role: Requirements analysis and planning
+  - name: coder
+    type: SWEAgent
+    role: Implementation and coding
+  - name: tester
+    type: SWEAgent
+    role: Testing and validation
+  - name: reviewer
+    type: SWEAgent
+    role: Code review and quality assurance
+
+workflow:
+  start: planning
+  states:
+    planning:
+      agent: planner
+      transitions:
+        - condition: requirements_complete
+          next: coding
+        - condition: needs_clarification
+          next: human_input
+    coding:
+      agent: coder
+      transitions:
+        - condition: implementation_complete
+          next: testing
+        - condition: blocker
+          next: human_input
+    testing:
+      agent: tester
+      transitions:
+        - condition: tests_pass
+          next: review
+        - condition: tests_fail
+          next: coding
+    review:
+      agent: reviewer
+      transitions:
+        - condition: approved
+          next: deployment
+        - condition: rejected
+          next: coding
+    deployment:
+      agent: coder
+      transitions:
+        - condition: deployed
+          next: end
+    human_input:
+      type: human_in_the_loop
+      transitions:
+        - next: planning
+    end:
+      type: finish
+
+memory:
+  enabled: true
+  type: conversation_memory
+
+human_in_the_loop:
+  enabled: true
+  triggers:
+    - blocker
+    - clarification_needed

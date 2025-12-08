@@ -7,7 +7,8 @@ export type ConversationTab =
   | "served"
   | "vscode"
   | "terminal"
-  | "planner";
+  | "planner"
+  | "workflow";
 
 export type ConversationMode = "code" | "plan";
 

@@ -16,6 +16,7 @@ const BrowserTab = lazy(() => import("#/routes/browser-tab"));
 const ServedTab = lazy(() => import("#/routes/served-tab"));
 const VSCodeTab = lazy(() => import("#/routes/vscode-tab"));
 const PlannerTab = lazy(() => import("#/routes/planner-tab"));
+const WorkflowTab = lazy(() => import("#/routes/workflow-tab"));
 
 export function ConversationTabContent() {
   const { selectedTab, shouldShownAgentLoading } = useConversationStore();
@@ -30,6 +31,7 @@ export function ConversationTabContent() {
   const isVSCodeActive = selectedTab === "vscode";
   const isTerminalActive = selectedTab === "terminal";
   const isPlannerActive = selectedTab === "planner";
+  const isWorkflowActive = selectedTab === "workflow";
 
   // Define tab configurations
   const tabs = [
@@ -50,6 +52,11 @@ export function ConversationTabContent() {
       key: "planner",
       component: PlannerTab,
       isActive: isPlannerActive,
+    },
+    {
+      key: "workflow",
+      component: WorkflowTab,
+      isActive: isWorkflowActive,
     },
   ];
 
@@ -72,6 +79,9 @@ export function ConversationTabContent() {
     if (isPlannerActive) {
       return t(I18nKey.COMMON$PLANNER);
     }
+    if (isWorkflowActive) {
+      return "Workflow";
+    }
     return "";
   }, [
     isEditorActive,
@@ -80,6 +90,7 @@ export function ConversationTabContent() {
     isVSCodeActive,
     isTerminalActive,
     isPlannerActive,
+    isWorkflowActive,
   ]);
 
   if (shouldShownAgentLoading) {

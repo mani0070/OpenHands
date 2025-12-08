@@ -8,6 +8,7 @@ import GitChanges from "#/icons/git_changes.svg?react";
 import VSCodeIcon from "#/icons/vscode.svg?react";
 import ThreeDotsVerticalIcon from "#/icons/three-dots-vertical.svg?react";
 import LessonPlanIcon from "#/icons/lesson-plan.svg?react";
+import WorkflowIcon from "#/icons/u-circuit.svg?react";
 import { cn } from "#/utils/utils";
 import { ConversationTabNav } from "./conversation-tab-nav";
 import { ChatActionTooltip } from "../../chat/chat-action-tooltip";
@@ -149,6 +150,15 @@ export function ConversationTabs() {
       tooltipContent: t(I18nKey.COMMON$BROWSER),
       tooltipAriaLabel: t(I18nKey.COMMON$BROWSER),
       label: t(I18nKey.COMMON$BROWSER),
+    },
+    {
+      tabValue: "workflow",
+      isActive: isTabActive("workflow"),
+      icon: WorkflowIcon,
+      onClick: () => onTabSelected("workflow"),
+      tooltipContent: "Workflow",
+      tooltipAriaLabel: "Workflow",
+      label: "Workflow",
     },
   ];
 

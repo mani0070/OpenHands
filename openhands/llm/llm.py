@@ -16,7 +16,7 @@ with warnings.catch_warnings():
     import litellm
 
 from litellm import Message as LiteLLMMessage
-from litellm import ModelInfo, PromptTokensDetails
+from litellm import ModelInfo
 from litellm import completion as litellm_completion
 from litellm import completion_cost as litellm_completion_cost
 from litellm.exceptions import (
@@ -681,8 +681,12 @@ class LLM(RetryMixin, DebugMixin):
                 if isinstance(prompt_tokens_details, dict):
                     cache_hit_tokens = prompt_tokens_details.get('cached_tokens', 0)
                 else:
-                    cache_hit_tokens = prompt_tokens_details.cached_tokens if prompt_tokens_details.cached_tokens else 0
-            
+                    cache_hit_tokens = (
+                        prompt_tokens_details.cached_tokens
+                        if prompt_tokens_details.cached_tokens
+                        else 0
+                    )
+
             if cache_hit_tokens:
                 stats += 'Input tokens (cache hit): ' + str(cache_hit_tokens) + '\n'
 

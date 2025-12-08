@@ -142,6 +142,12 @@ class OpenHandsConfig(BaseModel):
         description="Whether to log LLM calls in trajectories",
     )
 
+    # LangGraph workflow configuration
+    workflow_path: str | None = Field(
+        default=None,
+        description="Path to LangGraph workflow YAML file. If set, uses LangGraph multi-agent orchestration instead of single agent ReAct loop.",
+    )
+
     defaults_dict: ClassVar[dict] = {}
 
     model_config = ConfigDict(extra="forbid")

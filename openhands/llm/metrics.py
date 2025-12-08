@@ -236,43 +236,43 @@ class Metrics:
 
     def get_cache_hit_rate(self) -> float:
         """Calculate the cache hit rate as a percentage.
-        
+
         Cache hit rate = (cache_read_tokens / total_prompt_tokens) * 100
-        
+
         Returns:
             float: Cache hit rate percentage (0-100), or 0.0 if no prompt tokens.
         """
         total_prompt = self.accumulated_token_usage.prompt_tokens
         cache_read = self.accumulated_token_usage.cache_read_tokens
-        
+
         if total_prompt == 0:
             return 0.0
-        
+
         # Cache read tokens are already included in prompt tokens in most implementations
         # So the hit rate is cache_read / total_prompt
         return (cache_read / total_prompt) * 100.0
 
     def get_cost_reduction(self, cache_discount: float = 0.9) -> float:
         """Calculate the cost reduction from prompt caching as a percentage.
-        
+
         Args:
             cache_discount: The discount factor for cached tokens (default 0.9 = 90% discount).
                           For Anthropic: cached reads are ~90% cheaper, writes are 25% more expensive.
                           For OpenAI: cached reads are ~50% cheaper.
-        
+
         Returns:
             float: Cost reduction percentage (0-100), or 0.0 if no caching.
         """
         cache_read = self.accumulated_token_usage.cache_read_tokens
-        
+
         if cache_read == 0:
             return 0.0
-        
+
         # Calculate cost reduction based on token savings
         total_prompt = self.accumulated_token_usage.prompt_tokens
         if total_prompt == 0:
             return 0.0
-        
+
         # Estimate: cached tokens saved approximately cache_discount of their normal cost
         # The reduction is: (cache_read_tokens * cache_discount) / total_prompt_tokens
         # This represents the proportion of prompt tokens that were served from cache at a discount
