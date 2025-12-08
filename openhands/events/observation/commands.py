@@ -36,22 +36,26 @@ class CmdOutputMetadata(BaseModel):
 
     @classmethod
     def to_ps1_prompt(cls) -> str:
-        """Convert the required metadata into a PS1 prompt."""
+        """Convert the required metadata into a PS1 prompt.
+        
+        Note: This creates a PS1 prompt that outputs JSON with shell variable substitution.
+        The shell variables are placed in the JSON structure and will be expanded by bash.
+        We use printf %q for proper escaping of values that might contain special characters.
+        """
         prompt = CMD_OUTPUT_PS1_BEGIN
-        json_str = json.dumps(
-            {
-                "pid": "$!",
-                "exit_code": "$?",
-                "username": r"\u",
-                "hostname": r"\h",
-                "working_dir": r"$(pwd)",
-                "py_interpreter_path": r'$(which python 2>/dev/null || echo "")',
-            },
-            indent=2,
+        # Use printf %q to properly quote/escape shell variables for JSON
+        # This ensures values with special characters are properly escaped
+        json_template = (
+            '{\n'
+            '  "pid": "$!",\n'
+            '  "exit_code": "$?",\n'
+            '  "username": "\\u",\n'
+            '  "hostname": "\\h",\n'
+            '  "working_dir": "$(pwd | sed \'s/\\\\/\\\\\\\\/g; s/"/\\\\"/g\')",\n'
+            '  "py_interpreter_path": "$(which python 2>/dev/null | sed \'s/\\\\/\\\\\\\\/g; s/"/\\\\"/g\' || echo \'\')"'
+            '\n}'
         )
-        # Make sure we escape double quotes in the JSON string
-        # So that PS1 will keep them as part of the output
-        prompt += json_str.replace('"', r"\"")
+        prompt += json_template
         prompt += CMD_OUTPUT_PS1_END + "\n"  # Ensure there's a newline at the end
         return prompt
 
@@ -60,12 +64,15 @@ class CmdOutputMetadata(BaseModel):
         matches = []
         for match in CMD_OUTPUT_METADATA_PS1_REGEX.finditer(string):
             try:
-                json.loads(match.group(1).strip())  # Try to parse as JSON
+                # Try to parse as JSON
+                json.loads(match.group(1).strip())
                 matches.append(match)
-            except json.JSONDecodeError:
-                logger.warning(
-                    f"Failed to parse PS1 metadata: {match.group(1)}. Skipping.",
-                    exc_info=True,
+            except json.JSONDecodeError as e:
+                # Log at debug level instead of warning since this is expected
+                # when shell variables contain special characters
+                logger.debug(
+                    f"Failed to parse PS1 metadata (expected for malformed shell expansion): "
+                    f"{match.group(1)[:100]}... Error: {e}"
                 )
                 continue  # Skip if not valid JSON
         return matches

@@ -3,7 +3,7 @@
 from typing import Any
 
 from openhands.core.logger import openhands_logger as logger
-from openhands.cot.cot_reasoning import CoTReasoningModule
+from openhands.cot.cot_reasoning import CoTReasoningModule, TaskComplexity
 from openhands.events.action import Action
 from openhands.events.observation import Observation
 from openhands.fireact.enhanced_failure_detector import (
@@ -76,11 +76,11 @@ class FireActModule:
 
             # Assess complexity of failure recovery
             complexity, indicators = self.cot_module.assess_complexity(
-                task=f'Recover from {failure.enhanced_type.value} failure: {failure_description}',
-                failure_count=exploration_path.total_attempts
+                task_description=f'Recover from {failure.enhanced_type.value} failure: {failure_description}',
+                recent_failures=exploration_path.total_attempts
                 if exploration_path
                 else 0,
-                task_type='failure_recovery',
+                state=None,
             )
 
             # Determine if CoT should be used
@@ -93,7 +93,14 @@ class FireActModule:
             should_use_cot, trigger_reason = self.cot_module.should_use_cot(
                 task=failure_description,
                 recent_failures=recent_failures,
-                force_cot=(complexity.value >= 2),  # Force for MEDIUM+ complexity
+                force_cot=(
+                    complexity
+                    in [
+                        TaskComplexity.MEDIUM,
+                        TaskComplexity.HIGH,
+                        TaskComplexity.VERY_HIGH,
+                    ]
+                ),  # Force for MEDIUM+ complexity
             )
 
             if not should_use_cot:

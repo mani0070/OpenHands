@@ -134,18 +134,15 @@ class DockerRuntimeBuilder(RuntimeBuilder):
 
         buildx_cmd = [
             "docker" if not self.is_podman else "podman",
-            "buildx",
             "build",
-            "--progress=plain",
             f"--build-arg=OPENHANDS_RUNTIME_VERSION={get_version()}",
             f"--build-arg=OPENHANDS_RUNTIME_BUILD_TIME={datetime.datetime.now().isoformat()}",
             f"--tag={target_image_hash_name}",
-            "--load",
         ]
 
         # Include the platform argument only if platform is specified
-        if platform:
-            buildx_cmd.append(f"--platform={platform}")
+        # if platform:
+        #     buildx_cmd.append(f"--platform={platform}")
 
         cache_dir = "/tmp/.buildx-cache"
         if use_local_cache and self._is_cache_usable(cache_dir):
@@ -206,6 +203,8 @@ class DockerRuntimeBuilder(RuntimeBuilder):
             logger.error(f"Image build failed with exit code {e.returncode}")
             if e.output:
                 logger.error(f"Command output:\n{e.output}")
+                with open('/tmp/build_error.log', 'w') as f:
+                    f.write(e.output)
             elif self.rolling_logger.is_enabled() and self.rolling_logger.all_lines:
                 logger.error(f"Docker build output:\n{self.rolling_logger.all_lines}")
             raise

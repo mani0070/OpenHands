@@ -620,14 +620,16 @@ class SWEAgent(Agent):
         
         # Check if CoT should be used based on complexity and failures
         failure_count = len(self.recent_failures)
-        should_use_cot, reason = self.cot_module.should_use_cot(
+        should_use_cot, indicators = self.cot_module.should_use_cot(
             task_description=task_description,
-            failure_count=failure_count
+            recent_failures=failure_count
         )
         
         if not should_use_cot:
             return ""
         
+        # Log CoT activation with indicators
+        reason = f"Complexity indicators: {indicators.to_list()}"
         logger.info(f"Activating CoT reasoning: {reason}")
         
         # Assess task complexity
@@ -638,13 +640,14 @@ class SWEAgent(Agent):
         self.cot_metrics.record_cot_activation(trigger_reason, complexity.name)
         
         # Prepare context for CoT templates
+        from openhands.cot.cot_reasoning import TaskComplexity
         cot_context = {
             'task_type': self._infer_task_type(task_description),
             'recent_failures': self.recent_failures[-3:] if self.recent_failures else [],
             'complexity_indicators': indicators.to_list(),
             'step_number': state.iteration_flag.current_value,
             'last_action_failed': len(self.recent_failures) > 0 and state.iteration_flag.current_value > 1,
-            'complexity_high': complexity.value >= 2,  # HIGH or VERY_HIGH
+            'complexity_high': complexity in [TaskComplexity.HIGH, TaskComplexity.VERY_HIGH],
             'task_description': task_description,
         }
         
@@ -667,7 +670,7 @@ class SWEAgent(Agent):
             logger.debug("Added CoT structure guidance")
         
         # Add validation checklist if available
-        if complexity.value >= 2:  # For MEDIUM+ complexity
+        if complexity in [TaskComplexity.MEDIUM, TaskComplexity.HIGH, TaskComplexity.VERY_HIGH]:  # For MEDIUM+ complexity
             cot_validation = self.prompt_manager.get_cot_validation_message(**cot_context)
             if cot_validation:
                 guidance_parts.append(cot_validation)
