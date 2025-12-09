@@ -78,7 +78,7 @@ class TestStartNode(unittest.IsolatedAsyncioTestCase):
         result = await start_node(state)
         
         self.assertEqual(result['agent_state'], AgentState.RUNNING.value)
-        self.assertEqual(result['next_node'], 'action')
+        self.assertEqual(result['next_node'], 'router')
         self.assertEqual(result['error_count'], 0)
         self.assertFalse(result['stuck_detected'])
         self.assertFalse(result['reflection_needed'])
@@ -233,6 +233,7 @@ class TestReflectionNode(unittest.IsolatedAsyncioTestCase):
         
         self.assertEqual(result['reflection_count'], 3)
         self.assertFalse(result['reflection_needed'])
+        # Without context, routes to action as fallback
         self.assertEqual(result['next_node'], 'action')
 
 
@@ -281,7 +282,7 @@ class TestErrorHandlingNode(unittest.IsolatedAsyncioTestCase):
         result = await error_handling_node(state)
         
         self.assertTrue(result['recovery_attempted'])
-        self.assertEqual(result['next_node'], 'action')
+        self.assertEqual(result['next_node'], 'router')
 
 
 class TestBudgetCheckNode(unittest.IsolatedAsyncioTestCase):
@@ -362,6 +363,7 @@ class TestFireActNode(unittest.IsolatedAsyncioTestCase):
         result = await fireact_exploration_node(state)
         
         self.assertFalse(result['fireact_exploration_needed'])
+        # Without context, routes to action as fallback
         self.assertEqual(result['next_node'], 'action')
 
 
@@ -379,7 +381,7 @@ class TestSecurityCheckNode(unittest.IsolatedAsyncioTestCase):
         result = await security_check_node(state)
         
         self.assertFalse(result['security_risk_detected'])
-        self.assertEqual(result['next_node'], 'action')
+        self.assertEqual(result['next_node'], 'router')
 
 
 class TestTrajectoryLoggingNode(unittest.IsolatedAsyncioTestCase):
@@ -411,7 +413,7 @@ class TestDelegateNode(unittest.IsolatedAsyncioTestCase):
         result = await delegate_node(state)
         
         self.assertEqual(result['delegate_level'], 1)
-        self.assertEqual(result['next_node'], 'action')
+        self.assertEqual(result['next_node'], 'router')
 
 
 class TestConfirmationNode(unittest.IsolatedAsyncioTestCase):
@@ -427,7 +429,7 @@ class TestConfirmationNode(unittest.IsolatedAsyncioTestCase):
         result = await confirmation_node(state)
         
         self.assertEqual(result['agent_state'], AgentState.AWAITING_USER_CONFIRMATION.value)
-        self.assertEqual(result['next_node'], 'action')
+        self.assertEqual(result['next_node'], 'router')
 
 
 class TestFinishNode(unittest.IsolatedAsyncioTestCase):

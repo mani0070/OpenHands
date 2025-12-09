@@ -65,7 +65,7 @@ async def start_node(state: AgentGraphState, context: dict | None = None) -> Age
     
     return {
         'agent_state': AgentState.RUNNING.value,
-        'next_node': 'action',
+        'next_node': 'router',
         'error_count': 0,
         'stuck_detected': False,
         'reflection_needed': False,
@@ -349,13 +349,13 @@ async def reflection_node(state: AgentGraphState, context: dict | None = None) -
                 'reflection_needed': False,
                 'strategy': {'type': type(new_strategy).__name__, 'data': str(new_strategy)} if new_strategy else None,
                 'events': [reflection_obs.__dict__],
-                'next_node': 'action',
+                'next_node': 'router',
             }
         else:
             logger.debug("[StateGraph] Reflection not needed at this time")
             return {
                 'reflection_needed': False,
-                'next_node': 'action',
+                'next_node': 'router',
             }
             
     except Exception as e:
@@ -419,22 +419,32 @@ async def stuck_detection_node(state: AgentGraphState, context: dict | None = No
 
 async def error_handling_node(state: AgentGraphState, context: dict | None = None) -> AgentGraphState:
     """Handle errors gracefully."""
-    logger.error(f"[StateGraph] Error handling - error: {state.get('last_error', 'Unknown')}")
+    last_error = state.get('last_error', 'Unknown')
+    logger.error(f"[StateGraph] Error handling - error: {last_error}")
     
     error_count = state.get('error_count', 0)
     
     if error_count >= 3:
         return {
             'agent_state': AgentState.ERROR.value,
+            'last_error': last_error,
             'next_node': 'finish',
             'completion_reason': 'too_many_errors',
         }
     
-    return {
+    # Preserve agent_state through error recovery
+    result = {
         'recovery_attempted': True,
         'error_count': error_count,
-        'next_node': 'action',
+        'last_error': last_error,
+        'next_node': 'router',
     }
+    
+    # Preserve agent_state if present
+    if 'agent_state' in state:
+        result['agent_state'] = state['agent_state']
+    
+    return result
 
 
 async def budget_check_node(state: AgentGraphState, context: dict | None = None) -> AgentGraphState:
@@ -523,13 +533,13 @@ async def fireact_exploration_node(state: AgentGraphState, context: dict | None 
                     'fireact_exploration_needed': False,
                     'current_fireact_candidate': {'data': str(candidate)},
                     'current_fireact_action': candidate.get('action_suggestion', ''),
-                    'next_node': 'action',
+                    'next_node': 'router',
                 }
         
         logger.debug("[StateGraph] FireAct: No exploration needed")
         return {
             'fireact_exploration_needed': False,
-            'next_node': 'action',
+            'next_node': 'router',
         }
         
     except Exception as e:
@@ -552,7 +562,7 @@ async def security_check_node(state: AgentGraphState, context: dict | None = Non
         logger.warning("[StateGraph] Security check requested but no SecurityAnalyzer available")
         return {
             'security_risk_detected': False,
-            'next_node': 'action',
+            'next_node': 'router',
         }
     
     try:
@@ -571,13 +581,13 @@ async def security_check_node(state: AgentGraphState, context: dict | None = Non
             return {
                 'security_risk_detected': False,
                 'security_risk_level': 'NONE',
-                'next_node': 'action',
+                'next_node': 'router',
             }
         else:
             logger.debug("[StateGraph] No pending action to check")
             return {
                 'security_risk_detected': False,
-                'next_node': 'action',
+                'next_node': 'router',
             }
         
     except Exception as e:
@@ -645,7 +655,7 @@ async def delegate_node(state: AgentGraphState, context: dict | None = None) -> 
     
     return {
         'delegate_level': state.get('delegate_level', 0) + 1,
-        'next_node': 'action',
+        'next_node': 'router',
     }
 
 
@@ -655,7 +665,7 @@ async def confirmation_node(state: AgentGraphState, context: dict | None = None)
     
     return {
         'agent_state': AgentState.AWAITING_USER_CONFIRMATION.value,
-        'next_node': 'action',
+        'next_node': 'router',
     }
 
 
@@ -664,8 +674,12 @@ async def finish_node(state: AgentGraphState, context: dict | None = None) -> Ag
     completion_reason = state.get('completion_reason', 'completed')
     logger.info(f"[StateGraph] Finish node - reason: {completion_reason}")
     
-    # Determine final state
-    if state.get('budget_exceeded'):
+    # Determine final state - preserve ERROR state if already set
+    current_state = state.get('agent_state')
+    if current_state == AgentState.ERROR.value:
+        final_state = AgentState.ERROR.value
+        outcome = 'error'
+    elif state.get('budget_exceeded'):
         final_state = AgentState.STOPPED.value
         outcome = 'stopped_budget'
     elif state.get('max_iterations_reached'):
@@ -734,7 +748,7 @@ def create_agent_state_graph(module_context: dict | None = None) -> StateGraph:
         return await observation_node(state, context)
     
     async def router_with_context(state: AgentGraphState) -> AgentGraphState:
-        return await router_node(state, context)
+        return await router_node(state)
     
     async def reflection_with_context(state: AgentGraphState) -> AgentGraphState:
         return await reflection_node(state, context)
