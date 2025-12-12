@@ -3,7 +3,8 @@ import { useParams } from "react-router";
 
 interface WorkflowStateConfig {
   agent?: string;
-  transitions?: Array<{ target: string }>;
+  type?: string;
+  transitions?: Array<{ target?: string; next?: string; condition?: string }>;
 }
 
 interface WorkflowMemory {
@@ -22,9 +23,9 @@ interface WorkflowMemory {
 }
 
 interface AgentInfo {
-  name: string;
-  role: string;
-  tools: string[];
+  name?: string;
+  role?: string;
+  tools?: string[];
 }
 
 interface WorkflowState {
@@ -186,7 +187,7 @@ function WorkflowTab() {
               <div
                 className="h-2 bg-blue-500 rounded-full transition-all duration-500"
                 style={{
-                  width: `${((completedStates.length + 1) / allStates.length) * 100}%`,
+                  width: `${allStates.length > 0 ? ((completedStates.length + 1) / allStates.length) * 100 : 0}%`,
                 }}
               />
             </div>
@@ -302,7 +303,7 @@ function WorkflowTab() {
         </div>
 
         {/* Current Agent Info */}
-        {currentAgent && currentAgent.tools.length > 0 && (
+        {currentAgent && currentAgent.tools && currentAgent.tools.length > 0 && (
           <div className="mt-8 p-4 bg-purple-500/10 rounded-lg border border-purple-500/30">
             <h3 className="text-lg font-semibold text-white mb-3 flex items-center gap-2">
               <span className="text-purple-400">🤖</span>
@@ -337,19 +338,26 @@ function WorkflowTab() {
         )}
 
         {/* Workflow Details */}
-        {workflowState.workflow_config && (
+        {workflowState.workflow_config && workflowState.workflow_config.states && (
           <div className="mt-8 p-4 bg-gray-800/50 rounded-lg border border-gray-700">
             <h3 className="text-lg font-semibold text-white mb-3">
               Workflow Configuration
             </h3>
             <div className="space-y-2 text-sm">
-              {Object.entries(workflowState.workflow_config.states).map(([stateName, stateConfig]) => (
+              {Object.entries(workflowState.workflow_config.states || {}).map(([stateName, stateConfig]) => (
                 <div key={stateName} className="flex items-start gap-2">
                   <span className="text-gray-400 min-w-[100px] capitalize">
                     {stateName}
                     :
                   </span>
                   <div className="flex-1">
+                    {stateConfig.type && (
+                      <div className="text-gray-300">
+                        Type:
+                        {' '}
+                        <span className="text-purple-400">{stateConfig.type}</span>
+                      </div>
+                    )}
                     {stateConfig.agent && (
                       <div className="text-gray-300">
                         Agent:
@@ -357,11 +365,14 @@ function WorkflowTab() {
                         <span className="text-blue-400">{stateConfig.agent}</span>
                       </div>
                     )}
-                    {stateConfig.transitions && (
+                    {stateConfig.transitions && stateConfig.transitions.length > 0 && (
                       <div className="text-gray-300 mt-1">
                         Next:
                         {' '}
-                        {stateConfig.transitions.map((t) => t.target).join(", ")}
+                        {stateConfig.transitions
+                          .map((t) => t.target || t.next || '')
+                          .filter((n) => n)
+                          .join(", ")}
                       </div>
                     )}
                   </div>

@@ -16,8 +16,9 @@ from openhands.core.config import AgentConfig, LLMConfig
 from openhands.core.logger import openhands_logger as logger
 from openhands.core.schema.agent import AgentState
 from openhands.events import EventStream
-from openhands.events.action import MessageAction
+from openhands.events.action import Action, MessageAction
 from openhands.events.event import Event, EventSource
+from openhands.events.observation import ErrorObservation, Observation
 from openhands.server.services.conversation_stats import ConversationStats
 from openhands.storage.files import FileStore
 
@@ -179,6 +180,52 @@ class LangGraphController(AgentController):
 
         return f'\n\n**Current Workflow State:** {self.current_workflow_state}\n'
 
+    def _is_terminal_state(self) -> bool:
+        """Check if current workflow state is a terminal state (finish).
+
+        Returns:
+            bool: True if state is terminal (should end workflow)
+        """
+        state_config = self._get_current_state_config()
+        state_type = state_config.get('type', '')
+
+        # Terminal states: explicit 'finish' type or 'end' state name
+        return state_type == 'finish' or self.current_workflow_state == 'end'
+
+    async def _step(self) -> None:
+        """Override parent _step to check for terminal workflow states.
+
+        If we're in a terminal state (type: finish or 'end'), immediately
+        finalize the workflow without trying to run an agent step.
+        """
+        # Check if we've entered a terminal state
+        if self._is_terminal_state():
+            if self.state.agent_state != AgentState.FINISHED:
+                self.completed_states.append(self.current_workflow_state)
+
+                logger.info(
+                    f'[LangGraphController] Entered terminal state: {self.current_workflow_state}'
+                )
+
+                # Emit workflow completion message
+                from openhands.events.action import MessageAction
+
+                self.event_stream.add_event(
+                    MessageAction(
+                        content=f'🎉 **Workflow Complete!**\n\nSDLC workflow finished successfully.\n\nCompleted phases: {" → ".join(self.completed_states)}',
+                        wait_for_response=False,
+                    ),
+                    EventSource.AGENT,
+                )
+
+                # Set final state
+                self.state.agent_state = AgentState.FINISHED
+                logger.info('[LangGraphController] Workflow marked as FINISHED')
+            return
+
+        # Otherwise, proceed with normal agent step
+        await super()._step()
+
     def _transition_to_next_state(self) -> bool:
         """Evaluate conditions and transition to next workflow state.
 
@@ -293,6 +340,67 @@ class LangGraphController(AgentController):
 
         # Default: don't transition if we don't recognize the condition
         return False
+
+    async def _handle_action(self, action: 'Action') -> None:
+        """Override to validate actions against allowed tools in current phase.
+
+        This prevents agents from bypassing tool filtering by directly invoking
+        actions (like CmdRunAction or FileEditAction) that map to filtered tools.
+        """
+        from openhands.events.action.message import MessageAction
+
+        # Only validate agent actions in workflow mode
+        if action._source == EventSource.AGENT:
+            # Get allowed tools for current phase
+            allowed_tools = self._get_tools_for_phase(self.current_workflow_state)
+            allowed_tool_names = {tool['function']['name'] for tool in allowed_tools}
+
+            # Map action types to tool names
+            action_to_tool_map = {
+                'run': 'execute_bash',
+                'run_ipython': 'execute_ipython_cell',
+                'edit': 'str_replace_editor',
+                'write': 'str_replace_editor',
+            }
+
+            # Check if action is restricted
+            action_type = getattr(action, 'action', None)
+            if action_type in action_to_tool_map:
+                required_tool = action_to_tool_map[action_type]
+
+                if required_tool not in allowed_tool_names:
+                    # Block the action and return error
+                    error_msg = (
+                        f'❌ **Action Blocked**: `{action_type}` requires tool `{required_tool}` '
+                        f'which is not available in the **{self.current_workflow_state}** phase.\n\n'
+                        f'**Available tools**: {", ".join(sorted(allowed_tool_names))}\n\n'
+                        f'**Hint**: Use `workflow_control(action="complete", message="...")` '
+                        f'to transition to the next phase where this tool may be available.'
+                    )
+
+                    logger.warning(
+                        f'[LangGraphController] Blocked {action_type} action in {self.current_workflow_state} phase'
+                    )
+
+                    # Emit error observation
+                    error_obs = ErrorObservation(
+                        content=error_msg,
+                        error_id='WORKFLOW_TOOL_RESTRICTION',
+                    )
+                    error_obs._cause = action.id
+                    self.event_stream.add_event(error_obs, EventSource.AGENT)
+
+                    # Also emit as message so user sees it
+                    self.event_stream.add_event(
+                        MessageAction(content=error_msg, wait_for_response=False),
+                        EventSource.AGENT,
+                    )
+
+                    # Don't call parent's _handle_action
+                    return
+
+        # Action is allowed or not restricted - call parent handler
+        await super()._handle_action(action)
 
     def mark_phase_complete(self, phase: str) -> None:
         """Mark a workflow phase as complete.
@@ -440,8 +548,14 @@ class LangGraphController(AgentController):
                 # Phase transition occurred, workflow control handled
                 return
 
+        # DISABLED: Auto-phase-detection was causing premature transitions
+        # Agents MUST explicitly call workflow_control to transition phases
         # Check if it's an agent message, detect phase transition patterns
-        if isinstance(event, MessageAction) and event.source == EventSource.AGENT:
+        if (
+            False
+            and isinstance(event, MessageAction)
+            and event.source == EventSource.AGENT
+        ):
             # Detect patterns like "PHASE: PLANNING → CODING" or "## PHASE: PLANNING → CODING"
             transition_pattern = r'(?:##\s*)?PHASE:\s*(\w+)\s*→\s*(\w+)'
             match = re.search(transition_pattern, event.content, re.IGNORECASE)

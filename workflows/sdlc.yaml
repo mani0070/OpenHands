@@ -6,11 +6,10 @@ agents:
     type: SWEAgent
     role: Requirements analysis and planning
     tools:
-      - search_codebase
-      - execute_bash
-      - str_replace_editor
-      - think
-      - workflow_control
+      - search_codebase  # Can search existing code for context
+      - think            # Can reason about requirements
+      - workflow_control # Can signal completion and move to next phase
+      # NOTE: No execute_bash or str_replace_editor - planning should not implement!
   - name: coder
     type: SWEAgent
     role: Implementation and coding
