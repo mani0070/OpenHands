@@ -28,7 +28,7 @@ function MyComponent() {
       <button onClick={() => setShowReplay(true)}>
         View Trajectory
       </button>
-      
+
       {showReplay && (
         <div className="fixed inset-0 z-50 bg-black bg-opacity-50">
           <div className="container mx-auto h-screen p-4">
@@ -89,7 +89,7 @@ function TrajectoryButton({ conversationId }) {
       <button onClick={() => setOpen(true)}>
         View Trajectory
       </button>
-      
+
       {open && (
         <Portal>
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-75">
@@ -117,7 +117,7 @@ function SplitViewConversation({ conversationId }) {
       <div className="border-r">
         <ChatInterface conversationId={conversationId} />
       </div>
-      
+
       {/* Right: Trajectory Replay */}
       <div>
         <TrajectoryReplay
@@ -227,7 +227,7 @@ curl http://localhost:3000/api/conversations/{id}/trajectory
 
 **Problem**: "No trajectory data available" message
 
-**Solution**: 
+**Solution**:
 1. Verify the conversation has trajectory events
 2. Check that trajectory logging is enabled in config
 3. Ensure the conversation_id is correct

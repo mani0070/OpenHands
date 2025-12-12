@@ -195,7 +195,7 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
             )
             if parent_info is None:
                 raise ValueError(
-                    f"Parent conversation not found: {request.parent_conversation_id}"
+                    f'Parent conversation not found: {request.parent_conversation_id}'
                 )
             self._inherit_configuration_from_parent(request, parent_info)
 
@@ -256,12 +256,12 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
 
             # Start conversation...
             body_json = start_conversation_request.model_dump(
-                mode="json", context={"expose_secrets": True}
+                mode='json', context={'expose_secrets': True}
             )
             response = await self.httpx_client.post(
-                f"{agent_server_url}/api/conversations",
+                f'{agent_server_url}/api/conversations',
                 json=body_json,
-                headers={"X-Session-API-Key": sandbox.session_api_key},
+                headers={'X-Session-API-Key': sandbox.session_api_key},
                 timeout=self.sandbox_startup_timeout,
             )
 
@@ -272,7 +272,7 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
             user_id = await self.user_context.get_user_id()
             app_conversation_info = AppConversationInfo(
                 id=info.id,
-                title=f"Conversation {info.id.hex}",
+                title=f'Conversation {info.id.hex}',
                 sandbox_id=sandbox.id,
                 created_by_user_id=user_id,
                 llm_model=start_conversation_request.agent.llm.model,
@@ -314,7 +314,7 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
             yield task
 
         except Exception as exc:
-            _logger.exception("Error starting conversation", stack_info=True)
+            _logger.exception('Error starting conversation', stack_info=True)
             task.status = AppConversationStartTaskStatus.ERROR
             task.detail = str(exc)
             yield task
@@ -376,13 +376,13 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
         try:
             # Build the URL with query parameters
             agent_server_url = self._get_agent_server_url(sandbox)
-            url = f"{agent_server_url.rstrip('/')}/api/conversations"
-            params = {"ids": conversation_ids}
+            url = f'{agent_server_url.rstrip("/")}/api/conversations'
+            params = {'ids': conversation_ids}
 
             # Set up headers
             headers = {}
             if sandbox.session_api_key:
-                headers["X-Session-API-Key"] = sandbox.session_api_key
+                headers['X-Session-API-Key'] = sandbox.session_api_key
 
             response = await self.httpx_client.get(url, params=params, headers=headers)
             response.raise_for_status()
@@ -394,7 +394,7 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
         except Exception:
             # Not getting a status is not a fatal error - we just mark the conversation as stopped
             _logger.exception(
-                f"Error getting conversation status from sandbox {sandbox.id}",
+                f'Error getting conversation status from sandbox {sandbox.id}',
                 stack_info=True,
             )
             return []
@@ -423,7 +423,7 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
                 None,
             )
             if conversation_url:
-                conversation_url += f"/api/conversations/{app_conversation_info.id.hex}"
+                conversation_url += f'/api/conversations/{app_conversation_info.id.hex}'
             session_api_key = sandbox.session_api_key
 
         return AppConversation(
@@ -456,7 +456,7 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
                 task.request.sandbox_id
             )
             if sandbox_info is None:
-                raise SandboxError(f"Sandbox not found: {task.request.sandbox_id}")
+                raise SandboxError(f'Sandbox not found: {task.request.sandbox_id}')
             sandbox = sandbox_info
 
         # Update the listener
@@ -467,23 +467,23 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
         if sandbox.status == SandboxStatus.PAUSED:
             await self.sandbox_service.resume_sandbox(sandbox.id)
         if sandbox.status in (None, SandboxStatus.ERROR):
-            raise SandboxError(f"Sandbox status: {sandbox.status}")
+            raise SandboxError(f'Sandbox status: {sandbox.status}')
         if sandbox.status == SandboxStatus.RUNNING:
             return
         if sandbox.status != SandboxStatus.STARTING:
-            raise SandboxError(f"Sandbox not startable: {sandbox.id}")
+            raise SandboxError(f'Sandbox not startable: {sandbox.id}')
 
         start = time()
         while time() - start <= self.sandbox_startup_timeout:
             await asyncio.sleep(self.sandbox_startup_poll_frequency)
             sandbox_info = await self.sandbox_service.get_sandbox(sandbox.id)
             if sandbox_info is None:
-                raise SandboxError(f"Sandbox not found: {sandbox.id}")
+                raise SandboxError(f'Sandbox not found: {sandbox.id}')
             if sandbox.status not in (SandboxStatus.STARTING, SandboxStatus.RUNNING):
-                raise SandboxError(f"Sandbox not startable: {sandbox.id}")
+                raise SandboxError(f'Sandbox not startable: {sandbox.id}')
             if sandbox_info.status == SandboxStatus.RUNNING:
                 return
-        raise SandboxError(f"Sandbox failed to start: {sandbox.id}")
+        raise SandboxError(f'Sandbox failed to start: {sandbox.id}')
 
     def _get_agent_server_url(self, sandbox: SandboxInfo) -> str:
         """Get agent server url for running sandbox."""
@@ -548,25 +548,25 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
             if not provider_token.token:
                 continue
 
-            secret_name = f"{provider_type.name}_TOKEN"
+            secret_name = f'{provider_type.name}_TOKEN'
 
             if self.web_url:
                 # Create an access token for web-based authentication
                 access_token = self.jwt_service.create_jws_token(
                     payload={
-                        "user_id": user.id,
-                        "provider_type": provider_type.value,
+                        'user_id': user.id,
+                        'provider_type': provider_type.value,
                     },
                     expires_in=self.access_token_hard_timeout,
                 )
-                headers = {"X-Access-Token": access_token}
+                headers = {'X-Access-Token': access_token}
 
                 # Include keycloak_auth cookie in headers if app_mode is SaaS
-                if self.app_mode == "saas" and self.keycloak_auth_cookie:
-                    headers["Cookie"] = f"keycloak_auth={self.keycloak_auth_cookie}"
+                if self.app_mode == 'saas' and self.keycloak_auth_cookie:
+                    headers['Cookie'] = f'keycloak_auth={self.keycloak_auth_cookie}'
 
                 secrets[secret_name] = LookupSecret(
-                    url=self.web_url + "/api/v1/webhooks/secrets",
+                    url=self.web_url + '/api/v1/webhooks/secrets',
                     headers=headers,
                 )
             else:
@@ -592,30 +592,30 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
         # Configure LLM
         model = llm_model or user.llm_model
         base_url = user.llm_base_url
-        if model and model.startswith("openhands/"):
+        if model and model.startswith('openhands/'):
             base_url = user.llm_base_url or self.openhands_provider_base_url
         llm = LLM(
             model=model,
             base_url=base_url,
             api_key=user.llm_api_key,
-            usage_id="agent",
+            usage_id='agent',
         )
 
         # Configure MCP
         mcp_config: dict[str, Any] = {}
         if self.web_url:
-            mcp_url = f"{self.web_url}/mcp/mcp"
+            mcp_url = f'{self.web_url}/mcp/mcp'
             mcp_config = {
-                "default": {
-                    "url": mcp_url,
+                'default': {
+                    'url': mcp_url,
                 }
             }
 
             # Add API key if available
             mcp_api_key = await self.user_context.get_mcp_api_key()
             if mcp_api_key:
-                mcp_config["default"]["headers"] = {
-                    "X-Session-API-Key": mcp_api_key,
+                mcp_config['default']['headers'] = {
+                    'X-Session-API-Key': mcp_api_key,
                 }
 
             # Get the actual API key values, prioritizing user's key over service key
@@ -634,12 +634,12 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
             tavily_api_key = user_search_key or service_tavily_key
 
             if tavily_api_key:
-                _logger.info("Adding search engine to MCP config")
-                mcp_config["tavily"] = {
-                    "url": f"https://mcp.tavily.com/mcp/?tavilyApiKey={tavily_api_key}"
+                _logger.info('Adding search engine to MCP config')
+                mcp_config['tavily'] = {
+                    'url': f'https://mcp.tavily.com/mcp/?tavilyApiKey={tavily_api_key}'
                 }
             else:
-                _logger.info("No search engine API key found, skipping search engine")
+                _logger.info('No search engine API key found, skipping search engine')
 
         return llm, mcp_config
 
@@ -671,8 +671,8 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
             agent = Agent(
                 llm=llm,
                 tools=get_planning_tools(),
-                system_prompt_filename="system_prompt_planning.j2",
-                system_prompt_kwargs={"plan_structure": format_plan_structure()},
+                system_prompt_filename='system_prompt_planning.j2',
+                system_prompt_kwargs={'plan_structure': format_plan_structure()},
                 condenser=condenser,
                 security_analyzer=None,
                 mcp_config=mcp_config,
@@ -681,14 +681,14 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
             agent = Agent(
                 llm=llm,
                 tools=get_default_tools(enable_browser=True),
-                system_prompt_kwargs={"cli_mode": False},
+                system_prompt_kwargs={'cli_mode': False},
                 condenser=condenser,
                 mcp_config=mcp_config,
             )
 
         # Add agent context
         agent_context = AgentContext(system_message_suffix=system_message_suffix)
-        agent = agent.model_copy(update={"agent_context": agent_context})
+        agent = agent.model_copy(update={'agent_context': agent_context})
 
         return agent
 
@@ -737,7 +737,7 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
                     sandbox, agent, remote_workspace, selected_repository, working_dir
                 )
             except Exception as e:
-                _logger.warning(f"Failed to load skills: {e}", exc_info=True)
+                _logger.warning(f'Failed to load skills: {e}', exc_info=True)
                 # Continue without skills - don't fail conversation startup
 
         # Create and return the final request
@@ -819,22 +819,22 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
             app_conversation_info.sandbox_id
         )
         assert sandbox is not None, (
-            f"Sandbox {app_conversation_info.sandbox_id} not found for conversation {conversation_id}"
+            f'Sandbox {app_conversation_info.sandbox_id} not found for conversation {conversation_id}'
         )
         assert sandbox.exposed_urls is not None, (
-            f"Sandbox {app_conversation_info.sandbox_id} has no exposed URLs for conversation {conversation_id}"
+            f'Sandbox {app_conversation_info.sandbox_id} has no exposed URLs for conversation {conversation_id}'
         )
 
         # Use the existing method to get the agent-server URL
         agent_server_url = self._get_agent_server_url(sandbox)
 
         # Prepare the request
-        url = f"{agent_server_url.rstrip('/')}/api/conversations/{conversation_id}"
+        url = f'{agent_server_url.rstrip("/")}/api/conversations/{conversation_id}'
         headers = {}
         if sandbox.session_api_key:
-            headers["X-Session-API-Key"] = sandbox.session_api_key
+            headers['X-Session-API-Key'] = sandbox.session_api_key
 
-        payload = {"title": new_title}
+        payload = {'title': new_title}
 
         # Make the PATCH request to the agent-server
         response = await self.httpx_client.patch(
@@ -862,8 +862,8 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
             self.app_conversation_info_service, SQLAppConversationInfoService
         ):
             _logger.error(
-                f"Cannot delete V1 conversation {conversation_id}: SQL implementation required for transactional deletion",
-                extra={"conversation_id": str(conversation_id)},
+                f'Cannot delete V1 conversation {conversation_id}: SQL implementation required for transactional deletion',
+                extra={'conversation_id': str(conversation_id)},
             )
             return False
 
@@ -872,8 +872,8 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
             app_conversation = await self.get_app_conversation(conversation_id)
             if not app_conversation:
                 _logger.warning(
-                    f"V1 conversation {conversation_id} not found for deletion",
-                    extra={"conversation_id": str(conversation_id)},
+                    f'V1 conversation {conversation_id} not found for deletion',
+                    extra={'conversation_id': str(conversation_id)},
                 )
                 return False
 
@@ -890,8 +890,8 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
 
         except Exception as e:
             _logger.error(
-                f"Error deleting V1 conversation {conversation_id}: {e}",
-                extra={"conversation_id": str(conversation_id)},
+                f'Error deleting V1 conversation {conversation_id}: {e}',
+                extra={'conversation_id': str(conversation_id)},
                 exc_info=True,
             )
             return False
@@ -920,14 +920,14 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
                     # Delete from database
                     await self._delete_from_database(sub_conversation)
                     _logger.info(
-                        f"Successfully deleted sub-conversation {sub_id}",
-                        extra={"conversation_id": str(sub_id)},
+                        f'Successfully deleted sub-conversation {sub_id}',
+                        extra={'conversation_id': str(sub_id)},
                     )
             except Exception as e:
                 # Log error but continue deleting remaining sub-conversations
                 _logger.warning(
-                    f"Error deleting sub-conversation {sub_id}: {e}",
-                    extra={"conversation_id": str(sub_id)},
+                    f'Error deleting sub-conversation {sub_id}: {e}',
+                    extra={'conversation_id': str(sub_id)},
                     exc_info=True,
                 )
 
@@ -952,15 +952,15 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
 
                 # Call agent server delete API
                 response = await self.httpx_client.delete(
-                    f"{agent_server_url}/api/conversations/{conversation_id}",
-                    headers={"X-Session-API-Key": app_conversation.session_api_key},
+                    f'{agent_server_url}/api/conversations/{conversation_id}',
+                    headers={'X-Session-API-Key': app_conversation.session_api_key},
                     timeout=30.0,
                 )
                 response.raise_for_status()
         except Exception as e:
             _logger.warning(
-                f"Failed to delete conversation from agent server: {e}",
-                extra={"conversation_id": str(conversation_id)},
+                f'Failed to delete conversation from agent server: {e}',
+                extra={'conversation_id': str(conversation_id)},
             )
             # Continue with database cleanup even if agent server call fails
 
@@ -988,25 +988,25 @@ class LiveStatusAppConversationService(AppConversationServiceBase):
 
 class LiveStatusAppConversationServiceInjector(AppConversationServiceInjector):
     sandbox_startup_timeout: int = Field(
-        default=120, description="The max timeout time for sandbox startup"
+        default=120, description='The max timeout time for sandbox startup'
     )
     sandbox_startup_poll_frequency: int = Field(
-        default=2, description="The frequency to poll for sandbox readiness"
+        default=2, description='The frequency to poll for sandbox readiness'
     )
     init_git_in_empty_workspace: bool = Field(
         default=True,
-        description="Whether to initialize a git repo when the workspace is empty",
+        description='Whether to initialize a git repo when the workspace is empty',
     )
     access_token_hard_timeout: int | None = Field(
         default=14 * 86400,
         description=(
-            "A security measure - the time after which git tokens may no longer "
-            "be retrieved by a sandboxed conversation."
+            'A security measure - the time after which git tokens may no longer '
+            'be retrieved by a sandboxed conversation.'
         ),
     )
     tavily_api_key: SecretStr | None = Field(
         default=None,
-        description="The Tavily Search API key to add to MCP integration",
+        description='The Tavily Search API key to add to MCP integration',
     )
 
     async def inject(
@@ -1048,7 +1048,7 @@ class LiveStatusAppConversationServiceInjector(AppConversationServiceInjector):
             web_url = config.web_url
             if web_url is None:
                 if isinstance(sandbox_service, DockerSandboxService):
-                    web_url = f"http://host.docker.internal:{sandbox_service.host_port}"
+                    web_url = f'http://host.docker.internal:{sandbox_service.host_port}'
 
             # Get app_mode and keycloak_auth cookie for SaaS mode
             app_mode = None
@@ -1060,7 +1060,7 @@ class LiveStatusAppConversationServiceInjector(AppConversationServiceInjector):
                     server_config.app_mode.value if server_config.app_mode else None
                 )
                 if request and server_config.app_mode == AppMode.SAAS:
-                    keycloak_auth_cookie = request.cookies.get("keycloak_auth")
+                    keycloak_auth_cookie = request.cookies.get('keycloak_auth')
             except (ImportError, AttributeError):
                 # If server_config is not available (e.g., in tests), continue without it
                 pass

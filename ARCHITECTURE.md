@@ -89,62 +89,62 @@ graph TB
     Browser -->|HTTP/WS| UI
     UI -->|REST API| FastAPI
     UI -->|WebSocket| WebSocket
-    
+
     FastAPI --> REST
     REST --> ConvMgr
     REST --> SandboxSvc
     REST --> SecuritySvc
-    
+
     WebSocket --> EventSvc
     ConvMgr --> Controller
-    
+
     Controller -->|Manages| Agent
     Controller -->|Updates| State
     Controller -->|Uses| EventStream
-    
+
     Agent -->|Calls| LLMRouter
     Agent -->|Maintains| Memory
     Agent -->|Generates| Actions
-    
+
     Memory -->|Compresses| Condenser
-    
+
     LLMRouter -->|Routes to| Provider
     Provider -->|API Call| OpenAI
     Provider -->|API Call| Claude
-    
+
     SandboxSvc -->|Creates/Manages| Docker
     Docker -->|Runs| Runtime
     Runtime -->|Hosts| AgentServer
     Runtime -->|Mounts| Workspace
-    
+
     AgentServer -->|Provides| Tools
     Tools --> Bash
     Tools --> IPython
     Tools --> FileEdit
     Tools --> Browser2
     Tools --> Finish
-    
+
     Controller -->|Executes via| AgentServer
     Actions -->|Sent to| AgentServer
     AgentServer -->|Returns| Observations
-    
+
     EventStream -->|Logs| EventLog
     Actions -.->|Recorded in| EventStream
     Observations -.->|Recorded in| EventStream
-    
+
     ConvMgr -->|Stores| DB
     State -->|Persists to| DB
     FileStore -.->|Stores| DB
-    
+
     FastAPI -->|Reads| ConfigFile
     LLMRouter -->|Uses| ConfigFile
     SandboxSvc -->|Uses| ConfigFile
-    
+
     Docker -->|Volume Mount| FileStore
     Docker -->|Socket| FastAPI
-    
+
     SecuritySvc -->|Validates| Actions
-    
+
     classDef frontend fill:#61dafb,stroke:#333,stroke-width:2px,color:#000
     classDef backend fill:#ff6b6b,stroke:#333,stroke-width:2px,color:#fff
     classDef agent fill:#4ecdc4,stroke:#333,stroke-width:2px,color:#000
@@ -152,7 +152,7 @@ graph TB
     classDef sandbox fill:#95e1d3,stroke:#333,stroke-width:2px,color:#000
     classDef storage fill:#f38181,stroke:#333,stroke-width:2px,color:#fff
     classDef events fill:#aa96da,stroke:#333,stroke-width:2px,color:#fff
-    
+
     class UI,Browser frontend
     class FastAPI,WebSocket,REST,ConvMgr,SandboxSvc,SecuritySvc backend
     class Controller,Agent,State,Memory,Condenser agent
@@ -481,31 +481,31 @@ sequenceDiagram
     participant LLM
     participant Sandbox
     participant Tools
-    
+
     User->>Frontend: Enter task/prompt
     Frontend->>FastAPI: POST /conversation/start
     FastAPI->>Controller: Create conversation
-    
+
     Controller->>Sandbox: Start sandbox container
     Sandbox-->>Controller: Sandbox ready (ID + session key)
-    
+
     Controller->>Agent: Initialize with task
     Agent->>Controller: Ready
-    
+
     loop Agent Execution Loop
         Controller->>Agent: Get next action
         Agent->>LLM: Generate action from context
         LLM-->>Agent: Action (bash/ipython/edit/browse)
-        
+
         Agent->>Controller: Return action
         Controller->>Sandbox: Execute action via AgentServer
         Sandbox->>Tools: Run tool (bash/ipython/etc)
         Tools-->>Sandbox: Tool result
         Sandbox-->>Controller: Observation
-        
+
         Controller->>Agent: Update with observation
         Agent->>Agent: Update memory & state
-        
+
         alt Task Complete
             Agent->>Controller: AgentFinishAction
             Controller->>FastAPI: Task completed
@@ -518,7 +518,7 @@ sequenceDiagram
             Controller->>Agent: Handle error
         end
     end
-    
+
     Controller->>Sandbox: Pause/Stop sandbox
     Sandbox-->>Controller: Sandbox paused
 ```
@@ -535,7 +535,7 @@ stateDiagram-v2
     Running --> Stopping: Task complete
     Paused --> Stopping: delete_sandbox()
     Stopping --> [*]: Container removed
-    
+
     Running --> Error: Container crash
     Starting --> Error: Startup failure
     Error --> [*]: Cleanup
@@ -570,7 +570,7 @@ flowchart LR
         B[GitHub Issue]
         C[File Upload]
     end
-    
+
     subgraph Processing
         D[API Layer]
         E[Agent Controller]
@@ -578,7 +578,7 @@ flowchart LR
         G[LLM Provider]
         H[Agent Logic]
     end
-    
+
     subgraph Execution
         I[Sandbox Runtime]
         J[Bash Shell]
@@ -586,53 +586,53 @@ flowchart LR
         L[File System]
         M[Browser]
     end
-    
+
     subgraph Output
         N[File Changes]
         O[Command Output]
         P[Task Result]
         Q[Error Reports]
     end
-    
+
     subgraph Storage
         R[(Database)]
         S[Workspace]
         T[Config]
     end
-    
+
     A --> D
     B --> D
     C --> D
-    
+
     D --> E
     E <--> F
     E <--> H
     H <--> G
-    
+
     E --> I
     I --> J
     I --> K
     I --> L
     I --> M
-    
+
     J --> O
     K --> O
     L --> N
     M --> O
-    
+
     O --> E
     N --> E
-    
+
     E --> P
     E --> Q
-    
+
     P --> D
     Q --> D
-    
+
     E <--> R
     I <--> S
     E <--> T
-    
+
     style Input fill:#e1f5ff
     style Processing fill:#fff3e0
     style Execution fill:#e8f5e9

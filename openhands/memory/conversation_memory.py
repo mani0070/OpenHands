@@ -294,15 +294,21 @@ class ConversationMemory:
                 action.tool_call_metadata = None
             if role not in ('user', 'system', 'assistant', 'tool'):
                 raise ValueError(f'Invalid role: {role}')
-            return [
-                Message(
-                    role=role,  # type: ignore[arg-type]
-                    content=[TextContent(text=action.thought)],
-                )
-            ]
+            content = [TextContent(text=action.thought)] if action.thought else []
+            if content:
+                return [
+                    Message(
+                        role=role,  # type: ignore[arg-type]
+                        content=content,
+                    )
+                ]
+            else:
+                return []
         elif isinstance(action, MessageAction):
             role = 'user' if action.source == 'user' else 'assistant'
-            content = [TextContent(text=action.content or '')]
+            content = []
+            if action.content:
+                content.append(TextContent(text=action.content))
             if action.image_urls:
                 if role == 'user':
                     for idx, url in enumerate(action.image_urls):
@@ -314,12 +320,15 @@ class ConversationMemory:
                     content.append(ImageContent(image_urls=action.image_urls))
             if role not in ('user', 'system', 'assistant', 'tool'):
                 raise ValueError(f'Invalid role: {role}')
-            return [
-                Message(
-                    role=role,  # type: ignore[arg-type]
-                    content=content,
-                )
-            ]
+            if content:
+                return [
+                    Message(
+                        role=role,  # type: ignore[arg-type]
+                        content=content,
+                    )
+                ]
+            else:
+                return []
         elif isinstance(action, CmdRunAction) and action.source == 'user':
             content = [
                 TextContent(text=f'User executed the command:\n{action.command}')
@@ -664,6 +673,9 @@ class ConversationMemory:
             # If prompt extensions are disabled, we don't add any additional info
             # TODO: test this
             return []
+        elif type(obs).__name__ == 'AgentStateChangedObservation':
+            # AgentStateChangedObservation is for frontend state sync, not for LLM
+            return []
         else:
             # If an observation message is not returned, it will cause an error
             # when the LLM tries to return the next message
@@ -814,6 +826,9 @@ class ConversationMemory:
             logger.debug(
                 '[ConversationMemory] No SystemMessageAction found in events. '
                 'Adding one for backward compatibility. '
+            )
+            logger.info(
+                f'[ConversationMemory] Calling get_system_message, prompt_manager has _custom_system_message: {hasattr(self.prompt_manager, "_custom_system_message")}'
             )
             system_prompt = self.prompt_manager.get_system_message(
                 cli_mode=self.agent_config.cli_mode

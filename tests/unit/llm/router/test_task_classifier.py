@@ -1,8 +1,6 @@
 """Unit tests for task classifier."""
 
-import pytest
-
-from openhands.core.message import Message, TextContent, ImageContent
+from openhands.core.message import ImageContent, Message, TextContent
 from openhands.llm.router.task_classifier import TaskClassifier, TaskType
 
 
@@ -23,92 +21,92 @@ class TestTaskClassifier:
         """Test classification of planning-related messages."""
         test_cases = [
             "Let's plan the architecture for this system",
-            "I need help designing the overall structure",
-            "Can you outline an approach for solving this?",
+            'I need help designing the overall structure',
+            'Can you outline an approach for solving this?',
             "What's the best strategy for implementing this feature?",
-            "Help me create a roadmap for this project",
-            "Design a high-level workflow for the data pipeline",
+            'Help me create a roadmap for this project',
+            'Design a high-level workflow for the data pipeline',
         ]
 
         for content in test_cases:
             msg = create_message(content)
             result = TaskClassifier.classify([msg])
-            assert result == TaskType.PLANNING, f"Failed for: {content}"
+            assert result == TaskType.PLANNING, f'Failed for: {content}'
 
     def test_code_generation_keywords(self):
         """Test classification of code generation messages."""
         test_cases = [
-            "Implement a function to sort the array",
-            "Write a class for handling user authentication",
-            "Create a method that validates email addresses",
+            'Implement a function to sort the array',
+            'Write a class for handling user authentication',
+            'Create a method that validates email addresses',
             "Debug this function - it's not working correctly",
-            "Refactor this code to improve performance",
-            "Build an API endpoint for fetching user data",
-            "Develop a script to automate the deployment",
+            'Refactor this code to improve performance',
+            'Build an API endpoint for fetching user data',
+            'Develop a script to automate the deployment',
         ]
 
         for content in test_cases:
             msg = create_message(content)
             result = TaskClassifier.classify([msg])
-            assert result == TaskType.CODE_GENERATION, f"Failed for: {content}"
+            assert result == TaskType.CODE_GENERATION, f'Failed for: {content}'
 
     def test_code_patterns(self):
         """Test classification based on code patterns."""
         test_cases = [
             "Here's some code:\n```python\ndef hello():\n    print('world')\n```",
-            "I have this function:\ndef calculate(x, y):\n    return x + y",
-            "This class is broken:\nclass MyClass:\n    pass",
-            "import numpy as np\nimport pandas as pd",
+            'I have this function:\ndef calculate(x, y):\n    return x + y',
+            'This class is broken:\nclass MyClass:\n    pass',
+            'import numpy as np\nimport pandas as pd',
             "function myFunc() {\n    console.log('test');\n}",
-            "public class Test {\n    private int value;\n}",
+            'public class Test {\n    private int value;\n}',
         ]
 
         for content in test_cases:
             msg = create_message(content)
             result = TaskClassifier.classify([msg])
-            assert result == TaskType.CODE_GENERATION, f"Failed for: {content}"
+            assert result == TaskType.CODE_GENERATION, f'Failed for: {content}'
 
     def test_simple_query_patterns(self):
         """Test classification of simple queries."""
         test_cases = [
-            "What is the current date?",
-            "How do I install Python?",
-            "Where is the config file?",
-            "Can you help me?",
-            "Tell me about this project",
-            "Explain what this does",
-            "List all the features",
-            "Show me the options",
+            'What is the current date?',
+            'How do I install Python?',
+            'Where is the config file?',
+            'Can you help me?',
+            'Tell me about this project',
+            'Explain what this does',
+            'List all the features',
+            'Show me the options',
         ]
 
         for content in test_cases:
             msg = create_message(content)
             result = TaskClassifier.classify([msg])
-            assert result == TaskType.SIMPLE_QUERY, f"Failed for: {content}"
+            assert result == TaskType.SIMPLE_QUERY, f'Failed for: {content}'
 
     def test_short_messages_default_to_simple(self):
         """Test that short ambiguous messages default to simple query."""
         test_cases = [
-            "Hello",
-            "Yes",
-            "No thanks",
-            "Ok",
-            "Help",
+            'Hello',
+            'Yes',
+            'No thanks',
+            'Ok',
+            'Help',
         ]
 
         for content in test_cases:
             msg = create_message(content)
             result = TaskClassifier.classify([msg])
-            assert result == TaskType.SIMPLE_QUERY, f"Failed for: {content}"
+            assert result == TaskType.SIMPLE_QUERY, f'Failed for: {content}'
 
     def test_long_messages_suggest_planning(self):
         """Test that very long messages without code suggest planning."""
         long_content = (
-            "I need to understand the overall approach for building a distributed "
-            "system that can handle millions of concurrent users. We need to consider "
-            "scalability, reliability, and maintainability. The system should include "
-            "load balancing, caching layers, database sharding, and message queues. "
-            "What would be the best architectural pattern to use here?"
+            'I need to understand the overall approach for building a distributed '
+            'system that can handle millions of concurrent users. We need to consider '
+            'scalability, reliability, and maintainability. The system should include '
+            'load balancing, caching layers, database sharding, and message queues. '
+            'What would be the best architectural pattern to use here?'
         )
         msg = create_message(long_content)
         result = TaskClassifier.classify([msg])
@@ -116,14 +114,14 @@ class TestTaskClassifier:
 
     def test_mixed_keywords_planning_wins(self):
         """Test that when both planning and code keywords exist with equal scores, planning wins."""
-        content = "Plan the overall design and strategy for this project"
+        content = 'Plan the overall design and strategy for this project'
         msg = create_message(content)
         result = TaskClassifier.classify([msg])
         assert result == TaskType.PLANNING
 
     def test_code_keywords_dominate(self):
         """Test that multiple code keywords lead to code classification."""
-        content = "Implement, debug, and refactor the authentication module"
+        content = 'Implement, debug, and refactor the authentication module'
         msg = create_message(content)
         result = TaskClassifier.classify([msg])
         assert result == TaskType.CODE_GENERATION
@@ -161,19 +159,19 @@ class TestTaskClassifier:
     def test_case_insensitive_classification(self):
         """Test that classification is case-insensitive."""
         test_cases = [
-            ("IMPLEMENT A FUNCTION", TaskType.CODE_GENERATION),
-            ("Plan The Architecture", TaskType.PLANNING),
-            ("what is the date?", TaskType.SIMPLE_QUERY),
+            ('IMPLEMENT A FUNCTION', TaskType.CODE_GENERATION),
+            ('Plan The Architecture', TaskType.PLANNING),
+            ('what is the date?', TaskType.SIMPLE_QUERY),
         ]
 
         for content, expected in test_cases:
             msg = create_message(content)
             result = TaskClassifier.classify([msg])
-            assert result == expected, f"Failed for: {content}"
+            assert result == expected, f'Failed for: {content}'
 
     def test_count_keyword_matches(self):
         """Test the keyword counting helper method."""
-        content = "implement write create function"
+        content = 'implement write create function'
         count = TaskClassifier._count_keyword_matches(
             content, TaskClassifier.CODE_KEYWORDS
         )
@@ -181,19 +179,19 @@ class TestTaskClassifier:
 
     def test_contains_code_patterns(self):
         """Test the code pattern detection helper method."""
-        assert TaskClassifier._contains_code_patterns("```python\ncode\n```")
-        assert TaskClassifier._contains_code_patterns("def my_function():")
-        assert TaskClassifier._contains_code_patterns("class MyClass:")
-        assert TaskClassifier._contains_code_patterns("import os")
-        assert not TaskClassifier._contains_code_patterns("This is plain text")
+        assert TaskClassifier._contains_code_patterns('```python\ncode\n```')
+        assert TaskClassifier._contains_code_patterns('def my_function():')
+        assert TaskClassifier._contains_code_patterns('class MyClass:')
+        assert TaskClassifier._contains_code_patterns('import os')
+        assert not TaskClassifier._contains_code_patterns('This is plain text')
 
     def test_is_simple_query(self):
         """Test the simple query detection helper method."""
-        assert TaskClassifier._is_simple_query("what is this?", 14)
-        assert TaskClassifier._is_simple_query("help", 4)
-        assert TaskClassifier._is_simple_query("how do i do this?", 17)
+        assert TaskClassifier._is_simple_query('what is this?', 14)
+        assert TaskClassifier._is_simple_query('help', 4)
+        assert TaskClassifier._is_simple_query('how do i do this?', 17)
         assert not TaskClassifier._is_simple_query(
-            "implement a complex algorithm with multiple steps", 100
+            'implement a complex algorithm with multiple steps', 100
         )
 
     def test_edge_case_only_code_block(self):
@@ -205,14 +203,14 @@ class TestTaskClassifier:
 
     def test_edge_case_question_about_code(self):
         """Test question about code should be code generation."""
-        content = "How do I implement a binary search tree in Python?"
+        content = 'How do I implement a binary search tree in Python?'
         msg = create_message(content)
         result = TaskClassifier.classify([msg])
         assert result == TaskType.CODE_GENERATION
 
     def test_edge_case_architectural_question(self):
         """Test architectural questions should be planning."""
-        content = "What architecture should I use for a microservices system?"
+        content = 'What architecture should I use for a microservices system?'
         msg = create_message(content)
         result = TaskClassifier.classify([msg])
         assert result == TaskType.PLANNING
@@ -227,8 +225,8 @@ class TestTaskClassifierIntegration:
         messages = [
             create_message(
                 "I'm building a new e-commerce platform and need to plan the "
-                "overall architecture. We need to handle user authentication, "
-                "product catalog, shopping cart, payment processing, and order "
+                'overall architecture. We need to handle user authentication, '
+                'product catalog, shopping cart, payment processing, and order '
                 "management. What's the best approach to structure this?"
             )
         ]
@@ -239,9 +237,9 @@ class TestTaskClassifierIntegration:
         """Test realistic code generation conversation."""
         messages = [
             create_message(
-                "Can you implement a function that validates credit card numbers "
-                "using the Luhn algorithm? It should return True for valid cards "
-                "and False otherwise."
+                'Can you implement a function that validates credit card numbers '
+                'using the Luhn algorithm? It should return True for valid cards '
+                'and False otherwise.'
             )
         ]
         result = TaskClassifier.classify(messages)

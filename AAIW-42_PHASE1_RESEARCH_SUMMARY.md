@@ -3,7 +3,7 @@
 ## Task Overview
 **Objective**: Implement a minimal LangGraph controller that integrates with existing OpenHands tools (BashTool, EditFileTool, BrowserTool) and can solve simple tasks.
 
-**Date**: December 8, 2025  
+**Date**: December 8, 2025
 **Status**: Phase 1 Complete - Research & Architecture Analysis
 
 ---
@@ -377,7 +377,7 @@ python hello.py
 ## Estimated Effort
 
 - **Phase 2 (Implementation)**: 4-6 hours
-- **Phase 3 (Testing)**: 2-3 hours  
+- **Phase 3 (Testing)**: 2-3 hours
 - **Phase 4 (Documentation)**: 1-2 hours
 
 **Total**: 7-11 hours

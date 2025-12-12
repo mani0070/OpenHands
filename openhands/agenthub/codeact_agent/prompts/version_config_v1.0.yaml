@@ -20,12 +20,12 @@ templates:
   user_template_file: "user_prompt.j2"
   additional_info_file: "additional_info.j2"
   microagent_info_file: "microagent_info.j2"
-  
+
   # SWE-agent style templates
   instance_template_file: "instance_prompt.j2"
   demonstration_template_file: "demonstration.j2"
   next_step_template_file: "next_step.j2"
-  
+
   # Error templates
   error_templates:
     syntax_error: "error_syntax.j2"

@@ -107,7 +107,7 @@ export type ConversationTab =
 ## UI Design
 
 ### Visual Elements
-1. **Progress Bar**: 
+1. **Progress Bar**:
    - Full-width progress bar showing completion percentage
    - Updates in real-time as workflow transitions occur
    - Shows "X of Y phases" indicator

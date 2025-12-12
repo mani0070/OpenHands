@@ -22,7 +22,7 @@ _logger = logging.getLogger(__name__)
 # Path to global skills directory
 GLOBAL_SKILLS_DIR = os.path.join(
     os.path.dirname(os.path.dirname(openhands.__file__)),
-    "skills",
+    'skills',
 )
 WORK_HOSTS_SKILL = """The user has access to the following hosts for accessing a web application,
 each of which has a corresponding port:"""
@@ -41,21 +41,21 @@ def _find_and_load_global_skill_files(skill_dir: Path) -> list[Skill]:
 
     try:
         # Find all .md files in the directory (excluding README.md)
-        md_files = [f for f in skill_dir.glob("*.md") if f.name.lower() != "readme.md"]
+        md_files = [f for f in skill_dir.glob('*.md') if f.name.lower() != 'readme.md']
 
         # Load skills from the found files
         for file_path in md_files:
             try:
                 skill = Skill.load(file_path, skill_dir)
                 skills.append(skill)
-                _logger.debug(f"Loaded global skill: {skill.name} from {file_path}")
+                _logger.debug(f'Loaded global skill: {skill.name} from {file_path}')
             except Exception as e:
                 _logger.warning(
-                    f"Failed to load global skill from {file_path}: {str(e)}"
+                    f'Failed to load global skill from {file_path}: {str(e)}'
                 )
 
     except Exception as e:
-        _logger.debug(f"Failed to find global skill files: {str(e)}")
+        _logger.debug(f'Failed to find global skill files: {str(e)}')
 
     return skills
 
@@ -64,14 +64,14 @@ def load_sandbox_skills(sandbox: SandboxInfo) -> list[Skill]:
     """Load skills specific to the sandbox, including exposed ports / urls."""
     if not sandbox.exposed_urls:
         return []
-    urls = [url for url in sandbox.exposed_urls if url.name.startswith("WORKER_")]
+    urls = [url for url in sandbox.exposed_urls if url.name.startswith('WORKER_')]
     if not urls:
         return []
     content_list = [WORK_HOSTS_SKILL]
     for url in urls:
-        content_list.append(f"* {url.url} (port {url.port})")
-    content = "\n".join(content_list)
-    return [Skill(name="work_hosts", content=content, trigger=None)]
+        content_list.append(f'* {url.url} (port {url.port})')
+    content = '\n'.join(content_list)
+    return [Skill(name='work_hosts', content=content, trigger=None)]
 
 
 def load_global_skills() -> list[Skill]:
@@ -85,21 +85,21 @@ def load_global_skills() -> list[Skill]:
 
     # Check if directory exists
     if not skill_dir.exists():
-        _logger.debug(f"Global skills directory does not exist: {skill_dir}")
+        _logger.debug(f'Global skills directory does not exist: {skill_dir}')
         return []
 
     try:
-        _logger.info(f"Loading global skills from {skill_dir}")
+        _logger.info(f'Loading global skills from {skill_dir}')
 
         # Find and load all .md files from the directory
         skills = _find_and_load_global_skill_files(skill_dir)
 
-        _logger.info(f"Loaded {len(skills)} global skills: {[s.name for s in skills]}")
+        _logger.info(f'Loaded {len(skills)} global skills: {[s.name for s in skills]}')
 
         return skills
 
     except Exception as e:
-        _logger.warning(f"Failed to load global skills: {str(e)}")
+        _logger.warning(f'Failed to load global skills: {str(e)}')
         return []
 
 
@@ -114,8 +114,8 @@ def _determine_repo_root(working_dir: str, selected_repository: str | None) -> s
         Path to the repository root directory
     """
     if selected_repository:
-        repo_name = selected_repository.split("/")[-1]
-        return f"{working_dir}/{repo_name}"
+        repo_name = selected_repository.split('/')[-1]
+        return f'{working_dir}/{repo_name}'
     return working_dir
 
 
@@ -134,13 +134,13 @@ async def _read_file_from_workspace(
     """
     try:
         result = await workspace.execute_command(
-            f"cat {file_path}", cwd=working_dir, timeout=10.0
+            f'cat {file_path}', cwd=working_dir, timeout=10.0
         )
         if result.exit_code == 0 and result.stdout.strip():
             return result.stdout
         return None
     except Exception as e:
-        _logger.debug(f"Failed to read file {file_path}: {str(e)}")
+        _logger.debug(f'Failed to read file {file_path}: {str(e)}')
         return None
 
 
@@ -160,10 +160,10 @@ async def _load_special_files(
         List of Skill objects loaded from special files
     """
     skills = []
-    special_files = [".cursorrules", "agents.md", "agent.md"]
+    special_files = ['.cursorrules', 'agents.md', 'agent.md']
 
     for filename in special_files:
-        file_path = f"{repo_root}/{filename}"
+        file_path = f'{repo_root}/{filename}'
         content = await _read_file_from_workspace(workspace, file_path, working_dir)
 
         if content:
@@ -171,9 +171,9 @@ async def _load_special_files(
                 # Use simple string path to avoid Path filesystem operations
                 skill = Skill.load(path=filename, skill_dir=None, file_content=content)
                 skills.append(skill)
-                _logger.debug(f"Loaded special file skill: {skill.name}")
+                _logger.debug(f'Loaded special file skill: {skill.name}')
             except Exception as e:
-                _logger.warning(f"Failed to create skill from {filename}: {str(e)}")
+                _logger.warning(f'Failed to create skill from {filename}: {str(e)}')
 
     return skills
 
@@ -204,8 +204,8 @@ async def _find_and_load_skill_md_files(
         if result.exit_code == 0 and result.stdout.strip():
             file_paths = [
                 f.strip()
-                for f in result.stdout.strip().split("\n")
-                if f.strip() and "README.md" not in f
+                for f in result.stdout.strip().split('\n')
+                if f.strip() and 'README.md' not in f
             ]
 
             # Load skills from the found files
@@ -216,21 +216,21 @@ async def _find_and_load_skill_md_files(
 
                 if content:
                     # Calculate relative path for skill name
-                    rel_path = file_path.replace(f"{skill_dir}/", "")
+                    rel_path = file_path.replace(f'{skill_dir}/', '')
                     try:
                         # Use simple string path to avoid Path filesystem operations
                         skill = Skill.load(
                             path=rel_path, skill_dir=None, file_content=content
                         )
                         skills.append(skill)
-                        _logger.debug(f"Loaded repo skill: {skill.name}")
+                        _logger.debug(f'Loaded repo skill: {skill.name}')
                     except Exception as e:
                         _logger.warning(
-                            f"Failed to create skill from {rel_path}: {str(e)}"
+                            f'Failed to create skill from {rel_path}: {str(e)}'
                         )
 
     except Exception as e:
-        _logger.debug(f"Failed to find skill files in {skill_dir}: {str(e)}")
+        _logger.debug(f'Failed to find skill files in {skill_dir}: {str(e)}')
 
     return skills
 
@@ -289,19 +289,19 @@ async def load_repo_skills(
     try:
         # Determine repository root directory
         repo_root = _determine_repo_root(working_dir, selected_repository)
-        _logger.info(f"Loading repo skills from {repo_root}")
+        _logger.info(f'Loading repo skills from {repo_root}')
 
         # Load special files from repo root
         special_skills = await _load_special_files(workspace, repo_root, working_dir)
 
         # Load .md files from .openhands/skills/ directory (preferred)
-        skills_dir = f"{repo_root}/.openhands/skills"
+        skills_dir = f'{repo_root}/.openhands/skills'
         skills_dir_skills = await _find_and_load_skill_md_files(
             workspace, skills_dir, working_dir
         )
 
         # Load .md files from .openhands/microagents/ directory (backward compatibility)
-        microagents_dir = f"{repo_root}/.openhands/microagents"
+        microagents_dir = f'{repo_root}/.openhands/microagents'
         microagents_dir_skills = await _find_and_load_skill_md_files(
             workspace, microagents_dir, working_dir
         )
@@ -312,13 +312,13 @@ async def load_repo_skills(
         )
 
         _logger.info(
-            f"Loaded {len(all_skills)} repo skills: {[s.name for s in all_skills]}"
+            f'Loaded {len(all_skills)} repo skills: {[s.name for s in all_skills]}'
         )
 
         return all_skills
 
     except Exception as e:
-        _logger.warning(f"Failed to load repo skills: {str(e)}")
+        _logger.warning(f'Failed to load repo skills: {str(e)}')
         return []
 
 
@@ -344,5 +344,5 @@ def merge_skills(skill_lists: list[list[Skill]]) -> list[Skill]:
             skills_by_name[skill.name] = skill
 
     result = list(skills_by_name.values())
-    _logger.debug(f"Merged skills: {[s.name for s in result]}")
+    _logger.debug(f'Merged skills: {[s.name for s in result]}')
     return result

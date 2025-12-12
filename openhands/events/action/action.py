@@ -6,9 +6,9 @@ from openhands.events.event import Event
 
 
 class ActionConfirmationStatus(str, Enum):
-    CONFIRMED = "confirmed"
-    REJECTED = "rejected"
-    AWAITING_CONFIRMATION = "awaiting_confirmation"
+    CONFIRMED = 'confirmed'
+    REJECTED = 'rejected'
+    AWAITING_CONFIRMATION = 'awaiting_confirmation'
 
 
 class ActionSecurityRisk(int, Enum):
@@ -21,3 +21,9 @@ class ActionSecurityRisk(int, Enum):
 @dataclass
 class Action(Event):
     runnable: ClassVar[bool] = False
+
+    def to_dict(self) -> dict:
+        """Serialize action dataclass fields for downstream consumers."""
+        from dataclasses import asdict
+
+        return asdict(self)

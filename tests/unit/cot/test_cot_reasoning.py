@@ -1,13 +1,9 @@
 """Unit tests for Chain-of-Thought reasoning module."""
 
-import pytest
-
 from openhands.cot.cot_reasoning import (
-    CoTReasoningModule,
-    CoTStep,
     ComplexityIndicators,
+    CoTReasoningModule,
     TaskComplexity,
-    ValidationResult,
 )
 
 
@@ -181,11 +177,11 @@ class TestThoughtQualityValidation:
         thought = """
         Step 1: First, I need to understand what files exist in the directory.
         I'll use ls to list files.
-        
+
         Step 2: Then I'll search for the specific configuration file.
-        
+
         Step 3: Once found, I'll edit it with the required changes.
-        
+
         Therefore, I should execute: ls -la
         """
 
@@ -246,7 +242,10 @@ class TestThoughtQualityValidation:
         result = cot.validate_thought_quality(thought)
 
         # Should have issue about missing conclusion
-        assert any('conclusion' in issue.lower() or 'decision' in issue.lower() for issue in result.issues)
+        assert any(
+            'conclusion' in issue.lower() or 'decision' in issue.lower()
+            for issue in result.issues
+        )
 
     def test_validate_thought_with_required_elements_present(self):
         """Test validation passes when required elements are present."""

@@ -1,4 +1,5 @@
 """pytest with coverage tool for running tests with coverage reporting."""
+
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
 
 from openhands.agenthub.codeact_agent.tools.prompt import refine_prompt
@@ -47,10 +48,10 @@ def create_pytest_coverage_tool(
     use_short_description: bool = False,
 ) -> ChatCompletionToolParam:
     """Create the pytest with coverage tool specification.
-    
+
     Args:
         use_short_description: Whether to use a shorter tool description
-        
+
     Returns:
         Tool specification for pytest with coverage
     """
@@ -60,42 +61,42 @@ def create_pytest_coverage_tool(
         else _DETAILED_PYTEST_COVERAGE_DESCRIPTION
     )
     return ChatCompletionToolParam(
-        type="function",
+        type='function',
         function=ChatCompletionToolParamFunctionChunk(
             name=PYTEST_COVERAGE_TOOL_NAME,
             description=refine_prompt(description),
             parameters={
-                "type": "object",
-                "properties": {
-                    "test_path": {
-                        "type": "string",
-                        "description": refine_prompt(
+                'type': 'object',
+                'properties': {
+                    'test_path': {
+                        'type': 'string',
+                        'description': refine_prompt(
                             "Path to test file(s) or directory to test. Can be a specific file, directory, or use pytest's syntax like 'tests/test_module.py::test_function'"
                         ),
                     },
-                    "coverage_path": {
-                        "type": "string",
-                        "description": refine_prompt(
-                            "Optional path to the code to measure coverage for. If not specified, measures coverage for all code. Can be a file or directory."
+                    'coverage_path': {
+                        'type': 'string',
+                        'description': refine_prompt(
+                            'Optional path to the code to measure coverage for. If not specified, measures coverage for all code. Can be a file or directory.'
                         ),
                     },
-                    "additional_args": {
-                        "type": "string",
-                        "description": refine_prompt(
+                    'additional_args': {
+                        'type': 'string',
+                        'description': refine_prompt(
                             "Optional additional pytest arguments. Examples: '-v' (verbose), '-x' (stop on first failure), '-k expression' (run tests matching expression), '-m marker' (run tests with marker)"
                         ),
                     },
-                    "timeout": {
-                        "type": "number",
-                        "description": "Optional timeout in seconds for the test execution. If not provided, uses default timeout behavior.",
+                    'timeout': {
+                        'type': 'number',
+                        'description': 'Optional timeout in seconds for the test execution. If not provided, uses default timeout behavior.',
                     },
-                    "security_risk": {
-                        "type": "string",
-                        "description": SECURITY_RISK_DESC,
-                        "enum": RISK_LEVELS,
+                    'security_risk': {
+                        'type': 'string',
+                        'description': SECURITY_RISK_DESC,
+                        'enum': RISK_LEVELS,
                     },
                 },
-                "required": ["test_path", "security_risk"],
+                'required': ['test_path', 'security_risk'],
             },
         ),
     )

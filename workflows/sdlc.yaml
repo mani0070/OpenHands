@@ -5,15 +5,42 @@ agents:
   - name: planner
     type: SWEAgent
     role: Requirements analysis and planning
+    tools:
+      - search_codebase
+      - execute_bash
+      - str_replace_editor
+      - think
+      - workflow_control
   - name: coder
     type: SWEAgent
     role: Implementation and coding
+    tools:
+      - execute_bash
+      - str_replace_editor
+      - ipython
+      - git_branch
+      - pytest_coverage
+      - search_codebase
+      - think
+      - workflow_control
   - name: tester
     type: SWEAgent
     role: Testing and validation
+    tools:
+      - execute_bash
+      - pytest_coverage
+      - search_codebase
+      - think
+      - workflow_control
   - name: reviewer
     type: SWEAgent
     role: Code review and quality assurance
+    tools:
+      - search_codebase
+      - execute_bash
+      - think
+      - finish
+      - workflow_control
 
 workflow:
   start: planning

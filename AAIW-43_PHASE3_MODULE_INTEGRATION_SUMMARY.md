@@ -30,13 +30,13 @@ Phase 3 successfully integrates existing OpenHands modules (ReflectionModule, Fi
 ```python
 def create_agent_state_graph(module_context: dict | None = None) -> StateGraph:
     context = module_context or {}
-    
+
     # Create node wrappers that inject context
     async def action_with_context(state: AgentGraphState) -> AgentGraphState:
         return await action_node(state, context)
-    
+
     # ... repeat for all 15 nodes ...
-    
+
     graph.add_node("action", action_with_context)
 ```
 
@@ -58,11 +58,11 @@ All nodes now accept optional context parameter:
 async def node_name(state: AgentGraphState, context: dict | None = None) -> AgentGraphState:
     # Extract modules from context
     module = context.get('module_name') if context else None
-    
+
     if not module:
         logger.warning("Module not available, using fallback")
         return {'next_node': 'fallback'}
-    
+
     # Use module methods
     result = module.method(...)
     return {'next_node': 'next', ...}
@@ -272,25 +272,25 @@ StateGraphController.__init__()
     'reflection_count': int,
     'reflection_needed': bool,
     'reflection_history': list[dict],
-    
+
     # FireAct
     'fireact_exploration_needed': bool,
     'current_fireact_candidate': dict | None,
     'current_fireact_action': dict | None,
-    
+
     # Stuck Detection
     'stuck_detected': bool,
     'stuck_analysis': dict | None,  # Contains loop_type, loop_repeat_times, loop_start_idx
-    
+
     # Security
     'security_risk_detected': bool,
     'pending_confirmation': bool,
-    
+
     # Errors
     'error_count': int,
     'last_error': str,
     'recovery_attempted': bool,
-    
+
     # Trajectory Logging (internal to module)
     # No state fields needed - logs to SQLite
 }

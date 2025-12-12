@@ -1,7 +1,7 @@
 # AAIW-15: Trajectory Logging Implementation Summary
 
-**Status**: Core Implementation Complete (5/6 tasks)  
-**Date**: December 7, 2025  
+**Status**: Core Implementation Complete (5/6 tasks)
+**Date**: December 7, 2025
 **Total Implementation Time**: ~4 hours
 
 ---
@@ -17,7 +17,7 @@
   - `trajectories`: Main run metadata
   - `trajectory_steps`: Individual execution steps
   - `trajectory_actions`: Agent actions with thoughts
-  - `trajectory_observations`: Environment responses  
+  - `trajectory_observations`: Environment responses
   - `trajectory_state_snapshots`: State checkpoints
   - `trajectory_llm_calls`: LLM metrics and costs
   - `trajectory_errors`: Error tracking and recovery
@@ -175,7 +175,7 @@ tests/unit/logging/test_trajectory_logger.py::TestTrajectoryExporter::test_list_
 @dataclass
 class OpenHandsConfig:
     # ... existing fields ...
-    
+
     # Trajectory logging
     trajectory_logging_enabled: bool = True
     trajectory_db_path: str | None = None  # Default: ./logs/trajectories.db
@@ -190,7 +190,7 @@ from openhands.logging.trajectory_logger import TrajectoryLogger
 class AgentController:
     def __init__(self, ...config: OpenHandsConfig...):
         # ... existing init ...
-        
+
         # Initialize trajectory logger
         self.trajectory_logger: TrajectoryLogger | None = None
         if config.trajectory_logging_enabled:
@@ -200,11 +200,11 @@ class AgentController:
                 session_id=self.id,
                 user_id=user_id
             )
-            
+
     # Hook into existing methods
     async def set_agent_state_to(self, new_state: AgentState):
         # ... existing code ...
-        
+
         if self.trajectory_logger and new_state == AgentState.RUNNING:
             # Start logging when agent starts
             self.trajectory_logger.start_trajectory(
@@ -212,10 +212,10 @@ class AgentController:
                 task_description=self._get_initial_message(),
                 metadata=self._get_config_metadata()
             )
-            
+
     async def _step(self):
         # ... existing code ...
-        
+
         if self.trajectory_logger:
             self.trajectory_logger.log_step(
                 step_number=self.state.get_local_step(),
@@ -223,23 +223,23 @@ class AgentController:
                 agent_state=self.state.agent_state.value,
                 delegate_level=self.state.delegate_level
             )
-            
+
     async def _handle_action(self, action: Action):
         # ... existing code ...
-        
+
         if self.trajectory_logger:
             thought = self._extract_thought(action)
             self.trajectory_logger.log_action(action, thought)
-            
+
     async def _handle_observation(self, observation: Observation):
         # ... existing code ...
-        
+
         if self.trajectory_logger:
             self.trajectory_logger.log_observation(observation)
-            
+
     async def close(self):
         # ... existing code ...
-        
+
         if self.trajectory_logger:
             self.trajectory_logger.log_state_snapshot(self.state, 'FINAL')
             self.trajectory_logger.end_trajectory(
@@ -300,7 +300,7 @@ ORDER BY avg_cost DESC;
 
 ### 4. **Cost Analysis**
 - Per-instance cost breakdown
-- Model usage statistics  
+- Model usage statistics
 - Identify expensive operations
 
 ### 5. **Performance Metrics**
@@ -324,7 +324,7 @@ logger.log_step(0, 0, "RUNNING")
 logger.log_action(read_action, "Need to understand the code")
 logger.log_observation(file_content_obs)
 
-logger.log_step(1, 1, "RUNNING")  
+logger.log_step(1, 1, "RUNNING")
 logger.log_action(edit_action, "Fixing the bug")
 logger.log_observation(success_obs)
 
@@ -345,12 +345,12 @@ for s in summaries:
 
 ## Key Design Decisions
 
-1. **SQLite over PostgreSQL**: 
+1. **SQLite over PostgreSQL**:
    - Zero setup, portable, single file
    - Perfect for local development and evaluation
    - Can migrate to Postgres later if needed
 
-2. **Normalized Schema**: 
+2. **Normalized Schema**:
    - Better query performance
    - Referential integrity
    - Easy to add indexes
@@ -439,7 +439,7 @@ trajectory_log_llm_calls: bool = Field(
 
 ### Thread-Safety Fix
 
-**Problem**: SQLite connections can't be shared across threads  
+**Problem**: SQLite connections can't be shared across threads
 **Solution**: Added `check_same_thread=False` to `TrajectoryDatabase.get_connection()`
 
 ```python
@@ -549,24 +549,24 @@ print(f"Steps: {summary['total_steps']}, Cost: ${summary['total_cost']}")
 
 ### Key Features
 
-✅ Complete trajectory lifecycle management  
-✅ Automatic logging via AgentController integration  
-✅ Thread-safe SQLite access  
-✅ JSON export and query capabilities  
-✅ Configurable enable/disable  
-✅ No-op for delegate controllers  
-✅ Graceful error handling  
-✅ 100% test coverage  
+✅ Complete trajectory lifecycle management
+✅ Automatic logging via AgentController integration
+✅ Thread-safe SQLite access
+✅ JSON export and query capabilities
+✅ Configurable enable/disable
+✅ No-op for delegate controllers
+✅ Graceful error handling
+✅ 100% test coverage
 
 ---
 
 ## Conclusion
 
-The trajectory logging system is **fully integrated and production-ready**! 
+The trajectory logging system is **fully integrated and production-ready**!
 
-🎯 **All 6 tasks completed**  
-🧪 **9/9 tests passing**  
-⚡ **Zero performance impact when disabled**  
+🎯 **All 6 tasks completed**
+🧪 **9/9 tests passing**
+⚡ **Zero performance impact when disabled**
 🔧 **Clean, documented, maintainable code**
 
 **This system now provides unprecedented visibility into agent execution**, capturing every step, action, observation, and state change. The SQLite database enables rich SQL-based analysis for debugging, optimization, and research.

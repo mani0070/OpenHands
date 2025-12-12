@@ -15,7 +15,7 @@ from .github_v1_callback_processor import GithubV1CallbackProcessor
 # It will be registered when imported elsewhere in the application
 
 __all__ = [
-    "EventCallbackProcessor",
-    "LoggingCallbackProcessor",
-    "GithubV1CallbackProcessor",
+    'EventCallbackProcessor',
+    'LoggingCallbackProcessor',
+    'GithubV1CallbackProcessor',
 ]

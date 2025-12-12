@@ -2,9 +2,9 @@
 
 ## 📋 Overview
 
-**Jira Issue**: AAIW-19  
-**Title**: Add Chain-of-Thought Reasoning  
-**Status**: To Do  
+**Jira Issue**: AAIW-19
+**Title**: Add Chain-of-Thought Reasoning
+**Status**: To Do
 **Assignee**: Mani C
 
 ### Description
@@ -43,7 +43,7 @@ Achieve >=10% improvement in task success rate through better reasoning.
    - Template loading and rendering
    - Error templates, instance templates, demonstration templates
    - Context-aware prompting
-   
+
 2. **Think Tool** (`openhands/agenthub/codeact_agent/tools/think.py`)
    - Logs thoughts without executing code
    - Used for brainstorming and reasoning
@@ -293,83 +293,83 @@ If any validation fails, revise your reasoning before proceeding.
 class PromptManager:
     def __init__(self, ...):
         # Existing initialization...
-        
+
         # Load CoT templates for chain-of-thought reasoning
         self.cot_reasoning_template: Template | None = None
         self.cot_structure_template: Template | None = None
         self.cot_validation_template: Template | None = None
-        
+
         try:
             self.cot_reasoning_template = self._load_template('cot_reasoning.j2')
         except FileNotFoundError:
             # CoT reasoning template is optional
             pass
-        
+
         try:
             self.cot_structure_template = self._load_template('cot_structure.j2')
         except FileNotFoundError:
             # CoT structure template is optional
             pass
-        
+
         try:
             self.cot_validation_template = self._load_template('cot_validation.j2')
         except FileNotFoundError:
             # CoT validation template is optional
             pass
-    
+
     def get_cot_reasoning_message(self, **context) -> str:
         """Render Chain-of-Thought reasoning prompt.
-        
+
         Args:
             **context: Context variables including:
                 - task_type: Type of task
                 - recent_failures: Recent failures to learn from
                 - complexity_indicators: Detected complexity signals
                 - step_number: Current step in multi-step task
-        
+
         Returns:
             Rendered CoT reasoning prompt or empty string.
         """
         if self.cot_reasoning_template is None:
             return ''
         return self.cot_reasoning_template.render(**context).strip()
-    
+
     def get_cot_structure_message(self, **context) -> str:
         """Render CoT step structure prompt.
-        
+
         Args:
             **context: Context variables including:
                 - step_number: Current step number
                 - last_action_failed: Boolean
                 - failure_reason: Reason for failure
                 - complexity_high: Boolean
-        
+
         Returns:
             Rendered CoT structure prompt or empty string.
         """
         if self.cot_structure_template is None:
             return ''
         return self.cot_structure_template.render(**context).strip()
-    
+
     def get_cot_validation_message(self, **context) -> str:
         """Render CoT validation prompt.
-        
+
         Args:
             **context: Context variables including:
                 - required_considerations: List of requirements
                 - primary_approach: Main approach planned
                 - validation_failed_before: Boolean
-        
+
         Returns:
             Rendered CoT validation prompt or empty string.
         """
         if self.cot_validation_template is None:
             return ''
         return self.cot_validation_template.render(**context).strip()
-    
+
     def has_cot_templates(self) -> bool:
         """Check if CoT templates are available.
-        
+
         Returns:
             True if at least one CoT template is loaded.
         """
@@ -419,7 +419,7 @@ class ComplexityIndicators:
     nested_conditions: bool = False
     external_dependencies: bool = False
     unclear_requirements: bool = False
-    
+
     def to_list(self) -> list[str]:
         """Convert to human-readable list."""
         indicators = []
@@ -461,7 +461,7 @@ class CoTReasoningModule:
     Module for Chain-of-Thought reasoning.
     Determines when to use CoT and helps structure reasoning.
     """
-    
+
     def __init__(
         self,
         complexity_threshold: TaskComplexity = TaskComplexity.MEDIUM,
@@ -469,14 +469,14 @@ class CoTReasoningModule:
     ):
         """
         Initialize CoT reasoning module.
-        
+
         Args:
             complexity_threshold: Minimum complexity to trigger CoT
             require_validation: Whether to validate thought quality
         """
         self.complexity_threshold = complexity_threshold
         self.require_validation = require_validation
-    
+
     def assess_complexity(
         self,
         task_description: str,
@@ -485,45 +485,45 @@ class CoTReasoningModule:
     ) -> tuple[TaskComplexity, ComplexityIndicators]:
         """
         Assess task complexity to determine if CoT is needed.
-        
+
         Args:
             task_description: Description of the task
             recent_failures: Number of recent failed attempts
             state: Current agent state
-        
+
         Returns:
             Tuple of (complexity level, indicators)
         """
         indicators = ComplexityIndicators(recent_failures=recent_failures)
-        
+
         # Analyze task description
         task_lower = task_description.lower()
-        
+
         # Check for multi-step indicators
         multi_step_keywords = ['then', 'after', 'first', 'next', 'finally', 'multiple', 'several']
         if any(keyword in task_lower for keyword in multi_step_keywords):
             indicators.multi_step_required = True
-        
+
         # Check for file search requirements
         search_keywords = ['find', 'search', 'locate', 'look for', 'identify']
         if any(keyword in task_lower for keyword in search_keywords):
             indicators.requires_file_search = True
-        
+
         # Check for conditional logic
         conditional_keywords = ['if', 'depending', 'based on', 'when', 'unless']
         if any(keyword in task_lower for keyword in conditional_keywords):
             indicators.nested_conditions = True
-        
+
         # Check for external dependencies
         external_keywords = ['api', 'server', 'database', 'network', 'remote']
         if any(keyword in task_lower for keyword in external_keywords):
             indicators.external_dependencies = True
-        
+
         # Check for unclear requirements
         unclear_keywords = ['might', 'maybe', 'possibly', 'not sure', 'unclear']
         if any(keyword in task_lower for keyword in unclear_keywords):
             indicators.unclear_requirements = True
-        
+
         # Calculate complexity level
         complexity_score = 0
         if indicators.multi_step_required:
@@ -538,7 +538,7 @@ class CoTReasoningModule:
             complexity_score += 1
         if indicators.unclear_requirements:
             complexity_score += 2
-        
+
         # Map score to complexity level
         if complexity_score <= 1:
             complexity = TaskComplexity.LOW
@@ -548,14 +548,14 @@ class CoTReasoningModule:
             complexity = TaskComplexity.HIGH
         else:
             complexity = TaskComplexity.VERY_HIGH
-        
+
         logger.info(
             f"Task complexity assessed: {complexity.value} "
             f"(score: {complexity_score}, indicators: {len(indicators.to_list())})"
         )
-        
+
         return complexity, indicators
-    
+
     def should_use_cot(
         self,
         task_description: str,
@@ -565,13 +565,13 @@ class CoTReasoningModule:
     ) -> tuple[bool, ComplexityIndicators]:
         """
         Determine if Chain-of-Thought reasoning should be used.
-        
+
         Args:
             task_description: Task to evaluate
             recent_failures: Number of recent failures
             state: Current agent state
             force: Force CoT regardless of complexity
-        
+
         Returns:
             Tuple of (should_use_cot, indicators)
         """
@@ -579,20 +579,20 @@ class CoTReasoningModule:
             # Always use CoT when forced
             _, indicators = self.assess_complexity(task_description, recent_failures, state)
             return True, indicators
-        
+
         complexity, indicators = self.assess_complexity(
             task_description, recent_failures, state
         )
-        
+
         # Use CoT if complexity meets or exceeds threshold
         should_use = complexity.value >= self.complexity_threshold.value
-        
+
         # Always use CoT after multiple failures
         if recent_failures >= 2:
             should_use = True
-        
+
         return should_use, indicators
-    
+
     def validate_thought_quality(
         self,
         thought: str,
@@ -600,75 +600,75 @@ class CoTReasoningModule:
     ) -> ValidationResult:
         """
         Validate the quality of a chain-of-thought reasoning.
-        
+
         Args:
             thought: The thought text to validate
             required_elements: Elements that should be present
-        
+
         Returns:
             ValidationResult with validation details
         """
         issues = []
         suggestions = []
-        
+
         # Check minimum length
         if len(thought.strip()) < 50:
             issues.append("Thought is too brief for meaningful reasoning")
             suggestions.append("Provide more detailed reasoning (at least 50 characters)")
-        
+
         # Check for structure
         if not any(marker in thought.lower() for marker in ['step', 'first', 'then', 'next', 'because']):
             issues.append("Thought lacks clear structure or logical flow")
             suggestions.append("Break down reasoning into clear steps")
-        
+
         # Check for required elements
         if required_elements:
             for element in required_elements:
                 if element.lower() not in thought.lower():
                     issues.append(f"Missing required consideration: {element}")
                     suggestions.append(f"Address: {element}")
-        
+
         # Check for decision/conclusion
         if not any(word in thought.lower() for word in ['therefore', 'conclusion', 'decision', 'will', 'should']):
             issues.append("No clear conclusion or decision stated")
             suggestions.append("End with a clear decision or next action")
-        
+
         # Calculate confidence score
         confidence_score = 1.0
         confidence_score -= len(issues) * 0.2
         confidence_score = max(0.0, min(1.0, confidence_score))
-        
+
         is_valid = len(issues) == 0 or confidence_score >= 0.6
-        
+
         return ValidationResult(
             is_valid=is_valid,
             issues=issues,
             suggestions=suggestions,
             confidence_score=confidence_score,
         )
-    
+
     def extract_reasoning_steps(self, thought: str) -> list[CoTStep]:
         """
         Extract structured steps from a chain-of-thought.
-        
+
         Args:
             thought: The thought text
-        
+
         Returns:
             List of CoTStep objects
         """
         # Simple extraction - can be enhanced with LLM parsing
         steps = []
         lines = thought.split('\n')
-        
+
         current_step = 1
         current_reasoning = []
-        
+
         for line in lines:
             line = line.strip()
             if not line:
                 continue
-            
+
             # Detect step markers
             if any(marker in line.lower() for marker in ['step', 'first', 'second', 'third', 'next', 'then', 'finally']):
                 if current_reasoning:
@@ -681,11 +681,11 @@ class CoTReasoningModule:
                     ))
                     current_step += 1
                     current_reasoning = []
-                
+
                 current_reasoning.append(line)
             else:
                 current_reasoning.append(line)
-        
+
         # Add final step
         if current_reasoning:
             steps.append(CoTStep(
@@ -694,7 +694,7 @@ class CoTReasoningModule:
                 conclusion='',
                 confidence=0.8,
             ))
-        
+
         return steps if steps else [CoTStep(
             step_number=1,
             reasoning=thought,
@@ -727,10 +727,10 @@ from openhands.cot.cot_reasoning import (
 def test_assess_complexity_simple_task():
     """Test complexity assessment for simple tasks."""
     cot = CoTReasoningModule()
-    
+
     task = "Print hello world"
     complexity, indicators = cot.assess_complexity(task)
-    
+
     assert complexity == TaskComplexity.LOW
     assert len(indicators.to_list()) == 0
 
@@ -738,10 +738,10 @@ def test_assess_complexity_simple_task():
 def test_assess_complexity_multi_step():
     """Test complexity assessment for multi-step tasks."""
     cot = CoTReasoningModule()
-    
+
     task = "First search for the file, then edit it, and finally run tests"
     complexity, indicators = cot.assess_complexity(task)
-    
+
     assert complexity in [TaskComplexity.MEDIUM, TaskComplexity.HIGH]
     assert indicators.multi_step_required
     assert indicators.requires_file_search
@@ -750,71 +750,71 @@ def test_assess_complexity_multi_step():
 def test_assess_complexity_with_failures():
     """Test complexity increases with failures."""
     cot = CoTReasoningModule()
-    
+
     task = "Edit the config file"
-    
+
     complexity1, _ = cot.assess_complexity(task, recent_failures=0)
     complexity2, _ = cot.assess_complexity(task, recent_failures=3)
-    
+
     assert complexity2.value > complexity1.value
 
 
 def test_should_use_cot_low_complexity():
     """Test CoT not triggered for low complexity."""
     cot = CoTReasoningModule(complexity_threshold=TaskComplexity.MEDIUM)
-    
+
     should_use, _ = cot.should_use_cot("Print hello")
-    
+
     assert not should_use
 
 
 def test_should_use_cot_high_complexity():
     """Test CoT triggered for high complexity."""
     cot = CoTReasoningModule(complexity_threshold=TaskComplexity.MEDIUM)
-    
+
     should_use, _ = cot.should_use_cot(
         "First find all Python files, then analyze imports, identify circular dependencies, and suggest fixes"
     )
-    
+
     assert should_use
 
 
 def test_should_use_cot_after_failures():
     """Test CoT forced after multiple failures."""
     cot = CoTReasoningModule(complexity_threshold=TaskComplexity.HIGH)
-    
+
     # Low complexity task but multiple failures
     should_use, _ = cot.should_use_cot("Edit file.txt", recent_failures=3)
-    
+
     assert should_use
 
 
 def test_should_use_cot_forced():
     """Test CoT when forced."""
     cot = CoTReasoningModule(complexity_threshold=TaskComplexity.VERY_HIGH)
-    
+
     should_use, _ = cot.should_use_cot("Simple task", force=True)
-    
+
     assert should_use
 
 
 def test_validate_thought_quality_good():
     """Test validation of good quality thought."""
     cot = CoTReasoningModule()
-    
+
     thought = """
     Step 1: First, I need to understand what files exist in the directory.
     I'll use ls to list files.
-    
+
     Step 2: Then I'll search for the specific configuration file.
-    
+
     Step 3: Once found, I'll edit it with the required changes.
-    
+
     Therefore, I should execute: ls -la
     """
-    
+
     result = cot.validate_thought_quality(thought)
-    
+
     assert result.is_valid
     assert result.confidence_score >= 0.8
     assert len(result.issues) == 0
@@ -823,11 +823,11 @@ def test_validate_thought_quality_good():
 def test_validate_thought_quality_poor():
     """Test validation of poor quality thought."""
     cot = CoTReasoningModule()
-    
+
     thought = "I'll do it"
-    
+
     result = cot.validate_thought_quality(thought)
-    
+
     assert not result.is_valid
     assert result.confidence_score < 0.6
     assert len(result.issues) > 0
@@ -836,12 +836,12 @@ def test_validate_thought_quality_poor():
 def test_validate_thought_missing_required_elements():
     """Test validation with missing required elements."""
     cot = CoTReasoningModule()
-    
+
     thought = "I'll search for files and edit them"
     required = ["backup strategy", "validation plan"]
-    
+
     result = cot.validate_thought_quality(thought, required_elements=required)
-    
+
     assert not result.is_valid
     assert len(result.issues) >= 2  # Missing both required elements
 
@@ -849,15 +849,15 @@ def test_validate_thought_missing_required_elements():
 def test_extract_reasoning_steps():
     """Test extraction of reasoning steps from thought."""
     cot = CoTReasoningModule()
-    
+
     thought = """
     Step 1: Analyze the problem - need to fix syntax error
     Step 2: Locate the file causing the error
     Step 3: Fix the error by adding missing quote
     """
-    
+
     steps = cot.extract_reasoning_steps(thought)
-    
+
     assert len(steps) >= 3
     assert all(step.step_number > 0 for step in steps)
 
@@ -869,9 +869,9 @@ def test_complexity_indicators_to_list():
         recent_failures=2,
         unclear_requirements=True,
     )
-    
+
     indicator_list = indicators.to_list()
-    
+
     assert len(indicator_list) == 3
     assert any('multi-step' in ind.lower() for ind in indicator_list)
 ```
@@ -897,26 +897,26 @@ from openhands.cot.cot_reasoning import CoTReasoningModule, TaskComplexity
 class CodeActAgent:
     def __init__(self, ...):
         # Existing initialization...
-        
+
         # Initialize CoT reasoning module
         self.cot_module = CoTReasoningModule(
             complexity_threshold=TaskComplexity.MEDIUM,
             require_validation=True,
         )
-    
+
     def step(self, state: State) -> Action:
         """Execute one step with optional CoT reasoning."""
-        
+
         # Check if we should use CoT
         task_desc = self._extract_task_description(state)
         recent_failures = self._count_recent_failures(state)
-        
+
         should_use_cot, indicators = self.cot_module.should_use_cot(
             task_description=task_desc,
             recent_failures=recent_failures,
             state=state,
         )
-        
+
         # Inject CoT prompt if needed
         if should_use_cot and self.prompt_manager.has_cot_templates():
             cot_message = self._build_cot_message(
@@ -924,10 +924,10 @@ class CodeActAgent:
             )
             # Add to message history before next action
             messages.append(Message(role='system', content=[TextContent(text=cot_message)]))
-        
+
         # Continue with normal step execution...
         return super().step(state)
-    
+
     def _build_cot_message(
         self,
         task_desc: str,
@@ -936,25 +936,25 @@ class CodeActAgent:
         state: State,
     ) -> str:
         """Build comprehensive CoT message."""
-        
+
         # Get CoT reasoning template
         cot_reasoning = self.prompt_manager.get_cot_reasoning_message(
             task_type=self._determine_task_type(task_desc),
             recent_failures=self._get_failure_details(state),
             complexity_indicators=indicators.to_list(),
         )
-        
+
         # Get CoT structure template
         step_number = len([h for h in state.history if h.source == 'agent'])
         last_failed = self._last_action_failed(state)
-        
+
         cot_structure = self.prompt_manager.get_cot_structure_message(
             step_number=step_number,
             last_action_failed=last_failed,
             failure_reason=self._get_last_failure_reason(state) if last_failed else None,
             complexity_high=(len(indicators.to_list()) > 3),
         )
-        
+
         # Combine messages
         return f"{cot_reasoning}\n\n{cot_structure}"
 ```
@@ -976,25 +976,25 @@ from openhands.cot.cot_reasoning import CoTReasoningModule, TaskComplexity
 class AgentController:
     def __init__(self, ...):
         # Existing initialization...
-        
+
         # Initialize CoT module
         self.cot_module = CoTReasoningModule(
             complexity_threshold=TaskComplexity.MEDIUM
         )
-    
+
     async def _handle_stuck_state(self, state: State) -> None:
         """Handle stuck state with CoT reasoning."""
-        
+
         # Force CoT reasoning for stuck states
         task_desc = state.get_current_task_description()
-        
+
         # Build CoT message for stuck state
         cot_message = self.agent.prompt_manager.get_cot_reasoning_message(
             task_type="stuck_state_recovery",
             recent_failures=self._get_recent_failures(state),
             complexity_indicators=["Agent is stuck", "Multiple failed attempts"],
         )
-        
+
         # Add validation prompt
         cot_validation = self.agent.prompt_manager.get_cot_validation_message(
             required_considerations=[
@@ -1006,7 +1006,7 @@ class AgentController:
             primary_approach="Current approach",
             validation_failed_before=True,
         )
-        
+
         # Inject into next iteration
         state.extra_data['cot_stuck_reasoning'] = f"{cot_message}\n\n{cot_validation}"
 ```
@@ -1025,21 +1025,21 @@ from openhands.cot.cot_reasoning import CoTReasoningModule
 class FireActModule:
     def __init__(self, ...):
         # Existing initialization...
-        
+
         self.cot_module = CoTReasoningModule(
             complexity_threshold=TaskComplexity.HIGH
         )
-    
+
     async def handle_failure(self, ...) -> dict[str, Any]:
         """Handle failure with CoT-enhanced exploration."""
-        
+
         # Use CoT to reason about exploration strategy
         should_use_cot, indicators = self.cot_module.should_use_cot(
             task_description=task_description,
             recent_failures=len(self.exploration_memory.current_path),
             force=True,  # Always use CoT in exploration
         )
-        
+
         if should_use_cot:
             # Build CoT message for exploration
             cot_message = self._build_exploration_cot(
@@ -1152,12 +1152,12 @@ async def test_cot_triggers_on_complex_task():
     # Setup
     config = LLMConfig(model="gpt-4")
     controller = AgentController(...)
-    
+
     task = "Find all Python files with import errors, analyze each one, and create a comprehensive fix plan"
-    
+
     # Execute
     result = await controller.start_task(task)
-    
+
     # Verify CoT was used
     thoughts = [msg for msg in result.messages if 'think' in str(msg)]
     assert len(thoughts) > 0, "CoT should be triggered for complex tasks"
@@ -1168,7 +1168,7 @@ async def test_cot_forced_after_failures():
     """Test that CoT is forced after multiple failures."""
     # Simulate failures
     # ...
-    
+
     # Verify CoT is now forced
     # ...
 
@@ -1178,11 +1178,11 @@ async def test_cot_improves_success_rate():
     """Test that CoT improves success rate by >=10%."""
     # Run same tasks with and without CoT
     # ...
-    
+
     # Measure success rates
     baseline_success = run_tasks_without_cot()
     cot_success = run_tasks_with_cot()
-    
+
     improvement = (cot_success - baseline_success) / baseline_success
     assert improvement >= 0.10, f"CoT should improve success by >=10%, got {improvement:.1%}"
 ```
@@ -1204,45 +1204,45 @@ from typing import List
 @dataclass
 class CoTMetrics:
     """Metrics for Chain-of-Thought reasoning usage."""
-    
+
     total_tasks: int = 0
     cot_triggered: int = 0
     cot_forced_by_failures: int = 0
-    
+
     tasks_succeeded_with_cot: int = 0
     tasks_failed_with_cot: int = 0
-    
+
     tasks_succeeded_without_cot: int = 0
     tasks_failed_without_cot: int = 0
-    
+
     avg_thought_length: float = 0.0
     validation_failures: int = 0
-    
+
     complexity_distribution: dict[str, int] = field(default_factory=dict)
-    
+
     def cot_success_rate(self) -> float:
         """Calculate success rate with CoT."""
         total = self.tasks_succeeded_with_cot + self.tasks_failed_with_cot
         if total == 0:
             return 0.0
         return self.tasks_succeeded_with_cot / total
-    
+
     def baseline_success_rate(self) -> float:
         """Calculate success rate without CoT."""
         total = self.tasks_succeeded_without_cot + self.tasks_failed_without_cot
         if total == 0:
             return 0.0
         return self.tasks_succeeded_without_cot / total
-    
+
     def improvement_percentage(self) -> float:
         """Calculate improvement percentage."""
         baseline = self.baseline_success_rate()
         if baseline == 0:
             return 0.0
-        
+
         cot_rate = self.cot_success_rate()
         return ((cot_rate - baseline) / baseline) * 100
-    
+
     def to_dict(self) -> dict:
         """Export metrics as dictionary."""
         return {
@@ -1259,11 +1259,11 @@ class CoTMetrics:
 
 class CoTMetricsCollector:
     """Collects and aggregates CoT metrics."""
-    
+
     def __init__(self):
         self.metrics = CoTMetrics()
         self.thought_lengths: List[int] = []
-    
+
     def record_task(
         self,
         used_cot: bool,
@@ -1274,17 +1274,17 @@ class CoTMetricsCollector:
     ):
         """Record a task execution."""
         self.metrics.total_tasks += 1
-        
+
         if used_cot:
             self.metrics.cot_triggered += 1
             if forced_by_failures:
                 self.metrics.cot_forced_by_failures += 1
-            
+
             if succeeded:
                 self.metrics.tasks_succeeded_with_cot += 1
             else:
                 self.metrics.tasks_failed_with_cot += 1
-            
+
             if thought_length > 0:
                 self.thought_lengths.append(thought_length)
                 self.metrics.avg_thought_length = sum(self.thought_lengths) / len(self.thought_lengths)
@@ -1293,19 +1293,19 @@ class CoTMetricsCollector:
                 self.metrics.tasks_succeeded_without_cot += 1
             else:
                 self.metrics.tasks_failed_without_cot += 1
-        
+
         # Track complexity distribution
         self.metrics.complexity_distribution[complexity] = \
             self.metrics.complexity_distribution.get(complexity, 0) + 1
-    
+
     def record_validation_failure(self):
         """Record a thought validation failure."""
         self.metrics.validation_failures += 1
-    
+
     def get_metrics(self) -> CoTMetrics:
         """Get current metrics."""
         return self.metrics
-    
+
     def print_summary(self):
         """Print metrics summary."""
         print("\n" + "="*60)
@@ -1710,7 +1710,7 @@ agent_config = {
 ## 📚 References
 
 1. **Chain-of-Thought Prompting Paper**: Wei et al., 2022
-2. **Existing OpenHands Features**: 
+2. **Existing OpenHands Features**:
    - Reflexion (AAIW-10)
    - FireAct (AAIW-18)
    - SWE-Agent Prompts (AAIW-17)
@@ -1742,7 +1742,7 @@ agent_config = {
 
 ---
 
-**Status**: Ready for Implementation ✅  
-**Estimated Effort**: 21-28 hours (3-4 days)  
-**Risk Level**: Low-Medium  
+**Status**: Ready for Implementation ✅
+**Estimated Effort**: 21-28 hours (3-4 days)
+**Risk Level**: Low-Medium
 **Expected Impact**: High (>=10% success rate improvement)

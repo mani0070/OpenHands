@@ -1,4 +1,5 @@
 """Git branch creation tool for managing branches."""
+
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
 
 from openhands.agenthub.codeact_agent.tools.prompt import refine_prompt
@@ -49,10 +50,10 @@ def create_git_branch_tool(
     use_short_description: bool = False,
 ) -> ChatCompletionToolParam:
     """Create the git branch creation tool specification.
-    
+
     Args:
         use_short_description: Whether to use a shorter tool description
-        
+
     Returns:
         Tool specification for git branch creation
     """
@@ -62,46 +63,46 @@ def create_git_branch_tool(
         else _DETAILED_GIT_BRANCH_DESCRIPTION
     )
     return ChatCompletionToolParam(
-        type="function",
+        type='function',
         function=ChatCompletionToolParamFunctionChunk(
             name=GIT_CREATE_BRANCH_TOOL_NAME,
             description=refine_prompt(description),
             parameters={
-                "type": "object",
-                "properties": {
-                    "branch_name": {
-                        "type": "string",
-                        "description": refine_prompt(
+                'type': 'object',
+                'properties': {
+                    'branch_name': {
+                        'type': 'string',
+                        'description': refine_prompt(
                             "Name of the branch to create. Use descriptive names following conventions like 'feature/', 'bugfix/', 'hotfix/', etc."
                         ),
                     },
-                    "checkout": {
-                        "type": "boolean",
-                        "description": "Whether to checkout the new branch after creating it. Default is true.",
+                    'checkout': {
+                        'type': 'boolean',
+                        'description': 'Whether to checkout the new branch after creating it. Default is true.',
                     },
-                    "start_point": {
-                        "type": "string",
-                        "description": refine_prompt(
+                    'start_point': {
+                        'type': 'string',
+                        'description': refine_prompt(
                             "Optional commit hash or branch name to base the new branch on. If not specified, uses current HEAD. Examples: 'main', 'develop', 'abc1234'"
                         ),
                     },
-                    "force": {
-                        "type": "boolean",
-                        "description": "Whether to reset the branch if it already exists. Default is false. Use with caution as this will overwrite existing branch.",
+                    'force': {
+                        'type': 'boolean',
+                        'description': 'Whether to reset the branch if it already exists. Default is false. Use with caution as this will overwrite existing branch.',
                     },
-                    "path": {
-                        "type": "string",
-                        "description": refine_prompt(
-                            "Optional path to the git repository. If not specified, uses current working directory."
+                    'path': {
+                        'type': 'string',
+                        'description': refine_prompt(
+                            'Optional path to the git repository. If not specified, uses current working directory.'
                         ),
                     },
-                    "security_risk": {
-                        "type": "string",
-                        "description": SECURITY_RISK_DESC,
-                        "enum": RISK_LEVELS,
+                    'security_risk': {
+                        'type': 'string',
+                        'description': SECURITY_RISK_DESC,
+                        'enum': RISK_LEVELS,
                     },
                 },
-                "required": ["branch_name", "security_risk"],
+                'required': ['branch_name', 'security_risk'],
             },
         ),
     )

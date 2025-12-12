@@ -208,9 +208,7 @@ class TaskClassifier:
             return TaskType.PLANNING
 
         # Default to SIMPLE_QUERY for short, ambiguous messages
-        logger.info(
-            'Classified as SIMPLE_QUERY (no strong indicators, default choice)'
-        )
+        logger.info('Classified as SIMPLE_QUERY (no strong indicators, default choice)')
         return TaskType.SIMPLE_QUERY
 
     @classmethod

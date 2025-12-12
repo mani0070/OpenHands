@@ -1,8 +1,8 @@
 # AAIW-15: Trajectory Logging and Storage - Implementation Plan
 
-**Issue**: AAIW-15 - AAIMANI-11: Trajectory Logging and Storage  
-**Status**: To Do  
-**Priority**: High (Should be done before AAIW-14)  
+**Issue**: AAIW-15 - AAIMANI-11: Trajectory Logging and Storage
+**Status**: To Do
+**Priority**: High (Should be done before AAIW-14)
 **Date Created**: December 7, 2025
 
 ## Objective
@@ -202,17 +202,17 @@ from typing import Generator
 
 class TrajectoryDatabase:
     """Manages SQLite database for trajectory storage."""
-    
+
     def __init__(self, db_path: str | Path):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._connection: sqlite3.Connection | None = None
-        
+
     def initialize(self):
         """Create database and schema if it doesn't exist."""
         with self.get_connection() as conn:
             self._create_schema(conn)
-            
+
     @contextmanager
     def get_connection(self) -> Generator[sqlite3.Connection, None, None]:
         """Context manager for database connections."""
@@ -223,7 +223,7 @@ class TrajectoryDatabase:
             )
             self._connection.row_factory = sqlite3.Row
         yield self._connection
-        
+
     def _create_schema(self, conn: sqlite3.Connection):
         """Execute schema creation SQL."""
         # Execute the schema SQL from above
@@ -249,7 +249,7 @@ from openhands.controller.state.state import State
 
 class TrajectoryLogger:
     """Logs agent execution trajectories to SQLite database."""
-    
+
     def __init__(self, db_path: str, session_id: str, user_id: str | None = None):
         self.db = TrajectoryDatabase(db_path)
         self.db.initialize()
@@ -258,10 +258,10 @@ class TrajectoryLogger:
         self.trajectory_id: int | None = None
         self.current_step_id: int | None = None
         self.step_counter = 0
-        
+
     def start_trajectory(
-        self, 
-        agent_name: str, 
+        self,
+        agent_name: str,
         task_description: str,
         metadata: dict | None = None
     ) -> int:
@@ -284,7 +284,7 @@ class TrajectoryLogger:
             self.trajectory_id = cursor.lastrowid
             conn.commit()
         return self.trajectory_id
-        
+
     def log_step(
         self,
         step_number: int,
@@ -295,7 +295,7 @@ class TrajectoryLogger:
         """Log a new step in the trajectory."""
         if not self.trajectory_id:
             raise ValueError("Trajectory not started")
-            
+
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
@@ -314,7 +314,7 @@ class TrajectoryLogger:
             self.current_step_id = cursor.lastrowid
             conn.commit()
         return self.current_step_id
-        
+
     def log_action(
         self,
         action: Action,
@@ -323,7 +323,7 @@ class TrajectoryLogger:
         """Log an action taken by the agent."""
         if not self.current_step_id:
             raise ValueError("No active step")
-            
+
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
@@ -341,7 +341,7 @@ class TrajectoryLogger:
                 datetime.now()
             ))
             conn.commit()
-            
+
     def log_observation(
         self,
         observation: Observation,
@@ -350,11 +350,11 @@ class TrajectoryLogger:
         """Log an observation from the environment."""
         if not self.current_step_id:
             raise ValueError("No active step")
-            
+
         # Extract relevant content
         content = getattr(observation, 'content', None)
         exit_code = getattr(observation, 'exit_code', None)
-        
+
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
@@ -373,7 +373,7 @@ class TrajectoryLogger:
                 datetime.now()
             ))
             conn.commit()
-            
+
     def log_state_snapshot(
         self,
         state: State,
@@ -382,7 +382,7 @@ class TrajectoryLogger:
         """Log a snapshot of the agent state."""
         if not self.trajectory_id:
             raise ValueError("Trajectory not started")
-            
+
         # Extract metrics
         metrics = None
         if state.conversation_stats:
@@ -390,7 +390,7 @@ class TrajectoryLogger:
                 'total_cost': state.conversation_stats.total_cost,
                 'total_tokens': state.conversation_stats.total_tokens
             }
-            
+
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
@@ -412,7 +412,7 @@ class TrajectoryLogger:
                 datetime.now()
             ))
             conn.commit()
-            
+
     def log_llm_call(
         self,
         model_name: str,
@@ -422,7 +422,7 @@ class TrajectoryLogger:
         """Log LLM API call metrics."""
         if not self.current_step_id:
             return  # Optional logging
-            
+
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
@@ -443,7 +443,7 @@ class TrajectoryLogger:
                 datetime.now()
             ))
             conn.commit()
-            
+
     def log_error(
         self,
         error_type: str,
@@ -454,7 +454,7 @@ class TrajectoryLogger:
         """Log an error that occurred during execution."""
         if not self.trajectory_id:
             return
-            
+
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
@@ -472,7 +472,7 @@ class TrajectoryLogger:
                 datetime.now()
             ))
             conn.commit()
-            
+
     def end_trajectory(
         self,
         final_state: str,
@@ -482,7 +482,7 @@ class TrajectoryLogger:
         """Mark trajectory as complete."""
         if not self.trajectory_id:
             return
-            
+
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
@@ -518,7 +518,7 @@ from openhands.logging.trajectory_logger import TrajectoryLogger
 class AgentController:
     def __init__(self, ...):
         # ... existing init ...
-        
+
         # Initialize trajectory logger if configured
         self.trajectory_logger: TrajectoryLogger | None = None
         if config.trajectory_logging_enabled:
@@ -528,10 +528,10 @@ class AgentController:
                 session_id=self.id,
                 user_id=user_id
             )
-            
+
     async def start(self):
         # ... existing start logic ...
-        
+
         if self.trajectory_logger:
             self.trajectory_logger.start_trajectory(
                 agent_name=self.agent.name,
@@ -541,10 +541,10 @@ class AgentController:
                     'llm_model': self.llm.config.model
                 }
             )
-            
+
     async def _step(self):
         # ... existing step logic ...
-        
+
         if self.trajectory_logger:
             self.trajectory_logger.log_step(
                 step_number=self.state.get_local_step(),
@@ -552,27 +552,27 @@ class AgentController:
                 agent_state=self.state.agent_state.value,
                 delegate_level=self.state.delegate_level
             )
-            
+
         # ... continue with step execution ...
-        
+
     async def _handle_action(self, action: Action):
         # ... existing action handling ...
-        
+
         if self.trajectory_logger:
             thought = self._extract_thought_from_action(action)
             self.trajectory_logger.log_action(action, thought)
-            
+
     async def _handle_observation(self, observation: Observation):
         # ... existing observation handling ...
-        
+
         if self.trajectory_logger:
             # Try to link to the action that caused this
             action_id = self._get_action_id_for_observation(observation)
             self.trajectory_logger.log_observation(observation, action_id)
-            
+
     async def close(self):
         # ... existing close logic ...
-        
+
         if self.trajectory_logger:
             self.trajectory_logger.log_state_snapshot(
                 self.state,
@@ -604,10 +604,10 @@ from openhands.storage.trajectory_db import TrajectoryDatabase
 
 class TrajectoryExporter:
     """Exports trajectories to JSON format compatible with existing tools."""
-    
+
     def __init__(self, db_path: str):
         self.db = TrajectoryDatabase(db_path)
-        
+
     def export_trajectory(
         self,
         session_id: str,
@@ -619,13 +619,13 @@ class TrajectoryExporter:
             session_id,
             include_state_snapshots
         )
-        
+
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        
+
         with open(output_path, 'w') as f:
             json.dump(trajectory_data, f, indent=2)
-            
+
     def _build_trajectory_dict(
         self,
         session_id: str,
@@ -637,10 +637,10 @@ class TrajectoryExporter:
             traj = conn.execute("""
                 SELECT * FROM trajectories WHERE session_id = ?
             """, (session_id,)).fetchone()
-            
+
             if not traj:
                 raise ValueError(f"Trajectory not found: {session_id}")
-                
+
             # Get all steps
             steps = []
             for step_row in conn.execute("""
@@ -650,7 +650,7 @@ class TrajectoryExporter:
             """, (traj['id'],)):
                 step_data = self._build_step_dict(conn, step_row)
                 steps.append(step_data)
-                
+
             result = {
                 'session_id': traj['session_id'],
                 'agent_name': traj['agent_name'],
@@ -663,18 +663,18 @@ class TrajectoryExporter:
                 'metadata': json.loads(traj['metadata']) if traj['metadata'] else {},
                 'steps': steps
             }
-            
+
             if include_state_snapshots:
                 result['state_snapshots'] = self._get_state_snapshots(
                     conn, traj['id']
                 )
-                
+
             return result
-            
+
     def _build_step_dict(self, conn, step_row) -> dict:
         """Build step dictionary with actions and observations."""
         step_id = step_row['id']
-        
+
         # Get actions for this step
         actions = []
         for action_row in conn.execute("""
@@ -689,7 +689,7 @@ class TrajectoryExporter:
                 'thought': action_row['thought'],
                 'timestamp': action_row['timestamp']
             })
-            
+
         # Get observations for this step
         observations = []
         for obs_row in conn.execute("""
@@ -705,7 +705,7 @@ class TrajectoryExporter:
                 'exit_code': obs_row['exit_code'],
                 'timestamp': obs_row['timestamp']
             })
-            
+
         return {
             'step_number': step_row['step_number'],
             'global_iteration': step_row['global_iteration'],
@@ -726,7 +726,7 @@ class TrajectoryExporter:
 @dataclass
 class OpenHandsConfig:
     # ... existing fields ...
-    
+
     # Trajectory logging configuration
     trajectory_logging_enabled: bool = True
     trajectory_db_path: str | None = None  # Defaults to ./logs/trajectories.db
@@ -751,25 +751,25 @@ def test_trajectory_lifecycle(tmp_path):
     """Test complete trajectory logging lifecycle."""
     db_path = tmp_path / "test.db"
     logger = TrajectoryLogger(str(db_path), "test-session")
-    
+
     # Start trajectory
     traj_id = logger.start_trajectory("TestAgent", "Test task")
     assert traj_id > 0
-    
+
     # Log step
     step_id = logger.log_step(0, 0, "RUNNING")
     assert step_id > 0
-    
+
     # Log action
     # ... (create mock action and test)
-    
+
     # End trajectory
     logger.end_trajectory("FINISHED")
-    
+
 def test_concurrent_trajectories(tmp_path):
     """Test multiple trajectories can be logged simultaneously."""
     # ...
-    
+
 def test_error_logging(tmp_path):
     """Test error logging functionality."""
     # ...

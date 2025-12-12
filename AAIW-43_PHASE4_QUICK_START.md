@@ -3,8 +3,8 @@
 ## Overview
 This guide explains how to run, write, and debug tests for the StateGraph implementation.
 
-**Target Audience**: Developers working on AAIW-43 Phase 4  
-**Prerequisites**: Phase 1-3 complete, Python environment configured  
+**Target Audience**: Developers working on AAIW-43 Phase 4
+**Prerequisites**: Phase 1-3 complete, Python environment configured
 **Estimated Time**: 15 minutes to get started
 
 ---
@@ -61,11 +61,11 @@ from openhands.controller.stategraph_controller import (
 
 class TestMyFeature(unittest.IsolatedAsyncioTestCase):
     """Test my new feature."""
-    
+
     def setUp(self):
         """Set up test fixtures."""
         self.context = create_test_context()
-    
+
     async def test_my_feature(self):
         """Test that my feature works correctly."""
         # Create initial state with helpers
@@ -73,12 +73,12 @@ class TestMyFeature(unittest.IsolatedAsyncioTestCase):
             session_id='test-001',
             error_count=0,
         )
-        
+
         # Execute nodes
         state = await start_node(state, self.context)
         state = await action_node(state, self.context)
         state = await router_node(state)
-        
+
         # Assert expectations
         assert_routing_to(state, 'action')
         self.assertEqual(state['iteration_flag']['current_value'], 1)
@@ -97,23 +97,23 @@ async def test_reflection_with_mock(self):
     """Test reflection with mocked module."""
     # Create async reflection mock
     reflection_mock = create_async_reflection_mock()
-    
+
     context = {
         'reflection_module': reflection_mock,
         'state': Mock(spec=State),
     }
-    
+
     state = create_test_state(
         reflection_needed=True,
         reflection_count=0,
     )
-    
+
     result = await reflection_node(state, context)
-    
+
     # Verify async methods were called
     reflection_mock.analyze_failure.assert_called_once()
     reflection_mock.generate_self_critique.assert_called_once()
-    
+
     # Verify state updates
     self.assertEqual(result['reflection_count'], 1)
     self.assertFalse(result['reflection_needed'])
@@ -132,9 +132,9 @@ async def test_max_errors(self):
         error_count=3,
         last_error='Fatal error',
     )
-    
+
     result = await error_handling_node(state, None)
-    
+
     self.assertEqual(result['agent_state'], AgentState.ERROR.value)
     self.assertEqual(result['next_node'], 'finish')
     self.assertEqual(result['completion_reason'], 'too_many_errors')
@@ -165,7 +165,7 @@ state = create_test_state(
 # Async reflection module
 reflection_mock = create_async_reflection_mock()
 
-# Async FireAct module  
+# Async FireAct module
 fireact_mock = create_async_fireact_mock()
 
 # Stuck detector (not stuck)
@@ -220,18 +220,18 @@ async def test_complete_flow(self):
     """Test complete execution flow."""
     context = create_test_context()
     state = create_test_state()
-    
+
     # Start
     state = await start_node(state, context)
     self.assertEqual(state['agent_state'], AgentState.RUNNING.value)
-    
+
     # Action
     state = await action_node(state, context)
     self.assertIsNotNone(state['pending_action'])
-    
+
     # Observation
     state = await observation_node(state, context)
-    
+
     # Router
     state = await router_node(state)
     assert_routing_to(state, 'action')
@@ -244,18 +244,18 @@ async def test_stuck_triggers_reflection(self):
     """Test stuck detection triggers reflection."""
     stuck_detector = create_stuck_detector_mock(is_stuck=True)
     reflection_mock = create_async_reflection_mock()
-    
+
     context = create_test_context(
         stuck_detector=stuck_detector,
         reflection_module=reflection_mock,
     )
-    
+
     state = create_test_state(stuck_detected=True)
-    
+
     # Stuck detection
     state = await stuck_detection_node(state, context)
     self.assertTrue(state['reflection_needed'])
-    
+
     # Reflection
     state = await reflection_node(state, context)
     self.assertEqual(state['reflection_count'], 1)
@@ -268,13 +268,13 @@ async def test_error_recovery_cycle(self):
     """Test error recovery with retries."""
     context = create_test_context()
     state = create_test_state(error_count=0)
-    
+
     # Simulate 2 errors
     for i in range(2):
         state['error_count'] = i + 1
         state = await error_handling_node(state, context)
         self.assertEqual(state['next_node'], 'action')
-    
+
     # 3rd error should terminate
     state['error_count'] = 3
     state = await error_handling_node(state, context)
@@ -298,11 +298,11 @@ logging.basicConfig(level=logging.DEBUG)
 async def test_debug_state(self):
     state = create_test_state()
     state = await action_node(state, self.context)
-    
+
     # Print full state
     import pprint
     pprint.pprint(dict(state))
-    
+
     # Print specific fields
     print(f"Error count: {state['error_count']}")
     print(f"Next node: {state['next_node']}")
@@ -442,13 +442,13 @@ async def test_performance(self):
     """Benchmark node execution time."""
     context = create_test_context()
     state = create_test_state()
-    
+
     start = time.time()
     for i in range(100):
         state = await action_node(state, context)
         state = await router_node(state)
     elapsed = time.time() - start
-    
+
     # Should complete 100 iterations in < 5 seconds
     self.assertLess(elapsed, 5.0)
     print(f"100 iterations in {elapsed:.2f}s ({elapsed*10:.2f}ms per iteration)")
@@ -492,6 +492,6 @@ async def test_performance(self):
 
 ---
 
-**Status**: Ready for use  
-**Last Updated**: December 8, 2025 (Phase 4 Day 1)  
+**Status**: Ready for use
+**Last Updated**: December 8, 2025 (Phase 4 Day 1)
 **Version**: 1.0

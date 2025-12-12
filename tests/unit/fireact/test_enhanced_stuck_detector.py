@@ -6,7 +6,6 @@ from openhands.controller.state.state import State
 from openhands.events.observation.error import ErrorObservation
 from openhands.fireact.enhanced_failure_detector import (
     EnhancedFailureDetector,
-    EnhancedFailureType,
 )
 from openhands.fireact.enhanced_stuck_detector import EnhancedStuckDetector
 from openhands.fireact.exploration_memory import ExplorationMemory

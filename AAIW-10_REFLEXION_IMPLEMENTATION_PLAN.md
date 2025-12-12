@@ -1,8 +1,8 @@
 # AAIW-10: Reflexion-Style Self-Critique Implementation Plan
 
-**Issue:** https://developer-mani.atlassian.net/browse/AAIW-10  
-**Status:** In Progress  
-**Created:** 2025-12-07  
+**Issue:** https://developer-mani.atlassian.net/browse/AAIW-10
+**Status:** In Progress
+**Created:** 2025-12-07
 **Assignee:** TBD
 
 ---
@@ -66,7 +66,7 @@ class ReflectionModule:
     Core module for agent self-reflection and critique.
     Implements Reflexion-style learning from failures.
     """
-    
+
     def __init__(self, llm, max_reflections: int = 3):
         """
         Args:
@@ -74,23 +74,23 @@ class ReflectionModule:
             max_reflections: Maximum number of reflection iterations (default: 3)
         """
         pass
-    
+
     def analyze_failure(self, state, action, observation) -> FailureAnalysis:
         """Analyze why the agent failed"""
         pass
-    
+
     def generate_self_critique(self, failure_analysis) -> SelfCritique:
         """Generate self-critique based on failure analysis"""
         pass
-    
+
     def adjust_strategy(self, self_critique, current_strategy) -> Strategy:
         """Adjust agent strategy based on self-critique"""
         pass
-    
+
     def should_reflect(self, state) -> bool:
         """Determine if reflection should be triggered"""
         pass
-    
+
     def get_reflection_count(self) -> int:
         """Get current reflection iteration count"""
         pass
@@ -131,15 +131,15 @@ class FailureAnalysis(BaseModel):
 
 class FailureDetector:
     """Detects and classifies agent failures"""
-    
+
     def detect_failure(self, observation) -> Optional[FailureAnalysis]:
         """Detect if observation indicates a failure"""
         pass
-    
+
     def classify_failure(self, observation) -> FailureType:
         """Classify the type of failure"""
         pass
-    
+
     def is_recoverable(self, failure_analysis) -> bool:
         """Determine if failure is recoverable"""
         pass
@@ -170,15 +170,15 @@ class Strategy(BaseModel):
 
 class StrategyAdjuster:
     """Adjusts agent strategy based on reflections"""
-    
+
     def adjust_from_critique(self, critique, current_strategy) -> Strategy:
         """Adjust strategy based on self-critique"""
         pass
-    
+
     def apply_learned_lesson(self, strategy, lesson) -> Strategy:
         """Apply a learned lesson to strategy"""
         pass
-    
+
     def suggest_alternative_approach(self, failed_approach) -> str:
         """Suggest alternative approach"""
         pass
@@ -294,7 +294,7 @@ class AgentController:
             max_reflections=3
         )
         self.reflection_enabled = config.get('enable_reflection', True)
-    
+
     async def _step_with_exception_handling(self) -> None:
         """Enhanced with reflection capability"""
         try:
@@ -304,30 +304,30 @@ class AgentController:
                 await self._perform_reflection(e)
             else:
                 await self._react_to_exception(e)
-    
+
     async def _perform_reflection(self, error: Exception) -> None:
         """Perform reflection on failure"""
         # 1. Detect and analyze failure
         failure_analysis = self.reflection_module.analyze_failure(
-            self.state, 
+            self.state,
             self.state.history[-1],  # last action
             error
         )
-        
+
         # 2. Generate self-critique
         self_critique = await self.reflection_module.generate_self_critique(
             failure_analysis
         )
-        
+
         # 3. Adjust strategy
         new_strategy = self.reflection_module.adjust_strategy(
             self_critique,
             self.state.strategy
         )
-        
+
         # 4. Update state with new strategy
         self.state.strategy = new_strategy
-        
+
         # 5. Add reflection observation to history
         reflection_obs = ReflectionObservation(
             critique=self_critique,
@@ -335,7 +335,7 @@ class AgentController:
             reflection_count=self.reflection_module.get_reflection_count()
         )
         self.event_stream.add_event(reflection_obs, EventSource.ENVIRONMENT)
-        
+
         # 6. Check if max reflections reached
         if self.reflection_module.get_reflection_count() >= 3:
             logger.warning("Max reflections reached, proceeding with standard error handling")
@@ -354,7 +354,7 @@ class ReflectionObservation(Observation):
     strategy_adjustment: Dict[str, Any]
     reflection_count: int
     learned_lessons: List[str]
-    
+
     @property
     def message(self) -> str:
         return f"Reflection #{self.reflection_count}: {self.critique}"
@@ -580,6 +580,6 @@ timeout_seconds = 30  # Timeout for reflection generation
 
 ---
 
-**Last Updated:** 2025-12-07  
-**Next Review:** TBD  
+**Last Updated:** 2025-12-07
+**Next Review:** TBD
 **Owner:** TBD

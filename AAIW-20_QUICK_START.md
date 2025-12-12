@@ -45,24 +45,24 @@ class TaskType(Enum):
 class TaskClassifier:
     PLANNING_KEYWORDS = ["plan", "design", "architect", "approach", "strategy"]
     CODE_KEYWORDS = ["implement", "write", "create", "code", "function", "class"]
-    
+
     @staticmethod
     def classify(messages: list[Message]) -> TaskType:
         # Analyze last message
         if not messages:
             return TaskType.SIMPLE_QUERY
-            
+
         last_msg = messages[-1]
         content = last_msg.content.lower() if hasattr(last_msg, 'content') else ""
-        
+
         # Check for planning keywords
         if any(kw in content for kw in TaskClassifier.PLANNING_KEYWORDS):
             return TaskType.PLANNING
-            
+
         # Check for code keywords or code blocks
         if any(kw in content for kw in TaskClassifier.CODE_KEYWORDS) or "```" in content:
             return TaskType.CODE_GENERATION
-            
+
         return TaskType.SIMPLE_QUERY
 ```
 
@@ -83,24 +83,24 @@ class TaskBasedRouter(RouterLLM):
     PLANNING_MODEL_NAME = "planning_model"
     CODE_MODEL_NAME = "code_model"
     SIMPLE_MODEL_NAME = "simple_model"
-    
+
     def __init__(self, agent_config: AgentConfig, llm_registry: LLMRegistry, **kwargs):
         super().__init__(agent_config, llm_registry, **kwargs)
         self._validate_config()
-    
+
     def _select_llm(self, messages: list[Message]) -> str:
         task_type = TaskClassifier.classify(messages)
-        
+
         model_map = {
             TaskType.PLANNING: self.PLANNING_MODEL_NAME,
             TaskType.CODE_GENERATION: self.CODE_MODEL_NAME,
             TaskType.SIMPLE_QUERY: self.SIMPLE_MODEL_NAME
         }
-        
+
         selected = model_map[task_type]
         logger.info(f"Task type: {task_type.value}, routing to: {selected}")
         return selected
-    
+
     def _validate_config(self):
         required = [self.PLANNING_MODEL_NAME, self.CODE_MODEL_NAME, self.SIMPLE_MODEL_NAME]
         missing = [m for m in required if m not in self.available_llms]
@@ -160,7 +160,7 @@ class Metrics:
         self._costs.append(
             Cost(cost=value, model=self.model_name, task_type=task_type)
         )
-    
+
     def get_cost_by_task_type(self) -> dict[str, float]:
         result = {}
         for cost in self._costs:

@@ -70,10 +70,10 @@ Create a custom runtime image that includes your Jira MCP server:
 1. Create `Dockerfile.custom-runtime`:
    ```dockerfile
    FROM docker.openhands.dev/openhands/runtime:0.62-nikolaik
-   
+
    # Copy Jira MCP server
    COPY openhands-mcp/jira /opt/mcp-servers/jira
-   
+
    # Install dependencies
    RUN pip install jira
    ```

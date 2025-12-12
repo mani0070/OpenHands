@@ -7,22 +7,17 @@ Tests boundary values, invalid inputs, race conditions, and null/empty handling.
 import asyncio
 import sys
 import unittest
-from typing import Any
-from unittest.mock import AsyncMock, Mock
-
-import pytest
 
 from openhands.controller.state.langgraph_state import AgentGraphState
 from openhands.controller.stategraph_controller import (
     action_node,
-    create_agent_state_graph,
     budget_check_node,
+    create_agent_state_graph,
     error_handling_node,
     iteration_check_node,
     observation_node,
     router_node,
 )
-from openhands.core.logger import openhands_logger as logger
 from openhands.events.action import MessageAction, NullAction
 from openhands.events.observation import ErrorObservation, NullObservation
 
@@ -65,10 +60,10 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         graph = create_agent_state_graph()
         compiled_graph = graph
-        
+
         # Should execute without errors
         result = await compiled_graph.ainvoke(state)
         self.assertIsNotNone(result)
@@ -102,10 +97,10 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,  # Explicitly None
             'runtime_ref': None,  # Explicitly None
         }
-        
+
         graph = create_agent_state_graph()
         compiled_graph = graph
-        
+
         # Should handle None values gracefully
         result = await compiled_graph.ainvoke(state)
         self.assertIsNotNone(result)
@@ -117,10 +112,7 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'max_iterations': 1000,
             'confirmation_mode': False,
             'agent_stuck_in_loop': False,
-            'budget_control': {
-                'total_budget_used': 99999.99,
-                'budget_limit': 100000.0
-            },
+            'budget_control': {'total_budget_used': 99999.99, 'budget_limit': 100000.0},
             'error_count': 2,  # Just under max (3)
             'last_error': 'Max boundary error',
             'in_error_recovery': False,
@@ -141,10 +133,10 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         graph = create_agent_state_graph()
         compiled_graph = graph
-        
+
         # Should handle max values correctly
         result = await compiled_graph.ainvoke(state)
         self.assertIsNotNone(result)
@@ -160,7 +152,7 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_stuck_in_loop': False,
             'budget_control': {
                 'total_budget_used': 0.0,
-                'budget_limit': 0.0  # Zero budget
+                'budget_limit': 0.0,  # Zero budget
             },
             'error_count': 0,
             'last_error': None,
@@ -182,11 +174,11 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         # Budget check should handle zero budget
         # Use budget_check_node directly
         result = await budget_check_node(state, None)
-        
+
         # Should route to finish when budget exceeded
         self.assertEqual(result['next_node'], 'finish')
 
@@ -199,7 +191,7 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_stuck_in_loop': False,
             'budget_control': {
                 'total_budget_used': -10.0,  # Negative (shouldn't happen)
-                'budget_limit': 100.0
+                'budget_limit': 100.0,
             },
             'error_count': 0,
             'last_error': None,
@@ -221,11 +213,11 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         # Should handle gracefully
         # Use budget_check_node directly
         result = await budget_check_node(state, None)
-        
+
         # Negative budget should still allow continuation
         self.assertEqual(result['next_node'], 'iteration_check')
 
@@ -259,10 +251,10 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         graph = create_agent_state_graph()
         compiled_graph = graph
-        
+
         # LangGraph should handle invalid node routing
         # (will raise error or use default routing)
         with self.assertRaises(Exception):
@@ -271,7 +263,7 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
     async def test_action_node_without_agent(self):
         """Test action node behavior without agent reference."""
         # Use action_node directly
-        
+
         state: AgentGraphState = {
             'iteration': 1,
             'max_iterations': 10,
@@ -298,10 +290,10 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,  # No agent
             'runtime_ref': None,
         }
-        
+
         # Should handle missing agent gracefully
         result = await action_node(state, None)
-        
+
         # Should generate NullAction when agent missing
         self.assertEqual(result['next_node'], 'observation')
         self.assertIsInstance(result['latest_action'], NullAction)
@@ -309,11 +301,11 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
     async def test_observation_node_with_invalid_observation(self):
         """Test observation node with malformed observation."""
         # Use observation_node directly
-        
+
         # Create observation with unusual content
         invalid_obs = NullObservation('')
         invalid_obs.content = None  # Set content to None
-        
+
         state: AgentGraphState = {
             'iteration': 1,
             'max_iterations': 10,
@@ -340,7 +332,7 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         # Should handle invalid observation
         result = await observation_node(state, None)
         self.assertEqual(result['next_node'], 'router')
@@ -348,7 +340,7 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
     async def test_router_without_latest_action_observation(self):
         """Test router node without latest action/observation."""
         # Use router_node directly
-        
+
         state: AgentGraphState = {
             'iteration': 1,
             'max_iterations': 10,
@@ -375,10 +367,10 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         # Should handle missing action/observation
         result = await router_node(state, None)
-        
+
         # Should route to action as default
         self.assertEqual(result['next_node'], 'action')
 
@@ -412,10 +404,10 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         graph = create_agent_state_graph()
         compiled_graph = graph
-        
+
         # Should work with empty history
         result = await compiled_graph.ainvoke(state)
         self.assertIsNotNone(result)
@@ -449,10 +441,10 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         graph = create_agent_state_graph()
         compiled_graph = graph
-        
+
         result = await compiled_graph.ainvoke(state)
         self.assertIsNotNone(result)
         self.assertEqual(len(result['delegate_states']), 0)
@@ -460,7 +452,7 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
     async def test_null_error_handling(self):
         """Test error handling with None last_error."""
         # Use error_handling_node directly
-        
+
         state: AgentGraphState = {
             'iteration': 1,
             'max_iterations': 10,
@@ -487,7 +479,7 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         # Should handle None last_error
         result = await error_handling_node(state, None)
         self.assertIsNotNone(result)
@@ -521,10 +513,10 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         graph = create_agent_state_graph()
         compiled_graph = graph
-        
+
         # Should handle empty strings
         result = await compiled_graph.ainvoke(state)
         self.assertIsNotNone(result)
@@ -540,7 +532,7 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_stuck_in_loop': False,
             'budget_control': {
                 'total_budget_used': 0.0,
-                'budget_limit': float(sys.maxsize)  # Max budget
+                'budget_limit': float(sys.maxsize),  # Max budget
             },
             'error_count': 0,
             'last_error': None,
@@ -562,17 +554,17 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         # Use budget_check_node directly
         result = await budget_check_node(state, None)
-        
+
         # Should handle max budget
         self.assertEqual(result['next_node'], 'iteration_check')
 
     async def test_max_error_count_boundary(self):
         """Test at max error count boundary (3 errors)."""
         # Use error_handling_node directly
-        
+
         state: AgentGraphState = {
             'iteration': 1,
             'max_iterations': 10,
@@ -599,9 +591,9 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         result = await error_handling_node(state, None)
-        
+
         # Should trigger finish at 3 errors
         self.assertEqual(result['error_count'], 3)
         self.assertEqual(result['next_node'], 'finish')
@@ -634,20 +626,20 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         # Router should not route to reflection when at max
         # Use router_node directly
         router_state = state.copy()
         router_state['next_node'] = 'router'
         result = await router_node(router_state, None)
-        
+
         # Should not route to reflection
         self.assertNotEqual(result['next_node'], 'reflection')
 
     async def test_max_iterations_boundary(self):
         """Test at max iterations boundary."""
         # Use iteration_check_node directly
-        
+
         state: AgentGraphState = {
             'iteration': 100,
             'max_iterations': 100,  # At max
@@ -674,9 +666,9 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         result = await iteration_check_node(state, None)
-        
+
         # Should route to finish
         self.assertEqual(result['next_node'], 'finish')
 
@@ -685,19 +677,19 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
     async def test_concurrent_state_modifications(self):
         """Test that state modifications don't interfere with each other."""
         # Note: LangGraph handles state immutability, but test the pattern
-        
+
         async def modify_state_1(state):
             state_copy = state.copy()
             state_copy['iteration'] = state['iteration'] + 1
             await asyncio.sleep(0.01)
             return state_copy
-        
+
         async def modify_state_2(state):
             state_copy = state.copy()
             state_copy['error_count'] = state['error_count'] + 1
             await asyncio.sleep(0.01)
             return state_copy
-        
+
         state: AgentGraphState = {
             'iteration': 0,
             'max_iterations': 10,
@@ -724,13 +716,10 @@ class TestStateGraphEdgeCases(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         # Execute concurrent modifications
-        results = await asyncio.gather(
-            modify_state_1(state),
-            modify_state_2(state)
-        )
-        
+        results = await asyncio.gather(modify_state_1(state), modify_state_2(state))
+
         # Each should have modified different fields
         self.assertEqual(results[0]['iteration'], 1)
         self.assertEqual(results[0]['error_count'], 0)

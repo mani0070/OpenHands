@@ -1,15 +1,16 @@
 """Tests for FireActModule."""
 
+from unittest.mock import AsyncMock, Mock
+
 import pytest
-from unittest.mock import AsyncMock, Mock, patch
 
 from openhands.events.action import Action
 from openhands.events.observation.error import ErrorObservation
-from openhands.fireact.fireact_module import FireActModule
 from openhands.fireact.exploration_strategy import (
     ExplorationCandidate,
     ExplorationDimension,
 )
+from openhands.fireact.fireact_module import FireActModule
 from openhands.llm.llm import LLM
 
 
@@ -36,7 +37,7 @@ class TestFireActModule:
     def sample_action(self):
         """Create sample action."""
         action = Mock(spec=Action)
-        action.message = "Try to read file"
+        action.message = 'Try to read file'
         return action
 
     def test_initialization(self, mock_llm):
@@ -61,13 +62,13 @@ class TestFireActModule:
         """Test handling when no failure is detected."""
         # Create observation that won't be detected as failure
         obs = Mock()
-        obs.content = "Success: operation completed"
+        obs.content = 'Success: operation completed'
 
         result = await fireact_module.handle_failure(
             observation=obs,
             action=sample_action,
             state={},
-            task_description="Test task",
+            task_description='Test task',
         )
 
         assert result['should_explore'] is False
@@ -81,7 +82,7 @@ class TestFireActModule:
             observation=sample_observation,
             action=sample_action,
             state={},
-            task_description="Test task",
+            task_description='Test task',
         )
 
         assert result['should_explore'] is True
@@ -101,7 +102,7 @@ class TestFireActModule:
             observation=sample_observation,
             action=sample_action,
             state={},
-            task_description="Test task",
+            task_description='Test task',
         )
 
         assert len(result['exploration_candidates']) > 0
@@ -119,7 +120,7 @@ class TestFireActModule:
             observation=sample_observation,
             action=sample_action,
             state={},
-            task_description="Test task",
+            task_description='Test task',
         )
 
         assert result['selected_candidate'] is not None
@@ -136,7 +137,7 @@ class TestFireActModule:
                 observation=sample_observation,
                 action=sample_action,
                 state={},
-                task_description="Test task",
+                task_description='Test task',
             )
             # Record outcome to increment total_attempts
             if result['selected_candidate']:
@@ -152,7 +153,7 @@ class TestFireActModule:
             observation=sample_observation,
             action=sample_action,
             state={},
-            task_description="Test task",
+            task_description='Test task',
         )
 
         # Should trigger reflection fallback
@@ -169,7 +170,7 @@ class TestFireActModule:
             observation=sample_observation,
             action=sample_action,
             state={},
-            task_description="Test task",
+            task_description='Test task',
         )
 
         selected1 = result1['selected_candidate']
@@ -187,7 +188,7 @@ class TestFireActModule:
             observation=sample_observation,
             action=sample_action,
             state={},
-            task_description="Test task",
+            task_description='Test task',
         )
 
         # The untried list should exclude what we tried
@@ -377,7 +378,9 @@ class TestFireActModule:
         assert len(fireact_module.exploration_memory.path_history) == 0
 
     @pytest.mark.asyncio
-    async def test_with_reflection_module(self, mock_llm, sample_observation, sample_action):
+    async def test_with_reflection_module(
+        self, mock_llm, sample_observation, sample_action
+    ):
         """Test FireAct with ReflectionModule integration."""
         mock_reflection = Mock()
         mock_reflection.should_reflect = AsyncMock(return_value=True)
@@ -394,7 +397,7 @@ class TestFireActModule:
                 observation=sample_observation,
                 action=sample_action,
                 state={},
-                task_description="Test",
+                task_description='Test',
             )
             # Record outcome to increment total_attempts
             if result['selected_candidate']:
@@ -410,7 +413,7 @@ class TestFireActModule:
             observation=sample_observation,
             action=sample_action,
             state={},
-            task_description="Test",
+            task_description='Test',
         )
 
         assert result['reflection_triggered'] is True
@@ -424,7 +427,7 @@ class TestFireActModule:
             observation=sample_observation,
             action=sample_action,
             state={},
-            task_description="Test task",
+            task_description='Test task',
         )
 
         summary = result['exploration_summary']
@@ -443,7 +446,7 @@ class TestFireActModule:
             observation=sample_observation,
             action=sample_action,
             state={},
-            task_description="Test task",
+            task_description='Test task',
         )
 
         path_id_1 = fireact_module.exploration_memory.current_path.path_id
@@ -464,14 +467,14 @@ class TestFireActModule:
             observation=sample_observation,
             action=sample_action,
             state={},
-            task_description="Test task",
+            task_description='Test task',
         )
 
         path_id_2 = fireact_module.exploration_memory.current_path.path_id
 
         # Should be same path
         assert path_id_1 == path_id_2
-        
+
         # Record second attempt
         fireact_module.record_outcome(
             candidate=result2['selected_candidate'],
@@ -479,7 +482,7 @@ class TestFireActModule:
             outcome='failure',
             observation=sample_observation,
         )
-        
+
         # Now should have 2 attempts
         assert fireact_module.exploration_memory.current_path.total_attempts == 2
 
@@ -493,7 +496,7 @@ class TestFireActModule:
             observation=sample_observation,
             action=sample_action,
             state={},
-            task_description="Test task 1",
+            task_description='Test task 1',
         )
 
         fireact_module.record_outcome(
@@ -506,11 +509,11 @@ class TestFireActModule:
         path_id_1 = fireact_module.exploration_memory.current_path.path_id
 
         # New failure - should start new path
-        result2 = await fireact_module.handle_failure(
+        await fireact_module.handle_failure(
             observation=sample_observation,
             action=sample_action,
             state={},
-            task_description="Test task 2",
+            task_description='Test task 2',
         )
 
         path_id_2 = fireact_module.exploration_memory.current_path.path_id

@@ -1,7 +1,8 @@
 """Unit tests for task-based router."""
 
+from unittest.mock import Mock
+
 import pytest
-from unittest.mock import Mock, MagicMock
 
 from openhands.core.config import AgentConfig, LLMConfig, ModelRoutingConfig
 from openhands.core.message import Message
@@ -66,6 +67,7 @@ class TestTaskBasedRouter:
     @pytest.fixture
     def task_router(self, mock_llm_registry, agent_config_with_routing, mock_llm):
         """Create a TaskBasedRouter instance."""
+
         # Setup mock registry to return mock LLMs
         def get_llm_side_effect(service_id, config=None):
             llm = Mock()
@@ -124,7 +126,9 @@ class TestTaskBasedRouter:
                 llm.config.log_completions_folder = '/tmp/test_logs'
                 llm.config.base_url = None
             else:
-                llm.config = Mock(model='test', log_completions_folder='/tmp/test_logs', base_url=None)
+                llm.config = Mock(
+                    model='test', log_completions_folder='/tmp/test_logs', base_url=None
+                )
             return llm
 
         mock_llm_registry.get_llm.side_effect = get_llm_side_effect
@@ -220,9 +224,7 @@ class TestTaskBasedRouter:
         messages = [
             Message(role='user', content='Hello'),
             Message(role='assistant', content='Hi there!'),
-            Message(
-                role='user', content='Implement a function to calculate fibonacci'
-            ),
+            Message(role='user', content='Implement a function to calculate fibonacci'),
         ]
 
         # Should classify based on last message
@@ -264,7 +266,10 @@ class TestTaskBasedRouter:
     def test_sequential_routing_decisions(self, task_router):
         """Test multiple sequential routing decisions."""
         test_cases = [
-            ([Message(role='user', content='Plan the database schema')], 'planning_model'),
+            (
+                [Message(role='user', content='Plan the database schema')],
+                'planning_model',
+            ),
             ([Message(role='user', content='Write a SQL query')], 'code_model'),
             ([Message(role='user', content='What time is it?')], 'simple_model'),
             ([Message(role='user', content='Design a REST API')], 'planning_model'),
@@ -317,12 +322,16 @@ class TestTaskBasedRouterIntegration:
                 llm.config.log_completions_folder = '/tmp/test_logs'
                 llm.config.base_url = None
             else:
-                llm.config = Mock(model='test', log_completions_folder='/tmp/test_logs', base_url=None)
+                llm.config = Mock(
+                    model='test', log_completions_folder='/tmp/test_logs', base_url=None
+                )
             return llm
 
         registry.get_llm.side_effect = get_llm_side_effect
         registry.get_llm_from_agent_config.return_value = Mock(
-            config=Mock(model='primary', log_completions_folder='/tmp/test_logs', base_url=None)
+            config=Mock(
+                model='primary', log_completions_folder='/tmp/test_logs', base_url=None
+            )
         )
 
         # Create router

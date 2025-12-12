@@ -1,9 +1,9 @@
 # AAIW-43 Phase 2 Implementation Summary
 
-**Task**: Replace agent_controller.py with LangGraph StateGraph  
-**Phase**: 2 - Core Node Implementation  
-**Status**: ✅ COMPLETE  
-**Branch**: aaiw-43-langgraph-migration  
+**Task**: Replace agent_controller.py with LangGraph StateGraph
+**Phase**: 2 - Core Node Implementation
+**Status**: ✅ COMPLETE
+**Branch**: aaiw-43-langgraph-migration
 **Commit**: cf841186f
 
 ## Overview
@@ -246,9 +246,9 @@ graph.add_conditional_edges(
 async def node_name(state: AgentGraphState) -> AgentGraphState:
     """Node documentation."""
     logger.debug("[StateGraph] Node name")
-    
+
     # Node logic here
-    
+
     return {
         'field_to_update': new_value,
         'next_node': 'next_node_name',

@@ -107,12 +107,12 @@ test_instances = ['task1', 'task2', 'task3']
 for instance_id in test_instances:
     # Select version (consistent per ID)
     version, pm = ab_manager.select_version(instance_id)
-    
+
     # Run your agent test
     start = time.time()
     success, tools, tokens = run_your_test(instance_id, pm)
     duration = time.time() - start
-    
+
     # Record result
     ab_manager.record_result(TestResult(
         instance_id=instance_id,
@@ -308,5 +308,5 @@ Want to add new error templates or improve existing ones?
 
 ---
 
-**Last Updated**: December 7, 2025  
+**Last Updated**: December 7, 2025
 **Version**: 1.0

@@ -7,7 +7,7 @@ Your MCP configuration in `config.toml` is **syntactically correct** and **prope
 ### The Root Cause
 
 **stdio_servers execute INSIDE the OpenHands runtime container**, not on your host machine. Your configuration references:
-- Python path: `/Users/manichand/agentic-ai-mani/.venv/bin/python3` 
+- Python path: `/Users/manichand/agentic-ai-mani/.venv/bin/python3`
 - Server script: `/Users/manichand/agentic-ai-mani/opendevin/openhands-mcp/jira/server.py`
 
 These paths **don't exist inside the runtime container**, so OpenHands silently skips loading them.
@@ -127,20 +127,20 @@ stdio_servers = [
 
 ## What's Currently Working
 
-✅ Config.toml is syntactically valid (TOML parses correctly)  
-✅ Config file is mounted into OpenHands container at `/app/config.toml`  
-✅ MCP system is functional (default MCP tools load successfully)  
+✅ Config.toml is syntactically valid (TOML parses correctly)
+✅ Config file is mounted into OpenHands container at `/app/config.toml`
+✅ MCP system is functional (default MCP tools load successfully)
 ✅ Docker Compose setup is correct
 
 ## What's Not Working
 
-❌ Your Jira stdio_server isn't loading because the paths don't exist in the runtime container  
+❌ Your Jira stdio_server isn't loading because the paths don't exist in the runtime container
 ❌ The runtime container can't access your host machine's filesystem by default
 
 ## Recommended Next Steps
 
 1. **Use Option 1 (SSE Server)** - fastest and easiest for development
-2. Run the SSE server on your host: `python opendevin/run_jira_mcp_server.py --port 8080`  
+2. Run the SSE server on your host: `python opendevin/run_jira_mcp_server.py --port 8080`
 3. Update config.toml to use `sse_servers` instead of `stdio_servers`
 4. Restart OpenHands with `docker compose down && docker compose up -d`
 5. Create a new session and verify Jira tools are available

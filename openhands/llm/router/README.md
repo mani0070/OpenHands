@@ -154,7 +154,7 @@ from openhands.llm.router.base import RouterLLM, ROUTER_LLM_REGISTRY
 
 class CustomRouter(RouterLLM):
     ROUTER_NAME = "custom_router"
-    
+
     def _select_llm(self, messages):
         # Your routing logic here
         if some_condition:

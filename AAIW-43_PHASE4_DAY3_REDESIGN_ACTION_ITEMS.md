@@ -61,11 +61,11 @@ async def test_router_with_very_large_state(self):
     """Test router with state containing 10000 events."""
     state = create_minimal_state()
     state['events'] = [{'data': i} for i in range(10000)]
-    
+
     start_time = time.perf_counter()
     result = await router_node(state)
     elapsed = time.perf_counter() - start_time
-    
+
     self.assertLess(elapsed, 0.020)  # Should still be fast
 ```
 
@@ -87,11 +87,11 @@ async def test_reflection_then_action_sequence(self):
     mock_reflection = create_mock_reflection()
     state = create_state_with_error()
     result1 = await reflection_node(state, {'reflection_module': mock_reflection})
-    
+
     # Step 2: Router
     result2 = await router_node(result1)
     self.assertEqual(result2['next_node'], 'action')
-    
+
     # Step 3: Action
     mock_agent = create_mock_agent()
     result3 = await action_node(result2, {'agent': mock_agent, 'state': mock_state})
@@ -127,7 +127,7 @@ async def test_simple_task_completion(self):
         CmdRunAction('echo "Hello"'),
         AgentFinishAction(),  # Ensures termination
     ])
-    
+
     # Create proper state
     mock_state = Mock()
     state = create_full_state(max_iterations=3)
@@ -136,15 +136,15 @@ async def test_simple_task_completion(self):
         'state': mock_state,
         'trajectory_logger': None,
     }
-    
+
     # Execute with safety limits
     graph = create_agent_state_graph()
-    
+
     result = await asyncio.wait_for(
         graph.ainvoke(state, config={'recursion_limit': 10}),
         timeout=5.0
     )
-    
+
     # Verify completion
     self.assertEqual(result['agent_state'], AgentState.FINISHED.value)
     self.assertLessEqual(result['iteration_flag']['current_value'], 3)

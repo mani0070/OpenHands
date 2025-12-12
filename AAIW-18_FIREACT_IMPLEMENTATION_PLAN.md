@@ -4,7 +4,7 @@
 
 Implement FireAct methodology where the agent uses failures as signals to systematically explore alternative approaches. This builds upon the existing Reflexion self-critique system (AAIW-10) by adding structured exploration strategies based on failure categorization.
 
-**Key Difference from Reflexion**: 
+**Key Difference from Reflexion**:
 - **Reflexion**: Learns from failures through self-critique and adjusts strategy
 - **FireAct**: Uses failures to drive systematic exploration of alternative approaches with structured search space
 
@@ -57,7 +57,7 @@ Implement FireAct methodology where the agent uses failures as signals to system
                     ↓
 4. ExplorationStrategy: Generate alternative approaches
    - COMMAND_ERROR → Parameter exploration
-   - FILE_NOT_FOUND → Path exploration  
+   - FILE_NOT_FOUND → Path exploration
    - PERMISSION_ERROR → Alternative tool exploration
    - etc.
                     ↓
@@ -89,33 +89,33 @@ class EnhancedFailureType(Enum):
     COMMAND_NOT_FOUND = "command_not_found"
     COMMAND_INVALID_ARGS = "command_invalid_args"
     COMMAND_TIMEOUT = "command_timeout"
-    
+
     # File errors (subdivided)
     FILE_NOT_FOUND_WRONG_PATH = "file_not_found_wrong_path"
     FILE_NOT_FOUND_NOT_EXISTS = "file_not_found_not_exists"
     FILE_PERMISSION_DENIED = "file_permission_denied"
     FILE_ALREADY_EXISTS = "file_already_exists"
-    
+
     # Syntax errors (subdivided)
     SYNTAX_ERROR_MISSING_QUOTE = "syntax_error_missing_quote"
     SYNTAX_ERROR_INDENTATION = "syntax_error_indentation"
     SYNTAX_ERROR_INVALID_CHAR = "syntax_error_invalid_char"
-    
+
     # Logic errors
     LOGIC_ERROR_WRONG_ALGORITHM = "logic_error_wrong_algorithm"
     LOGIC_ERROR_INFINITE_LOOP = "logic_error_infinite_loop"
     LOGIC_ERROR_OFF_BY_ONE = "logic_error_off_by_one"
-    
+
     # Dependency errors
     DEPENDENCY_NOT_INSTALLED = "dependency_not_installed"
     DEPENDENCY_VERSION_CONFLICT = "dependency_version_conflict"
     DEPENDENCY_IMPORT_ERROR = "dependency_import_error"
-    
+
     # Network errors
     NETWORK_CONNECTION_REFUSED = "network_connection_refused"
     NETWORK_TIMEOUT = "network_timeout"
     NETWORK_DNS_FAILURE = "network_dns_failure"
-    
+
     # Existing from Reflexion
     UNKNOWN = "unknown"
 
@@ -138,25 +138,25 @@ class EnhancedFailureAnalysis(FailureAnalysis):
 
 class EnhancedFailureDetector(FailureDetector):
     """Enhanced detector with fine-grained categorization."""
-    
+
     def detect_enhanced_failure(
         self, observation: Observation
     ) -> EnhancedFailureAnalysis | None:
         """Detect and categorize failure with exploration hints."""
         pass
-    
+
     def parse_failure_context(
         self, observation: Observation, failure_type: EnhancedFailureType
     ) -> dict[str, Any]:
         """Extract structured context from failure (paths, args, etc.)."""
         pass
-    
+
     def generate_exploration_hint(
         self, failure_type: EnhancedFailureType, context: dict
     ) -> ExplorationHint:
         """Generate exploration hints based on failure type."""
         pass
-    
+
     def find_similar_failures(
         self, current_failure: EnhancedFailureAnalysis
     ) -> list[str]:
@@ -201,11 +201,11 @@ class ExplorationCandidate(BaseModel):
 
 class ExplorationStrategy:
     """Generates exploration strategies based on failure type."""
-    
+
     def __init__(self, llm: LLM):
         self.llm = llm
         self.strategy_templates = self._load_strategy_templates()
-    
+
     def generate_exploration_candidates(
         self,
         failure_analysis: EnhancedFailureAnalysis,
@@ -214,17 +214,17 @@ class ExplorationStrategy:
     ) -> list[ExplorationCandidate]:
         """
         Generate ranked list of exploration candidates.
-        
+
         Args:
             failure_analysis: The enhanced failure analysis
             exploration_memory: Memory of what's been tried
             state: Current agent state
-            
+
         Returns:
             Ordered list of exploration candidates (highest priority first)
         """
         pass
-    
+
     def _explore_command_error(
         self, failure: EnhancedFailureAnalysis, memory: 'ExplorationMemory'
     ) -> list[ExplorationCandidate]:
@@ -235,7 +235,7 @@ class ExplorationStrategy:
         # - Try alternative commands (e.g., grep vs rg, cat vs less)
         # - Try command with corrected argument syntax
         pass
-    
+
     def _explore_file_not_found(
         self, failure: EnhancedFailureAnalysis, memory: 'ExplorationMemory'
     ) -> list[ExplorationCandidate]:
@@ -247,7 +247,7 @@ class ExplorationStrategy:
         # - Try creating the file
         # - Try alternative file names (common typos)
         pass
-    
+
     def _explore_permission_error(
         self, failure: EnhancedFailureAnalysis, memory: 'ExplorationMemory'
     ) -> list[ExplorationCandidate]:
@@ -257,7 +257,7 @@ class ExplorationStrategy:
         # - Try alternative tools that don't require permissions
         # - Try copying to accessible location
         pass
-    
+
     def _explore_syntax_error(
         self, failure: EnhancedFailureAnalysis, memory: 'ExplorationMemory'
     ) -> list[ExplorationCandidate]:
@@ -267,7 +267,7 @@ class ExplorationStrategy:
         # - Try simplified version
         # - Try line-by-line execution
         pass
-    
+
     def _explore_missing_dependency(
         self, failure: EnhancedFailureAnalysis, memory: 'ExplorationMemory'
     ) -> list[ExplorationCandidate]:
@@ -277,7 +277,7 @@ class ExplorationStrategy:
         # - Try alternative package names
         # - Try using builtin alternatives
         pass
-    
+
     async def generate_llm_guided_alternatives(
         self,
         failure: EnhancedFailureAnalysis,
@@ -285,7 +285,7 @@ class ExplorationStrategy:
     ) -> list[ExplorationCandidate]:
         """Use LLM to generate creative alternative approaches."""
         pass
-    
+
     def rank_candidates(
         self,
         candidates: list[ExplorationCandidate],
@@ -317,15 +317,15 @@ class ExplorationAttempt(BaseModel):
     failure_id: str  # ID of the failure that triggered this
     failure_type: EnhancedFailureType
     failure_context: dict[str, Any]
-    
+
     exploration_dimension: ExplorationDimension
     candidate_description: str
     action_taken: str
-    
+
     outcome: str  # "success", "failure", "partial_success"
     outcome_details: str
     new_failure_type: EnhancedFailureType | None  # If failed again
-    
+
     learned_lesson: str | None = None
 
 
@@ -335,26 +335,26 @@ class ExplorationPath(BaseModel):
     task_description: str
     initial_failure: EnhancedFailureAnalysis
     attempts: list[ExplorationAttempt] = Field(default_factory=list)
-    
+
     status: str = "exploring"  # "exploring", "resolved", "stuck"
     resolution_attempt_id: str | None = None  # Which attempt resolved it
     total_attempts: int = 0
-    
+
 
 class ExplorationMemory:
     """Tracks exploration history to avoid repeating failed attempts."""
-    
+
     def __init__(self):
         self.current_path: ExplorationPath | None = None
         self.path_history: list[ExplorationPath] = []
         self.failure_outcome_map: dict[str, list[str]] = {}  # failure_sig -> outcomes
-    
+
     def start_exploration(
         self, failure: EnhancedFailureAnalysis, task: str
     ) -> None:
         """Start a new exploration path."""
         pass
-    
+
     def record_attempt(
         self,
         candidate: ExplorationCandidate,
@@ -365,37 +365,37 @@ class ExplorationMemory:
     ) -> ExplorationAttempt:
         """Record an exploration attempt."""
         pass
-    
+
     def has_tried(
         self, candidate: ExplorationCandidate, failure_context: dict
     ) -> bool:
         """Check if we've already tried this candidate for similar failure."""
         pass
-    
+
     def get_untried_candidates(
         self, candidates: list[ExplorationCandidate]
     ) -> list[ExplorationCandidate]:
         """Filter candidates to only those not yet tried."""
         pass
-    
+
     def get_successful_patterns(
         self, failure_type: EnhancedFailureType
     ) -> list[ExplorationAttempt]:
         """Get attempts that successfully resolved this failure type."""
         pass
-    
+
     def mark_resolved(self, attempt_id: str) -> None:
         """Mark current path as resolved."""
         pass
-    
+
     def mark_stuck(self, reason: str) -> None:
         """Mark current path as stuck."""
         pass
-    
+
     def get_exploration_summary(self) -> dict[str, Any]:
         """Get summary of exploration for current path."""
         pass
-    
+
     def calculate_recovery_rate(self) -> float:
         """Calculate success rate across all exploration paths."""
         pass
@@ -426,43 +426,43 @@ class ExplorationStuckAnalysis(StuckDetector.StuckAnalysis):
 
 class EnhancedStuckDetector(StuckDetector):
     """Enhanced stuck detector aware of exploration patterns."""
-    
+
     def __init__(self, state: State, exploration_memory: ExplorationMemory):
         super().__init__(state)
         self.exploration_memory = exploration_memory
-    
+
     def is_stuck_exploration_loop(self) -> bool:
         """
         Detect if agent is stuck in exploration loop.
-        
+
         Conditions:
         - Repeating same failure type 3+ times
         - All exploration dimensions exhausted
         - No progress in last N attempts
         """
         pass
-    
+
     def is_stuck_shallow_exploration(self) -> bool:
         """
         Detect if agent is only exploring surface-level alternatives.
-        
+
         Conditions:
         - Only trying 1-2 dimensions
         - Not following through on failed attempts
         - Giving up too quickly
         """
         pass
-    
+
     def detect_exploration_cycling(self) -> bool:
         """
         Detect if agent is cycling through same alternatives.
-        
+
         Conditions:
         - Repeating candidates from memory
         - Circular dependency in exploration
         """
         pass
-    
+
     def suggest_recovery_strategy(
         self, stuck_analysis: ExplorationStuckAnalysis
     ) -> str:
@@ -493,7 +493,7 @@ class FireActModule:
     Main orchestrator for FireAct failure-driven exploration.
     Integrates with existing ReflectionModule.
     """
-    
+
     def __init__(
         self,
         llm: LLM,
@@ -503,12 +503,12 @@ class FireActModule:
         self.llm = llm
         self.reflection_module = reflection_module
         self.max_exploration_attempts = max_exploration_attempts
-        
+
         self.failure_detector = EnhancedFailureDetector()
         self.exploration_strategy = ExplorationStrategy(llm)
         self.exploration_memory = ExplorationMemory()
         self.stuck_detector = None  # Set by controller
-    
+
     async def handle_failure(
         self,
         observation: Observation,
@@ -518,7 +518,7 @@ class FireActModule:
     ) -> dict[str, Any]:
         """
         Main entry point for handling failures.
-        
+
         Workflow:
         1. Detect and categorize failure (enhanced)
         2. Check exploration memory
@@ -526,7 +526,7 @@ class FireActModule:
         4. Optionally trigger reflection
         5. Select next action
         6. Record attempt
-        
+
         Returns:
             {
                 'should_explore': bool,
@@ -540,30 +540,30 @@ class FireActModule:
         failure = self.failure_detector.detect_enhanced_failure(observation)
         if not failure:
             return {'should_explore': False}
-        
+
         # 2. Start or continue exploration
         if not self.exploration_memory.current_path:
             self.exploration_memory.start_exploration(failure, task_description)
-        
+
         # 3. Check if stuck
         if self.stuck_detector and self.stuck_detector.is_stuck_exploration_loop():
             return self._handle_stuck_state()
-        
+
         # 4. Generate candidates
         candidates = self.exploration_strategy.generate_exploration_candidates(
             failure, self.exploration_memory, state
         )
-        
+
         # 5. Filter untried candidates
         untried = self.exploration_memory.get_untried_candidates(candidates)
-        
+
         if not untried:
             # All candidates exhausted, trigger reflection
             return await self._trigger_reflection_fallback(failure, state)
-        
+
         # 6. Select best candidate
         selected = untried[0] if untried else None
-        
+
         return {
             'should_explore': True,
             'exploration_candidates': candidates,
@@ -571,17 +571,17 @@ class FireActModule:
             'reflection_triggered': False,
             'stuck': False,
         }
-    
+
     async def _trigger_reflection_fallback(
         self, failure: EnhancedFailureAnalysis, state: Any
     ) -> dict[str, Any]:
         """Trigger Reflexion when exploration exhausted."""
         pass
-    
+
     def _handle_stuck_state(self) -> dict[str, Any]:
         """Handle stuck exploration state."""
         pass
-    
+
     def record_outcome(
         self,
         candidate: ExplorationCandidate,
@@ -591,7 +591,7 @@ class FireActModule:
     ) -> None:
         """Record outcome of exploration attempt."""
         pass
-    
+
     def get_recovery_rate(self) -> float:
         """Get current recovery rate."""
         return self.exploration_memory.calculate_recovery_rate()
@@ -641,7 +641,7 @@ Generate 3-5 alternative approaches to try next:
 class AgentController:
     def __init__(self, ...):
         # ... existing init
-        
+
         # Add FireAct
         if self.fireact_enabled:
             self.fireact_module = FireActModule(
@@ -651,7 +651,7 @@ class AgentController:
             )
             # Link stuck detector
             self.fireact_module.stuck_detector = self._stuck_detector
-    
+
     async def _step_with_exception_handling(self) -> None:
         try:
             await self._step()
@@ -663,15 +663,15 @@ class AgentController:
                 await self._perform_reflection(e)
             else:
                 await self._react_to_exception(e)
-    
+
     async def _handle_failure_with_fireact(self, error: Exception) -> None:
         """Handle failure using FireAct exploration."""
         # Convert error to observation
         obs = ErrorObservation(content=str(error))
-        
+
         # Get last action
         last_action = self._get_last_action()
-        
+
         # Handle with FireAct
         result = await self.fireact_module.handle_failure(
             observation=obs,
@@ -679,7 +679,7 @@ class AgentController:
             state=self.state,
             task_description=self._get_task_description(),
         )
-        
+
         if result['should_explore'] and result['selected_candidate']:
             # Execute exploration candidate
             await self._execute_exploration_candidate(result['selected_candidate'])
@@ -771,7 +771,7 @@ Escalate to user / give up
 
 ### Risk 1: Exploration Explosion
 **Problem**: Too many candidates, slow execution
-**Mitigation**: 
+**Mitigation**:
 - Max 5 candidates per failure
 - Priority ranking
 - Timeout per exploration

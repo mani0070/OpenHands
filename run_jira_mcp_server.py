@@ -25,17 +25,17 @@ import sys
 try:
     from jira import JIRA
 except ImportError:
-    print("ERROR: jira library not installed. Install with: pip install jira")
+    print('ERROR: jira library not installed. Install with: pip install jira')
     sys.exit(1)
 
 try:
-    from mcp.server import Server
-    from mcp.server.sse import SseServerTransport
     import mcp.types as types
     import uvicorn
+    from mcp.server import Server
+    from mcp.server.sse import SseServerTransport
 except ImportError:
-    print("ERROR: Required MCP libraries not installed.")
-    print("Install with: pip install mcp uvicorn")
+    print('ERROR: Required MCP libraries not installed.')
+    print('Install with: pip install mcp uvicorn')
     sys.exit(1)
 
 
@@ -46,13 +46,13 @@ _jira = None
 def get_jira():
     global _jira
     if _jira is None:
-        site = os.getenv("JIRA_SITE")
-        email = os.getenv("JIRA_EMAIL")
-        token = os.getenv("JIRA_TOKEN")
+        site = os.getenv('JIRA_SITE')
+        email = os.getenv('JIRA_EMAIL')
+        token = os.getenv('JIRA_TOKEN')
 
         if not all([site, email, token]):
             raise ValueError(
-                "Missing required environment variables: JIRA_SITE, JIRA_EMAIL, JIRA_TOKEN"
+                'Missing required environment variables: JIRA_SITE, JIRA_EMAIL, JIRA_TOKEN'
             )
 
         _jira = JIRA(server=site, basic_auth=(email, token))
@@ -60,77 +60,77 @@ def get_jira():
 
 
 # Create MCP server
-app_mcp = Server("jira-mcp-server")
+app_mcp = Server('jira-mcp-server')
 
 
 @app_mcp.list_tools()
 async def list_tools():
     return [
         types.Tool(
-            name="jira_search_issues",
-            description="Search Jira issues using JQL (Jira Query Language). Returns up to 50 matching issues.",
+            name='jira_search_issues',
+            description='Search Jira issues using JQL (Jira Query Language). Returns up to 50 matching issues.',
             inputSchema={
-                "type": "object",
-                "properties": {
-                    "jql": {
-                        "type": "string",
-                        "description": "JQL query string (e.g., 'project = PROJ AND status = Open')",
+                'type': 'object',
+                'properties': {
+                    'jql': {
+                        'type': 'string',
+                        'description': "JQL query string (e.g., 'project = PROJ AND status = Open')",
                     }
                 },
-                "required": ["jql"],
+                'required': ['jql'],
             },
         ),
         types.Tool(
-            name="jira_create_issue",
-            description="Create a new Jira issue in the specified project.",
+            name='jira_create_issue',
+            description='Create a new Jira issue in the specified project.',
             inputSchema={
-                "type": "object",
-                "properties": {
-                    "project": {
-                        "type": "string",
-                        "description": "Project key (e.g., 'PROJ')",
+                'type': 'object',
+                'properties': {
+                    'project': {
+                        'type': 'string',
+                        'description': "Project key (e.g., 'PROJ')",
                     },
-                    "summary": {"type": "string", "description": "Issue summary/title"},
-                    "issuetype": {
-                        "type": "string",
-                        "description": "Issue type (default: 'Task')",
-                        "default": "Task",
+                    'summary': {'type': 'string', 'description': 'Issue summary/title'},
+                    'issuetype': {
+                        'type': 'string',
+                        'description': "Issue type (default: 'Task')",
+                        'default': 'Task',
                     },
                 },
-                "required": ["project", "summary"],
+                'required': ['project', 'summary'],
             },
         ),
         types.Tool(
-            name="jira_add_comment",
-            description="Add a comment to an existing Jira issue.",
+            name='jira_add_comment',
+            description='Add a comment to an existing Jira issue.',
             inputSchema={
-                "type": "object",
-                "properties": {
-                    "issue_key": {
-                        "type": "string",
-                        "description": "Issue key (e.g., 'PROJ-123')",
+                'type': 'object',
+                'properties': {
+                    'issue_key': {
+                        'type': 'string',
+                        'description': "Issue key (e.g., 'PROJ-123')",
                     },
-                    "comment": {"type": "string", "description": "Comment text"},
+                    'comment': {'type': 'string', 'description': 'Comment text'},
                 },
-                "required": ["issue_key", "comment"],
+                'required': ['issue_key', 'comment'],
             },
         ),
         types.Tool(
-            name="jira_transition",
+            name='jira_transition',
             description="Change the status of a Jira issue (e.g., move to 'In Progress', 'Done').",
             inputSchema={
-                "type": "object",
-                "properties": {
-                    "issue_key": {
-                        "type": "string",
-                        "description": "Issue key (e.g., 'PROJ-123')",
+                'type': 'object',
+                'properties': {
+                    'issue_key': {
+                        'type': 'string',
+                        'description': "Issue key (e.g., 'PROJ-123')",
                     },
-                    "status": {
-                        "type": "string",
-                        "description": "Target status name (e.g., 'In Progress', 'Done')",
+                    'status': {
+                        'type': 'string',
+                        'description': "Target status name (e.g., 'In Progress', 'Done')",
                     },
                 },
-                "required": ["issue_key", "status"],
+                'required': ['issue_key', 'status'],
             },
         ),
     ]
@@ -141,132 +141,132 @@ async def call_tool(name: str, arguments: dict):
     try:
         jira = get_jira()
 
-        if name == "jira_search_issues":
-            issues = jira.search_issues(arguments["jql"], maxResults=50)
+        if name == 'jira_search_issues':
+            issues = jira.search_issues(arguments['jql'], maxResults=50)
             results = [
                 {
-                    "key": issue.key,
-                    "summary": issue.fields.summary,
-                    "status": issue.fields.status.name,
+                    'key': issue.key,
+                    'summary': issue.fields.summary,
+                    'status': issue.fields.status.name,
                 }
                 for issue in issues
             ]
-            return [types.TextContent(type="text", text=json.dumps(results, indent=2))]
+            return [types.TextContent(type='text', text=json.dumps(results, indent=2))]
 
-        elif name == "jira_create_issue":
+        elif name == 'jira_create_issue':
             issue = jira.create_issue(
-                project=arguments["project"],
-                summary=arguments["summary"],
-                issuetype=arguments.get("issuetype", "Task"),
+                project=arguments['project'],
+                summary=arguments['summary'],
+                issuetype=arguments.get('issuetype', 'Task'),
             )
-            return [types.TextContent(type="text", text=f"Created {issue.key}")]
+            return [types.TextContent(type='text', text=f'Created {issue.key}')]
 
-        elif name == "jira_add_comment":
-            jira.add_comment(arguments["issue_key"], arguments["comment"])
+        elif name == 'jira_add_comment':
+            jira.add_comment(arguments['issue_key'], arguments['comment'])
             return [
                 types.TextContent(
-                    type="text", text=f"Comment added to {arguments['issue_key']}"
+                    type='text', text=f'Comment added to {arguments["issue_key"]}'
                 )
             ]
 
-        elif name == "jira_transition":
-            transitions = jira.transitions(arguments["issue_key"])
+        elif name == 'jira_transition':
+            transitions = jira.transitions(arguments['issue_key'])
             target = next(
                 (
                     t
                     for t in transitions
-                    if t["name"].lower() == arguments["status"].lower()
+                    if t['name'].lower() == arguments['status'].lower()
                 ),
                 None,
             )
             if target:
-                jira.transition_issue(arguments["issue_key"], target["id"])
+                jira.transition_issue(arguments['issue_key'], target['id'])
                 return [
                     types.TextContent(
-                        type="text",
-                        text=f"Moved {arguments['issue_key']} → {arguments['status']}",
+                        type='text',
+                        text=f'Moved {arguments["issue_key"]} → {arguments["status"]}',
                     )
                 ]
             else:
                 return [
                     types.TextContent(
-                        type="text", text=f"Status '{arguments['status']}' not found"
+                        type='text', text=f"Status '{arguments['status']}' not found"
                     )
                 ]
 
         else:
-            raise ValueError(f"Unknown tool: {name}")
+            raise ValueError(f'Unknown tool: {name}')
 
     except Exception as e:
-        return [types.TextContent(type="text", text=f"Error: {str(e)}")]
+        return [types.TextContent(type='text', text=f'Error: {str(e)}')]
 
 
 async def main():
     """Main entry point."""
-    parser = argparse.ArgumentParser(description="Jira MCP Server with SSE Transport")
-    parser.add_argument("--host", default="0.0.0.0", help="Host to bind to")
-    parser.add_argument("--port", type=int, default=8080, help="Port to bind to")
+    parser = argparse.ArgumentParser(description='Jira MCP Server with SSE Transport')
+    parser.add_argument('--host', default='0.0.0.0', help='Host to bind to')
+    parser.add_argument('--port', type=int, default=8080, help='Port to bind to')
     args = parser.parse_args()
 
-    print("=" * 60)
-    print("Starting Jira MCP SSE Server")
-    print("=" * 60)
-    print(f"Host: {args.host}")
-    print(f"Port: {args.port}")
-    print(f"SSE Endpoint: http://localhost:{args.port}/mcp/sse")
-    print(f"For OpenHands: http://host.docker.internal:{args.port}/mcp/sse")
-    print("=" * 60)
+    print('=' * 60)
+    print('Starting Jira MCP SSE Server')
+    print('=' * 60)
+    print(f'Host: {args.host}')
+    print(f'Port: {args.port}')
+    print(f'SSE Endpoint: http://localhost:{args.port}/mcp/sse')
+    print(f'For OpenHands: http://host.docker.internal:{args.port}/mcp/sse')
+    print('=' * 60)
     print()
 
     # Verify environment variables
-    required_env = ["JIRA_SITE", "JIRA_EMAIL", "JIRA_TOKEN"]
+    required_env = ['JIRA_SITE', 'JIRA_EMAIL', 'JIRA_TOKEN']
     missing = [env for env in required_env if not os.getenv(env)]
     if missing:
-        print(f"ERROR: Missing environment variables: {', '.join(missing)}")
-        print("\nSet them with:")
+        print(f'ERROR: Missing environment variables: {", ".join(missing)}')
+        print('\nSet them with:')
         for env in missing:
-            print(f"  export {env}=<value>")
+            print(f'  export {env}=<value>')
         sys.exit(1)
 
     # Create SSE transport
-    sse = SseServerTransport("/mcp/sse")
+    sse = SseServerTransport('/mcp/sse')
 
     # Create ASGI app that routes SSE requests properly
     async def sse_asgi_app(scope, receive, send):
         """ASGI app that handles SSE transport."""
-        if scope["type"] == "http" and scope["path"] == "/mcp/sse":
-            if scope["method"] == "GET":
+        if scope['type'] == 'http' and scope['path'] == '/mcp/sse':
+            if scope['method'] == 'GET':
                 # GET request - establish SSE connection
                 async with sse.connect_sse(scope, receive, send) as streams:
                     await app_mcp.run(
                         streams[0], streams[1], app_mcp.create_initialization_options()
                     )
-            elif scope["method"] == "POST":
+            elif scope['method'] == 'POST':
                 # POST request - handle MCP message (this sends response itself)
                 await sse.handle_post_message(scope, receive, send)
         else:
             # 404 for other paths
             await send(
                 {
-                    "type": "http.response.start",
-                    "status": 404,
-                    "headers": [[b"content-type", b"text/plain"]],
+                    'type': 'http.response.start',
+                    'status': 404,
+                    'headers': [[b'content-type', b'text/plain']],
                 }
             )
             await send(
                 {
-                    "type": "http.response.body",
-                    "body": b"Not Found",
+                    'type': 'http.response.body',
+                    'body': b'Not Found',
                 }
             )
 
     # Run server
     config = uvicorn.Config(
-        sse_asgi_app, host=args.host, port=args.port, log_level="info"
+        sse_asgi_app, host=args.host, port=args.port, log_level='info'
     )
     server = uvicorn.Server(config)
     await server.serve()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     asyncio.run(main())

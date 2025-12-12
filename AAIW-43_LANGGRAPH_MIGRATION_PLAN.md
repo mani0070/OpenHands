@@ -1,7 +1,7 @@
 # AAIW-43: Replace agent_controller.py with LangGraph StateGraph
 
-**Status:** In Progress  
-**Created:** December 8, 2025  
+**Status:** In Progress
+**Created:** December 8, 2025
 **Scope:** Full replacement of the ReAct loop in `agent_controller.py` with LangGraph StateGraph
 
 ---
@@ -130,38 +130,38 @@ from langgraph.graph.message import add_messages
 
 class AgentGraphState(TypedDict):
     """LangGraph state schema for agent controller."""
-    
+
     # Core execution state
     session_id: str
     agent_state: AgentState
     iteration: int
-    
+
     # Message/Event history (with reducer)
     events: Annotated[list[Event], add_messages]
-    
+
     # Pending execution
     pending_action: Action | None
     last_observation: Observation | None
-    
+
     # Control flags
     confirmation_mode: bool
     stuck_detected: bool
     budget_exceeded: bool
     max_iterations_reached: bool
-    
+
     # Multi-agent
     delegate_level: int
     delegate_controller: AgentController | None
-    
+
     # Integrations
     reflection_needed: bool
     fireact_exploration_needed: bool
     security_risk_detected: bool
-    
+
     # Error handling
     last_error: str | None
     recovery_attempted: bool
-    
+
     # Outputs
     task_outputs: dict
     completion_reason: str | None
@@ -352,7 +352,7 @@ class AgentGraphState(TypedDict):
    ```python
    def state_to_graph_state(state: State) -> AgentGraphState:
        """Convert old State to new AgentGraphState"""
-       
+
    def graph_state_to_state(graph_state: AgentGraphState) -> State:
        """Convert new AgentGraphState to old State"""
    ```
@@ -426,7 +426,7 @@ def build_agent_graph(
     **kwargs
 ) -> CompiledGraph:
     """Build the agent controller StateGraph."""
-    
+
     # Create context object with dependencies
     context = NodeContext(
         agent=agent,
@@ -434,19 +434,19 @@ def build_agent_graph(
         state_tracker=state_tracker,
         **kwargs
     )
-    
+
     # Build graph
     workflow = StateGraph(AgentGraphState)
-    
+
     # Add nodes
     workflow.add_node("initialization", lambda s: initialization(s, context))
     workflow.add_node("check_state", lambda s: check_state(s, context))
     workflow.add_node("delegate_handler", lambda s: delegate_handler(s, context))
     # ... add all other nodes
-    
+
     # Set entry point
     workflow.set_entry_point("initialization")
-    
+
     # Add conditional routing
     workflow.add_conditional_edges(
         "check_state",
@@ -458,9 +458,9 @@ def build_agent_graph(
             "error": "error_handler"
         }
     )
-    
+
     # Add more edges...
-    
+
     # Compile
     return workflow.compile()
 ```
@@ -489,12 +489,12 @@ from openhands.controller.graph.builder import build_agent_graph
 
 class LangGraphAgentController:
     """AgentController using LangGraph StateGraph for execution."""
-    
+
     def __init__(self, agent, event_stream, **kwargs):
         self.agent = agent
         self.event_stream = event_stream
         # ... initialize all components
-        
+
         # Build the graph
         self.graph = build_agent_graph(
             agent=agent,
@@ -502,15 +502,15 @@ class LangGraphAgentController:
             state_tracker=self.state_tracker,
             **kwargs
         )
-        
+
         # Initialize state
         self.graph_state = self._initialize_graph_state()
-        
+
     def step(self) -> None:
         """Execute one step using the graph."""
         # Convert to async
         asyncio.create_task(self._step())
-        
+
     async def _step(self) -> None:
         """Execute graph step."""
         try:
@@ -523,16 +523,16 @@ class LangGraphAgentController:
         except Exception as e:
             # Handle errors
             await self._react_to_exception(e)
-    
+
     def on_event(self, event: Event) -> None:
         """Handle incoming events."""
         # Update graph state with event
         self.graph_state["events"].append(event)
-        
+
         # Determine if should step
         if self.should_step(event):
             self.step()
-    
+
     # Implement all other AgentController methods...
 ```
 
@@ -793,7 +793,7 @@ langchain-core = "^0.3.0"
 
 ---
 
-**Implementation Owner:** TBD  
-**Architecture Review:** Required  
-**Security Review:** Required  
+**Implementation Owner:** TBD
+**Architecture Review:** Required
+**Security Review:** Required
 **Sign-off Required:** Tech Lead, Product Owner

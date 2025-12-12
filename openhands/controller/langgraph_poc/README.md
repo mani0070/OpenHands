@@ -190,6 +190,6 @@ Same as OpenHands project.
 
 ---
 
-**Version**: 1.0.0  
-**Status**: Production-ready POC  
+**Version**: 1.0.0
+**Status**: Production-ready POC
 **Task**: AAIW-42

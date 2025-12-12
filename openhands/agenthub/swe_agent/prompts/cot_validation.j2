@@ -8,41 +8,41 @@ Before executing your planned action, validate the quality of your reasoning:
 
 1. **Completeness Check**
    Have you considered all relevant aspects?
-   
+
    {% if required_considerations %}
    Required considerations:
    {% for req in required_considerations %}
    - {{ req }}
    {% endfor %}
    {% endif %}
-   
+
    Ask yourself: Am I missing any important factors?
 
 2. **Logic Check**
    Does your reasoning make sense?
-   
+
    - Are your conclusions supported by evidence?
    - Have you made any unsupported assumptions?
    - Is each step logically connected to the next?
 
 3. **Risk Assessment**
    What could go wrong?
-   
+
    **Potential failure points:**
    - Identify at least 2-3 ways this could fail
-   
+
    **Mitigation strategies:**
    - What will you do if each failure occurs?
-   
+
    **Reversibility:**
    - Can you undo this action if needed?
    - Do you need a backup first?
 
 4. **Alternative Approaches**
    Have you considered other options?
-   
+
    **Primary approach:** {{ primary_approach | default('Current planned action') }}
-   
+
    **Backup approach if primary fails:**
    - What's your Plan B?
    - Why is the primary approach better?
@@ -79,13 +79,13 @@ Can you clearly answer these questions?
 
 1. **What exactly will you do?**
    - Be specific about the command/action
-   
+
 2. **Why is this the right action?**
    - Explain the reasoning
-   
+
 3. **What do you expect to happen?**
    - Define success criteria
-   
+
 4. **How will you verify success?**
    - What will you check next?
 

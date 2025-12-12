@@ -2,8 +2,8 @@
 
 ## Overview
 
-**Task**: Research & working LangGraph POC with existing tools  
-**Status**: ✅ Complete  
+**Task**: Research & working LangGraph POC with existing tools
+**Status**: ✅ Complete
 **Date**: December 8, 2025
 
 Successfully implemented a minimal LangGraph proof-of-concept that integrates with OpenHands' existing tool system (BashTool, EditFileTool, BrowserTool) and can solve simple tasks like creating a hello.py file.
@@ -138,7 +138,7 @@ workflow.add_node('tools', tool_node)
 workflow.add_edge('tools', 'agent')
 workflow.add_conditional_edges('agent', should_continue, {
     'tools': 'tools',
-    'agent': 'agent', 
+    'agent': 'agent',
     'end': END
 })
 ```
@@ -269,13 +269,13 @@ The tool adapter pattern cleanly bridges OpenHands actions and LangGraph tools:
 class OpenHandsToolAdapter:
     def __init__(self, runtime: 'Runtime'):
         self.runtime = runtime
-    
+
     def get_tools(self) -> list:
         @tool
         def bash_execute(command: str) -> str:
             action = CmdRunAction(command=command)
             return self.runtime.run_action(action)
-        
+
         return [bash_execute, file_write, browse_url]
 ```
 
@@ -426,10 +426,10 @@ The implementation validates the feasibility of using LangGraph for orchestratin
 
 ---
 
-**Total Time**: ~9-13 hours (as estimated)  
-**Lines of Code**: ~1900 total (source + tests + docs)  
-**Files Created**: 11  
-**Tests**: 12+ test cases  
+**Total Time**: ~9-13 hours (as estimated)
+**Lines of Code**: ~1900 total (source + tests + docs)
+**Files Created**: 11
+**Tests**: 12+ test cases
 **Documentation**: 3 comprehensive guides
 
 **Ready for**: Phase 3 (Extended Testing and Validation)

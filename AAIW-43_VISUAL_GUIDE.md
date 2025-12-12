@@ -168,7 +168,7 @@
         │           │         │       │           │
         │           │    yes  │       │ no        │
         │           │         │       └──────────▶END
-        │           │         │                   
+        │           │         │
         │           │         └───────────────────┘
         │           │
         │           ▼
@@ -631,13 +631,13 @@ openhands/controller/
 
 - [ ] Why TypedDict instead of dataclass?
   - Answer: LangGraph requires TypedDict for state schema
-  
+
 - [ ] What is a reducer function?
   - Answer: Function that merges updates to list fields (e.g., add_messages)
-  
+
 - [ ] Do we keep the old State class?
   - Answer: Yes, for backward compatibility during migration
-  
+
 - [ ] How do we handle pickle serialization?
   - Answer: Convert to/from State for persistence
 

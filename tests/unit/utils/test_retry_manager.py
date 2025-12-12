@@ -1,8 +1,6 @@
 """Unit tests for the RetryManager class."""
 
-import asyncio
 import time
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -50,32 +48,32 @@ class TestRetryConfig:
 
     def test_invalid_max_retries(self):
         """Test that negative max_retries raises ValueError."""
-        with pytest.raises(ValueError, match="max_retries must be non-negative"):
+        with pytest.raises(ValueError, match='max_retries must be non-negative'):
             RetryConfig(max_retries=-1)
 
     def test_invalid_initial_delay(self):
         """Test that negative initial_delay raises ValueError."""
-        with pytest.raises(ValueError, match="initial_delay must be non-negative"):
+        with pytest.raises(ValueError, match='initial_delay must be non-negative'):
             RetryConfig(initial_delay=-1.0)
 
     def test_invalid_max_delay(self):
         """Test that max_delay less than initial_delay raises ValueError."""
         with pytest.raises(
             ValueError,
-            match="max_delay must be greater than or equal to initial_delay",
+            match='max_delay must be greater than or equal to initial_delay',
         ):
             RetryConfig(initial_delay=10.0, max_delay=5.0)
 
     def test_invalid_exponential_base(self):
         """Test that exponential_base <= 1.0 raises ValueError."""
-        with pytest.raises(ValueError, match="exponential_base must be greater than"):
+        with pytest.raises(ValueError, match='exponential_base must be greater than'):
             RetryConfig(exponential_base=1.0)
 
     def test_invalid_jitter_factor(self):
         """Test that jitter_factor outside [0.0, 1.0] raises ValueError."""
-        with pytest.raises(ValueError, match="jitter_factor must be between"):
+        with pytest.raises(ValueError, match='jitter_factor must be between'):
             RetryConfig(jitter_factor=1.5)
-        with pytest.raises(ValueError, match="jitter_factor must be between"):
+        with pytest.raises(ValueError, match='jitter_factor must be between'):
             RetryConfig(jitter_factor=-0.1)
 
 
@@ -132,10 +130,10 @@ class TestRetryManager:
         def successful_func():
             nonlocal call_count
             call_count += 1
-            return "success"
+            return 'success'
 
         result = successful_func()
-        assert result == "success"
+        assert result == 'success'
         assert call_count == 1
 
     def test_sync_success_after_retries(self):
@@ -150,11 +148,11 @@ class TestRetryManager:
             nonlocal call_count
             call_count += 1
             if call_count < 3:
-                raise ValueError("Temporary failure")
-            return "success"
+                raise ValueError('Temporary failure')
+            return 'success'
 
         result = eventually_successful_func()
-        assert result == "success"
+        assert result == 'success'
         assert call_count == 3
 
     def test_sync_failure_after_max_retries(self):
@@ -168,9 +166,9 @@ class TestRetryManager:
         def always_fails():
             nonlocal call_count
             call_count += 1
-            raise ValueError("Permanent failure")
+            raise ValueError('Permanent failure')
 
-        with pytest.raises(ValueError, match="Permanent failure"):
+        with pytest.raises(ValueError, match='Permanent failure'):
             always_fails()
 
         # Should be called max_retries + 1 times (initial + retries)
@@ -187,9 +185,9 @@ class TestRetryManager:
         def raises_type_error():
             nonlocal call_count
             call_count += 1
-            raise TypeError("Not retryable")
+            raise TypeError('Not retryable')
 
-        with pytest.raises(TypeError, match="Not retryable"):
+        with pytest.raises(TypeError, match='Not retryable'):
             raises_type_error()
 
         # Should only be called once
@@ -207,10 +205,10 @@ class TestRetryManager:
         async def successful_async_func():
             nonlocal call_count
             call_count += 1
-            return "success"
+            return 'success'
 
         result = await successful_async_func()
-        assert result == "success"
+        assert result == 'success'
         assert call_count == 1
 
     @pytest.mark.asyncio
@@ -226,11 +224,11 @@ class TestRetryManager:
             nonlocal call_count
             call_count += 1
             if call_count < 3:
-                raise ValueError("Temporary failure")
-            return "success"
+                raise ValueError('Temporary failure')
+            return 'success'
 
         result = await eventually_successful_async_func()
-        assert result == "success"
+        assert result == 'success'
         assert call_count == 3
 
     @pytest.mark.asyncio
@@ -245,9 +243,9 @@ class TestRetryManager:
         async def always_fails_async():
             nonlocal call_count
             call_count += 1
-            raise ValueError("Permanent failure")
+            raise ValueError('Permanent failure')
 
-        with pytest.raises(ValueError, match="Permanent failure"):
+        with pytest.raises(ValueError, match='Permanent failure'):
             await always_fails_async()
 
         # Should be called max_retries + 1 times
@@ -270,14 +268,14 @@ class TestRetryManager:
             nonlocal call_count
             call_count += 1
             if call_count < 3:
-                raise ValueError(f"Failure {call_count}")
-            return "success"
+                raise ValueError(f'Failure {call_count}')
+            return 'success'
 
         result = eventually_successful_func()
-        assert result == "success"
+        assert result == 'success'
         assert len(retry_attempts) == 2
-        assert retry_attempts[0] == (1, "Failure 1")
-        assert retry_attempts[1] == (2, "Failure 2")
+        assert retry_attempts[0] == (1, 'Failure 1')
+        assert retry_attempts[1] == (2, 'Failure 2')
 
     def test_execute_method_sync(self):
         """Test execute method for sync functions."""
@@ -290,11 +288,11 @@ class TestRetryManager:
             nonlocal call_count
             call_count += 1
             if call_count < 2:
-                raise ValueError("Temporary failure")
-            return f"{arg1}-{arg2}-{kwarg1}"
+                raise ValueError('Temporary failure')
+            return f'{arg1}-{arg2}-{kwarg1}'
 
-        result = manager.execute(my_func, "a", "b", kwarg1="c")
-        assert result == "a-b-c"
+        result = manager.execute(my_func, 'a', 'b', kwarg1='c')
+        assert result == 'a-b-c'
         assert call_count == 2
 
     @pytest.mark.asyncio
@@ -309,11 +307,11 @@ class TestRetryManager:
             nonlocal call_count
             call_count += 1
             if call_count < 2:
-                raise ValueError("Temporary failure")
-            return f"{arg1}-{arg2}-{kwarg1}"
+                raise ValueError('Temporary failure')
+            return f'{arg1}-{arg2}-{kwarg1}'
 
-        result = await manager.execute_async(my_async_func, "a", "b", kwarg1="c")
-        assert result == "a-b-c"
+        result = await manager.execute_async(my_async_func, 'a', 'b', kwarg1='c')
+        assert result == 'a-b-c'
         assert call_count == 2
 
     def test_delay_timing(self):
@@ -328,7 +326,7 @@ class TestRetryManager:
         @manager.retry
         def failing_func():
             call_times.append(time.time())
-            raise ValueError("Always fails")
+            raise ValueError('Always fails')
 
         start_time = time.time()
         try:

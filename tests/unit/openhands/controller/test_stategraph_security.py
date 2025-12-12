@@ -5,8 +5,7 @@ Focus on testing the StateGraph integration points, not internal module behavior
 """
 
 import unittest
-from unittest.mock import Mock, AsyncMock
-from typing import Dict, Any
+from unittest.mock import Mock
 
 from openhands.controller.state.langgraph_state import AgentGraphState
 from openhands.controller.stategraph_controller import (
@@ -18,70 +17,70 @@ from openhands.events.action import CmdRunAction
 
 class TestSecurityIntegration(unittest.IsolatedAsyncioTestCase):
     """Test SecurityAnalyzer integration with StateGraph."""
-    
+
     async def test_security_without_module_returns_router(self):
         """Test security node without module routes to router."""
         mock_action = Mock(spec=CmdRunAction)
-        mock_action.command = "some command"
-        
+        mock_action.command = 'some command'
+
         state: AgentGraphState = {
             'iteration': 4,
             'agent_state': AgentState.RUNNING,
             'pending_action': mock_action,
             'needs_security_check': True,
         }
-        
+
         # Execute without context
         update = await security_check_node(state, None)
-        
+
         # Should route to router as fallback
         self.assertEqual(update['next_node'], 'router')
         self.assertFalse(update['security_risk_detected'])
-        
+
     async def test_security_with_module_no_pending_action(self):
         """Test security node when no pending action."""
         # Setup mocks
         mock_security = Mock()
-        
+
         context = {
             'security_analyzer': mock_security,
         }
-        
+
         state: AgentGraphState = {
             'iteration': 5,
             'agent_state': AgentState.RUNNING,
             'needs_security_check': True,
         }
-        
+
         # Execute security check
         update = await security_check_node(state, context)
-        
+
         # Should route to router
         self.assertEqual(update['next_node'], 'router')
         self.assertFalse(update['security_risk_detected'])
-        
+
     async def test_security_with_pending_action(self):
         """Test security node with pending action."""
         # Setup mocks
         mock_action = Mock(spec=CmdRunAction)
-        mock_action.command = "ls -la"
-        
+        mock_action.command = 'ls -la'
+
         mock_security = Mock()
-        
+
         context = {
             'security_analyzer': mock_security,
         }
-        
+
         state: AgentGraphState = {
             'iteration': 6,
             'agent_state': AgentState.RUNNING,
             'pending_action': mock_action,
             'needs_security_check': True,
         }
-        
+
         # Execute security check
         update = await security_check_node(state, context)
-        
+
         # Should complete check and route to router
         self.assertEqual(update['next_node'], 'router')
         self.assertFalse(update['security_risk_detected'])

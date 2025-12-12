@@ -7,13 +7,13 @@ Before taking your first action, use the `think` tool to analyze:
 
 1. **What exactly needs to be done?**
    - Task: {{ task_description | default('Analyze the task requirements') }}
-   
+
 2. **What information do I have?**
    {% if state_context %}
    - Working directory: {{ state_context.working_dir | default('unknown') }}
    - Available context: Files, commands, observations
    {% endif %}
-   
+
 3. **What's my high-level strategy?**
    - Outline 3-5 main steps
    - Identify dependencies between steps
@@ -27,11 +27,11 @@ Continue building your understanding:
 1. **Progress so far:**
    - What have you learned from previous actions?
    - Are you on the right track?
-   
+
 2. **Current action:**
    - What are you about to do?
    - Why is this the logical next step?
-   
+
 3. **Validation:**
    - How will you know if this succeeds?
 
@@ -44,7 +44,7 @@ Reflect on your progress:
    {% if state_context and state_context.modified_files %}
    - Modified files: {{ state_context.modified_files | join(', ') }}
    {% endif %}
-   
+
 2. **Did my last action succeed?**
    {% if last_action_failed %}
    ❌ **Previous Action Failed**
@@ -53,10 +53,10 @@ Reflect on your progress:
    {% else %}
    ✓ Last action succeeded
    {% endif %}
-   
+
 3. **What's the next logical step?**
    - Continue with the plan, or adjust strategy?
-   
+
 4. **Do I need to adjust my strategy?**
    - Are there new insights that change the approach?
    - Should I try a different path?

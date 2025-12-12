@@ -48,8 +48,12 @@ class TrajectoryDatabase:
                 str(self.db_path),
                 detect_types=sqlite3.PARSE_DECLTYPES | sqlite3.PARSE_COLNAMES,
                 check_same_thread=False,  # Allow multi-threaded access with proper synchronization
+                timeout=5.0,
             )
             self._connection.row_factory = sqlite3.Row
+            # Improve concurrency to avoid transient "database is locked" errors
+            self._connection.execute('PRAGMA busy_timeout = 5000')
+            self._connection.execute('PRAGMA journal_mode = WAL')
             # Enable foreign key constraints
             self._connection.execute('PRAGMA foreign_keys = ON')
         yield self._connection

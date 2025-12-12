@@ -82,7 +82,7 @@ class AgentSession:
         self._status_callback = status_callback
         self.user_id = user_id
         self.logger = OpenHandsLoggerAdapter(
-            extra={"session_id": sid, "user_id": user_id}
+            extra={'session_id': sid, 'user_id': user_id}
         )
         self.llm_registry = llm_registry
         self.conversation_stats = conversation_stats
@@ -116,11 +116,11 @@ class AgentSession:
         """
         if self.controller or self.runtime:
             raise RuntimeError(
-                "Session already started. You need to close this session and start a new one."
+                'Session already started. You need to close this session and start a new one.'
             )
 
         if self._closed:
-            self.logger.warning("Session closed before starting")
+            self.logger.warning('Session closed before starting')
             return
         self._starting = True
         started_at = time.time()
@@ -144,7 +144,7 @@ class AgentSession:
 
             repo_directory = None
             if self.runtime and runtime_connected and selected_repository:
-                repo_directory = selected_repository.split("/")[-1]
+                repo_directory = selected_repository.split('/')[-1]
 
             if git_provider_tokens:
                 provider_handler = ProviderHandler(provider_tokens=git_provider_tokens)
@@ -207,18 +207,18 @@ class AgentSession:
             duration = time.time() - started_at
 
             log_metadata = {
-                "signal": "agent_session_start",
-                "success": success,
-                "duration": duration,
-                "restored_state": restored_state,
+                'signal': 'agent_session_start',
+                'success': success,
+                'duration': duration,
+                'restored_state': restored_state,
             }
             if success:
                 self.logger.info(
-                    f"Agent session start succeeded in {duration}s", extra=log_metadata
+                    f'Agent session start succeeded in {duration}s', extra=log_metadata
                 )
             else:
                 self.logger.error(
-                    f"Agent session start failed in {duration}s", extra=log_metadata
+                    f'Agent session start failed in {duration}s', extra=log_metadata
                 )
 
     async def close(self) -> None:
@@ -228,12 +228,12 @@ class AgentSession:
         self._closed = True
         while self._starting and should_continue():
             self.logger.debug(
-                f"Waiting for initialization to finish before closing session {self.sid}"
+                f'Waiting for initialization to finish before closing session {self.sid}'
             )
             await asyncio.sleep(WAIT_TIME_BEFORE_CLOSE_INTERVAL)
             if time.time() <= self._started_at + WAIT_TIME_BEFORE_CLOSE:
                 self.logger.error(
-                    f"Waited too long for initialization to finish before closing session {self.sid}"
+                    f'Waited too long for initialization to finish before closing session {self.sid}'
                 )
                 break
         if self.event_stream is not None:
@@ -314,12 +314,12 @@ class AgentSession:
         Raises if already created, possibly in other situations.
         """
         if self.runtime is not None:
-            raise RuntimeError("Runtime already created")
+            raise RuntimeError('Runtime already created')
 
         custom_secrets_handler = Secrets(custom_secrets=custom_secrets or {})  # type: ignore[arg-type]
         env_vars = custom_secrets_handler.get_env_vars()
 
-        self.logger.debug(f"Initializing runtime `{runtime_name}` now...")
+        self.logger.debug(f'Initializing runtime `{runtime_name}` now...')
         runtime_cls = get_runtime_cls(runtime_name)
         if runtime_cls == RemoteRuntime:
             # If provider tokens is passed in custom secrets, then remove provider from provider tokens
@@ -365,10 +365,10 @@ class AgentSession:
         try:
             await self.runtime.connect()
         except AgentRuntimeUnavailableError as e:
-            self.logger.error(f"Runtime initialization failed: {e}")
+            self.logger.error(f'Runtime initialization failed: {e}')
             if self._status_callback:
                 self._status_callback(
-                    "error", RuntimeStatus.ERROR_RUNTIME_DISCONNECTED, str(e)
+                    'error', RuntimeStatus.ERROR_RUNTIME_DISCONNECTED, str(e)
                 )
             return False
 
@@ -379,7 +379,7 @@ class AgentSession:
         await call_sync_from_async(self.runtime.maybe_setup_git_hooks)
 
         self.logger.debug(
-            f"Runtime initialized with plugins: {[plugin.name for plugin in self.runtime.plugins]}"
+            f'Runtime initialized with plugins: {[plugin.name for plugin in self.runtime.plugins]}'
         )
         return True
 
@@ -407,27 +407,53 @@ class AgentSession:
             Agent Controller and a bool indicating if state was restored from a previous conversation
         """
         if self.controller is not None:
-            raise RuntimeError("Controller already created")
+            raise RuntimeError('Controller already created')
         if self.runtime is None:
             raise RuntimeError(
-                "Runtime must be initialized before the agent controller"
+                'Runtime must be initialized before the agent controller'
             )
 
         msg = (
-            "\n--------------------------------- OpenHands Configuration ---------------------------------\n"
-            f"LLM: {agent.llm.config.model}\n"
-            f"Base URL: {agent.llm.config.base_url}\n"
-            f"Agent: {agent.name}\n"
-            f"Runtime: {self.runtime.__class__.__name__}\n"
-            f"Plugins: {[p.name for p in agent.sandbox_plugins] if agent.sandbox_plugins else 'None'}\n"
-            "-------------------------------------------------------------------------------------------"
+            '\n--------------------------------- OpenHands Configuration ---------------------------------\n'
+            f'LLM: {agent.llm.config.model}\n'
+            f'Base URL: {agent.llm.config.base_url}\n'
+            f'Agent: {agent.name}\n'
+            f'Runtime: {self.runtime.__class__.__name__}\n'
+            f'Plugins: {[p.name for p in agent.sandbox_plugins] if agent.sandbox_plugins else "None"}\n'
+            '-------------------------------------------------------------------------------------------'
         )
         self.logger.debug(msg)
         initial_state = self._maybe_restore_state()
 
+        # Validate controller configuration (AAIW-45 Phase 1)
+        agent_config = config.get_agent_config()
+        if (
+            config.workflow_path
+            and hasattr(agent_config, 'use_stategraph_controller')
+            and agent_config.use_stategraph_controller
+        ):
+            self.logger.warning(
+                'Both workflow_path and use_stategraph_controller are set. '
+                'workflow_path takes priority. StateGraphController will be ignored.'
+            )
+
         # Check if LangGraph workflow is configured
         if config.workflow_path:
+            # Enable workflow_mode on agent BEFORE controller is created so workflow_control tool is registered
+            if hasattr(agent, 'config'):
+                agent.config.workflow_mode = True
+                # Force agent to regenerate tools with workflow_control included
+                # The tools are stored in agent.tools and built by _get_tools()
+                if hasattr(agent, '_get_tools') and callable(agent._get_tools):
+                    agent.tools = agent._get_tools()
+                    self.logger.info(
+                        '[AgentSession] Regenerated agent tools with workflow_control'
+                    )
+                self.logger.info(
+                    '[AgentSession] Enabled workflow_mode on agent for LangGraphController'
+                )
             from openhands.controller.langgraph_controller import LangGraphController
+
             controller = LangGraphController(
                 workflow_path=config.workflow_path,
                 agent=agent,
@@ -445,27 +471,39 @@ class AgentSession:
                 status_callback=self._status_callback,
                 initial_state=initial_state,
                 replay_events=replay_events,
-                security_analyzer=self.runtime.security_analyzer if self.runtime else None,
+                security_analyzer=self.runtime.security_analyzer
+                if self.runtime
+                else None,
             )
-            self.logger.info(f"Using LangGraph controller with workflow: {config.workflow_path}")
+            self.logger.info(
+                f'Using LangGraph controller with workflow: {config.workflow_path}'
+            )
         else:
-            controller = AgentController(
+            # Use controller factory for Phase 5 rollout
+            from openhands.controller.controller_factory import (
+                create_agent_controller,
+            )
+
+            controller = create_agent_controller(
+                agent=agent,
                 sid=self.sid,
-                user_id=self.user_id,
-                file_store=self.file_store,
                 event_stream=self.event_stream,
                 conversation_stats=self.conversation_stats,
-                agent=agent,
+                config=config,
                 iteration_delta=int(max_iterations),
                 budget_per_task_delta=max_budget_per_task,
                 agent_to_llm_config=agent_to_llm_config,
                 agent_configs=agent_configs,
+                file_store=self.file_store,
+                user_id=self.user_id,
                 confirmation_mode=config.security.confirmation_mode,
                 headless_mode=False,
                 status_callback=self._status_callback,
                 initial_state=initial_state,
                 replay_events=replay_events,
-                security_analyzer=self.runtime.security_analyzer if self.runtime else None,
+                security_analyzer=self.runtime.security_analyzer
+                if self.runtime
+                else None,
             )
 
         return (controller, initial_state is not None)
@@ -525,13 +563,13 @@ class AgentSession:
             restored_state = State.restore_from_session(
                 self.sid, self.file_store, self.user_id
             )
-            self.logger.debug(f"Restored state from session, sid: {self.sid}")
+            self.logger.debug(f'Restored state from session, sid: {self.sid}')
         except Exception as e:
             if self.event_stream.get_latest_event_id() > 0:
                 # if we have events, we should have a state
-                self.logger.warning(f"State could not be restored: {e}")
+                self.logger.warning(f'State could not be restored: {e}')
             else:
-                self.logger.debug("No events found, no state to restore")
+                self.logger.debug('No events found, no state to restore')
         return restored_state
 
     def is_closed(self) -> bool:

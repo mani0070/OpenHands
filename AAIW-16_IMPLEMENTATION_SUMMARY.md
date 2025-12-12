@@ -4,8 +4,8 @@
 
 This document summarizes the implementation of the **Trajectory Replay UI** feature, which provides a web-based interface for visualizing and replaying agent trajectories step-by-step.
 
-**JIRA Issue**: AAIW-16  
-**Status**: ✅ Completed  
+**JIRA Issue**: AAIW-16
+**Status**: ✅ Completed
 **Implementation Date**: December 7, 2025
 
 ---
@@ -13,7 +13,7 @@ This document summarizes the implementation of the **Trajectory Replay UI** feat
 ## ✅ Acceptance Criteria - All Met
 
 ### ✓ React component `TrajectoryReplay` created
-**File**: `frontend/src/components/features/trajectory/trajectory-replay.tsx`  
+**File**: `frontend/src/components/features/trajectory/trajectory-replay.tsx`
 - Full TypeScript implementation
 - ~450 lines of production-ready code
 - Comprehensive prop types and interfaces
@@ -191,7 +191,7 @@ import { TrajectoryReplay } from "#/components/features/trajectory";
 
 function ConversationView() {
   const [open, setOpen] = useState(false);
-  
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger>View Trajectory</DialogTrigger>
@@ -435,18 +435,18 @@ Potential improvements for future iterations:
 ## 🎉 Success Metrics
 
 **All acceptance criteria met:**
-✅ React component created  
-✅ Step-by-step navigation working  
-✅ Displays thoughts, tool calls, and results  
-✅ Diff viewer integrated  
+✅ React component created
+✅ Step-by-step navigation working
+✅ Displays thoughts, tool calls, and results
+✅ Diff viewer integrated
 
 **Additional achievements:**
-✅ Keyboard shortcuts implemented  
-✅ Comprehensive error handling  
-✅ Loading states  
-✅ Responsive design  
-✅ Complete documentation  
-✅ Demo page created  
+✅ Keyboard shortcuts implemented
+✅ Comprehensive error handling
+✅ Loading states
+✅ Responsive design
+✅ Complete documentation
+✅ Demo page created
 
 ---
 

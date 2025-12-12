@@ -42,20 +42,20 @@ def _get_cot_guidance(self, state: State) -> str:
         failure_count=self.consecutive_failures,
         task_type='code_execution'
     )
-    
+
     # Check if should use CoT
     should_use_cot, trigger_reason = self.cot_module.should_use_cot(
         task=task_description,
         recent_failures=recent_failures,
         force_cot=False
     )
-    
+
     if not should_use_cot:
         return ''
-    
+
     # Record metrics
     self.cot_metrics.record_cot_activation(trigger_reason, complexity.name)
-    
+
     # Generate guidance
     return formatted_guidance
 ```
@@ -104,14 +104,14 @@ def _get_cot_failure_analysis(
         failure_count=exploration_path.total_attempts,
         task_type='failure_recovery'
     )
-    
+
     # Generate structured reasoning
     reasoning_guide = {
         'use_cot': True,
         'complexity': complexity.name,
         'reasoning_steps': [...]
     }
-    
+
     return reasoning_guide
 ```
 
@@ -136,7 +136,7 @@ def _get_cot_failure_analysis(
 if controller.has_cot_support():
     # Get metrics from agent
     metrics = controller.get_cot_metrics_summary()
-    
+
     if metrics:
         print(f"CoT Usage: {metrics['cot_usage']['usage_rate']}%")
         print(f"Improvement: {metrics['improvement']['percentage']}%")
@@ -259,7 +259,7 @@ Task Received
    • Search and analyze files systematically
    • Map out conditional branches
    • Plan error handling
-   
+
    Use the 'think' tool to show your reasoning before acting.
    </COT_GUIDANCE>
 
@@ -313,16 +313,16 @@ controller = AgentController(agent, event_stream, ...)
 # Check CoT support
 if controller.has_cot_support():
     print("✓ Agent supports CoT reasoning")
-    
+
     # Get metrics after task completion
     metrics = controller.get_cot_metrics_summary()
-    
+
     if metrics and metrics['cot_usage']['tasks_attempted'] > 0:
         print(f"CoT Usage Rate: {metrics['cot_usage']['usage_rate']}%")
         print(f"CoT Success Rate: {metrics['cot_performance']['success_rate']}%")
         print(f"Baseline Success Rate: {metrics['baseline_performance']['success_rate']}%")
         print(f"Improvement: {metrics['improvement']['percentage']}%")
-        
+
         if metrics['improvement']['meets_criteria']:
             print("✓ Success rate improved by >=10%")
 ```
@@ -444,6 +444,6 @@ Successfully extended AAIW-19 Chain-of-Thought implementation to cover:
 - Enhanced failure recovery capabilities
 - Comprehensive metrics tracking
 
-**Status**: COMPLETE ✅  
-**Date**: December 2025  
+**Status**: COMPLETE ✅
+**Date**: December 2025
 **Version**: 2.0 (Extended)

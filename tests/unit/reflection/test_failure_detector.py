@@ -18,8 +18,8 @@ class TestFailureDetection:
     def test_detect_command_error(self, detector):
         """Test detecting command execution errors."""
         observation = CmdOutputObservation(
-            content="Command output",
-            command="test_command",
+            content='Command output',
+            command='test_command',
             exit_code=1,
             command_id=-1,
         )
@@ -32,19 +32,19 @@ class TestFailureDetection:
 
     def test_detect_syntax_error(self, detector):
         """Test detecting syntax errors."""
-        observation = ErrorObservation(content="SyntaxError: invalid syntax at line 10")
+        observation = ErrorObservation(content='SyntaxError: invalid syntax at line 10')
 
         failure = detector.detect_failure(observation)
 
         assert failure is not None
         assert failure.failure_type == FailureType.SYNTAX_ERROR
-        assert "SyntaxError" in failure.error_message
+        assert 'SyntaxError' in failure.error_message
 
     def test_detect_file_not_found(self, detector):
         """Test detecting file not found errors."""
         observation = CmdOutputObservation(
-            content="cat: test.txt: No such file or directory",
-            command="cat test.txt",
+            content='cat: test.txt: No such file or directory',
+            command='cat test.txt',
             exit_code=1,
             command_id=-1,
         )
@@ -53,17 +53,17 @@ class TestFailureDetection:
 
         assert failure is not None
         assert failure.failure_type == FailureType.FILE_NOT_FOUND
-        assert "No such file" in failure.error_message
+        assert 'No such file' in failure.error_message
 
     def test_detect_permission_error(self, detector):
         """Test detecting permission errors."""
-        observation = ErrorObservation(content="PermissionError: Access is denied")
+        observation = ErrorObservation(content='PermissionError: Access is denied')
 
         failure = detector.detect_failure(observation)
 
         assert failure is not None
         assert failure.failure_type == FailureType.PERMISSION_ERROR
-        assert "denied" in failure.error_message.lower()
+        assert 'denied' in failure.error_message.lower()
 
     def test_detect_missing_dependency(self, detector):
         """Test detecting missing dependency errors."""
@@ -75,11 +75,11 @@ class TestFailureDetection:
 
         assert failure is not None
         assert failure.failure_type == FailureType.MISSING_DEPENDENCY
-        assert "ModuleNotFoundError" in failure.error_message
+        assert 'ModuleNotFoundError' in failure.error_message
 
     def test_detect_timeout(self, detector):
         """Test detecting timeout errors."""
-        observation = ErrorObservation(content="Error: Connection timed out")
+        observation = ErrorObservation(content='Error: Connection timed out')
 
         failure = detector.detect_failure(observation)
 
@@ -89,7 +89,7 @@ class TestFailureDetection:
     def test_detect_network_error(self, detector):
         """Test detecting network errors."""
         observation = ErrorObservation(
-            content="ConnectionError: Network is unreachable"
+            content='ConnectionError: Network is unreachable'
         )
 
         failure = detector.detect_failure(observation)
@@ -100,8 +100,8 @@ class TestFailureDetection:
     def test_no_failure_on_success(self, detector):
         """Test that no failure is detected on successful operations."""
         observation = CmdOutputObservation(
-            content="Success output",
-            command="test_command",
+            content='Success output',
+            command='test_command',
             exit_code=0,
             command_id=-1,
         )
@@ -116,7 +116,7 @@ class TestFailureClassification:
 
     def test_classify_syntax_error(self, detector):
         """Test classifying syntax errors."""
-        error_content = "SyntaxError: unexpected token"
+        error_content = 'SyntaxError: unexpected token'
 
         failure_type = detector.classify_failure(error_content)
 
@@ -124,7 +124,7 @@ class TestFailureClassification:
 
     def test_classify_permission_error(self, detector):
         """Test classifying permission errors."""
-        error_content = "Permission denied: cannot access file"
+        error_content = 'Permission denied: cannot access file'
 
         failure_type = detector.classify_failure(error_content)
 
@@ -132,7 +132,7 @@ class TestFailureClassification:
 
     def test_classify_file_not_found(self, detector):
         """Test classifying file not found errors."""
-        error_content = "FileNotFoundError: file.txt does not exist"
+        error_content = 'FileNotFoundError: file.txt does not exist'
 
         failure_type = detector.classify_failure(error_content)
 
@@ -148,7 +148,7 @@ class TestFailureClassification:
 
     def test_classify_timeout(self, detector):
         """Test classifying timeout errors."""
-        error_content = "Operation timed out after 30 seconds"
+        error_content = 'Operation timed out after 30 seconds'
 
         failure_type = detector.classify_failure(error_content)
 
@@ -156,7 +156,7 @@ class TestFailureClassification:
 
     def test_classify_unknown(self, detector):
         """Test classifying unknown errors."""
-        error_content = "Some random error message"
+        error_content = 'Some random error message'
 
         failure_type = detector.classify_failure(error_content)
 
@@ -170,12 +170,12 @@ class TestRecoverability:
         """Test that file not found errors are recoverable."""
         failure = FailureAnalysis(
             failure_type=FailureType.FILE_NOT_FOUND,
-            description="File not found",
+            description='File not found',
             severity=0.5,
             recoverable=True,
             suggested_actions=[],
-            error_message="",
-            observation_content="",
+            error_message='',
+            observation_content='',
         )
 
         assert detector.is_recoverable(failure) is True
@@ -184,12 +184,12 @@ class TestRecoverability:
         """Test that syntax errors are recoverable."""
         failure = FailureAnalysis(
             failure_type=FailureType.SYNTAX_ERROR,
-            description="Syntax error",
+            description='Syntax error',
             severity=0.6,
             recoverable=True,
             suggested_actions=[],
-            error_message="",
-            observation_content="",
+            error_message='',
+            observation_content='',
         )
 
         assert detector.is_recoverable(failure) is True
@@ -198,12 +198,12 @@ class TestRecoverability:
         """Test that permission errors are not recoverable."""
         failure = FailureAnalysis(
             failure_type=FailureType.PERMISSION_ERROR,
-            description="Permission denied",
+            description='Permission denied',
             severity=0.7,
             recoverable=False,
             suggested_actions=[],
-            error_message="",
-            observation_content="",
+            error_message='',
+            observation_content='',
         )
 
         assert detector.is_recoverable(failure) is False
@@ -212,12 +212,12 @@ class TestRecoverability:
         """Test that network errors are not recoverable."""
         failure = FailureAnalysis(
             failure_type=FailureType.NETWORK_ERROR,
-            description="Network error",
+            description='Network error',
             severity=0.8,
             recoverable=False,
             suggested_actions=[],
-            error_message="",
-            observation_content="",
+            error_message='',
+            observation_content='',
         )
 
         assert detector.is_recoverable(failure) is False
@@ -226,12 +226,12 @@ class TestRecoverability:
         """Test that high severity failures are not recoverable."""
         failure = FailureAnalysis(
             failure_type=FailureType.COMMAND_ERROR,
-            description="Critical error",
+            description='Critical error',
             severity=0.9,
             recoverable=True,
             suggested_actions=[],
-            error_message="",
-            observation_content="",
+            error_message='',
+            observation_content='',
         )
 
         assert detector.is_recoverable(failure) is False
@@ -242,34 +242,34 @@ class TestSuggestedActions:
 
     def test_suggestions_for_syntax_error(self, detector):
         """Test suggestions for syntax errors."""
-        error_content = "SyntaxError: invalid syntax"
+        error_content = 'SyntaxError: invalid syntax'
         failure_type = FailureType.SYNTAX_ERROR
 
         suggestions = detector._suggest_actions(failure_type, error_content)
 
         assert len(suggestions) > 0
-        assert any("syntax" in s.lower() for s in suggestions)
+        assert any('syntax' in s.lower() for s in suggestions)
 
     def test_suggestions_for_file_not_found(self, detector):
         """Test suggestions for file not found errors."""
-        error_content = "No such file or directory"
+        error_content = 'No such file or directory'
         failure_type = FailureType.FILE_NOT_FOUND
 
         suggestions = detector._suggest_actions(failure_type, error_content)
 
         assert len(suggestions) > 0
-        assert any("file" in s.lower() or "path" in s.lower() for s in suggestions)
+        assert any('file' in s.lower() or 'path' in s.lower() for s in suggestions)
 
     def test_suggestions_for_missing_dependency(self, detector):
         """Test suggestions for missing dependency errors."""
-        error_content = "ModuleNotFoundError"
+        error_content = 'ModuleNotFoundError'
         failure_type = FailureType.MISSING_DEPENDENCY
 
         suggestions = detector._suggest_actions(failure_type, error_content)
 
         assert len(suggestions) > 0
         assert any(
-            "install" in s.lower() or "dependency" in s.lower() for s in suggestions
+            'install' in s.lower() or 'dependency' in s.lower() for s in suggestions
         )
 
 
@@ -280,12 +280,12 @@ class TestFailureHistory:
         """Test adding failures to history."""
         failure = FailureAnalysis(
             failure_type=FailureType.FILE_NOT_FOUND,
-            description="File not found",
+            description='File not found',
             severity=0.5,
             recoverable=True,
             suggested_actions=[],
-            error_message="",
-            observation_content="",
+            error_message='',
+            observation_content='',
         )
 
         detector.add_to_history(failure)
@@ -297,21 +297,21 @@ class TestFailureHistory:
         """Test detecting repeated failures of the same type."""
         failure1 = FailureAnalysis(
             failure_type=FailureType.FILE_NOT_FOUND,
-            description="File not found 1",
+            description='File not found 1',
             severity=0.5,
             recoverable=True,
             suggested_actions=[],
-            error_message="",
-            observation_content="",
+            error_message='',
+            observation_content='',
         )
         failure2 = FailureAnalysis(
             failure_type=FailureType.FILE_NOT_FOUND,
-            description="File not found 2",
+            description='File not found 2',
             severity=0.5,
             recoverable=True,
             suggested_actions=[],
-            error_message="",
-            observation_content="",
+            error_message='',
+            observation_content='',
         )
 
         detector.add_to_history(failure1)
@@ -323,21 +323,21 @@ class TestFailureHistory:
         """Test that different failure types are not considered repeated."""
         failure1 = FailureAnalysis(
             failure_type=FailureType.FILE_NOT_FOUND,
-            description="File not found",
+            description='File not found',
             severity=0.5,
             recoverable=True,
             suggested_actions=[],
-            error_message="",
-            observation_content="",
+            error_message='',
+            observation_content='',
         )
         failure2 = FailureAnalysis(
             failure_type=FailureType.SYNTAX_ERROR,
-            description="Syntax error",
+            description='Syntax error',
             severity=0.6,
             recoverable=True,
             suggested_actions=[],
-            error_message="",
-            observation_content="",
+            error_message='',
+            observation_content='',
         )
 
         detector.add_to_history(failure1)
@@ -349,12 +349,12 @@ class TestFailureHistory:
         """Test that single failure doesn't trigger repeated detection."""
         failure = FailureAnalysis(
             failure_type=FailureType.FILE_NOT_FOUND,
-            description="File not found",
+            description='File not found',
             severity=0.5,
             recoverable=True,
             suggested_actions=[],
-            error_message="",
-            observation_content="",
+            error_message='',
+            observation_content='',
         )
 
         detector.add_to_history(failure)

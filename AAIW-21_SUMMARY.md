@@ -30,11 +30,11 @@ All acceptance criteria have been met:
 - Added `get_cache_hit_rate()` method
   - Calculates: `(cache_read_tokens / total_prompt_tokens) * 100`
   - Returns: percentage (0-100)
-  
+
 - Added `get_cost_reduction(cache_discount=0.9)` method
   - Estimates cost savings from cached token discount
   - Default 90% discount for Anthropic, configurable for OpenAI
-  
+
 - Updated `get()` method to include both new metrics
 
 **Lines Added**: 235-278

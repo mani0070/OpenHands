@@ -51,23 +51,23 @@ class TestLiveStatusAppConversationService:
             sandbox_startup_timeout=30,
             sandbox_startup_poll_frequency=1,
             httpx_client=self.mock_httpx_client,
-            web_url="https://test.example.com",
-            openhands_provider_base_url="https://provider.example.com",
+            web_url='https://test.example.com',
+            openhands_provider_base_url='https://provider.example.com',
             access_token_hard_timeout=None,
-            app_mode="test",
+            app_mode='test',
             keycloak_auth_cookie=None,
         )
 
         # Mock user info
         self.mock_user = Mock()
-        self.mock_user.id = "test_user_123"
-        self.mock_user.llm_model = "gpt-4"
-        self.mock_user.llm_base_url = "https://api.openai.com/v1"
-        self.mock_user.llm_api_key = "test_api_key"
+        self.mock_user.id = 'test_user_123'
+        self.mock_user.llm_model = 'gpt-4'
+        self.mock_user.llm_base_url = 'https://api.openai.com/v1'
+        self.mock_user.llm_api_key = 'test_api_key'
         self.mock_user.confirmation_mode = False
         self.mock_user.search_api_key = None  # Default to None
         self.mock_user.condenser_max_size = None  # Default to None
-        self.mock_user.llm_base_url = "https://api.openai.com/v1"
+        self.mock_user.llm_base_url = 'https://api.openai.com/v1'
 
         # Mock sandbox
         self.mock_sandbox = Mock(spec=SandboxInfo)
@@ -78,7 +78,7 @@ class TestLiveStatusAppConversationService:
     async def test_setup_secrets_for_git_providers_no_provider_tokens(self):
         """Test _setup_secrets_for_git_providers with no provider tokens."""
         # Arrange
-        base_secrets = {"existing": "secret"}
+        base_secrets = {'existing': 'secret'}
         self.mock_user_context.get_secrets.return_value = base_secrets
         self.mock_user_context.get_provider_tokens = AsyncMock(return_value=None)
 
@@ -100,12 +100,12 @@ class TestLiveStatusAppConversationService:
 
         base_secrets = {}
         self.mock_user_context.get_secrets.return_value = base_secrets
-        self.mock_jwt_service.create_jws_token.return_value = "test_access_token"
+        self.mock_jwt_service.create_jws_token.return_value = 'test_access_token'
 
         # Mock provider tokens
         provider_tokens = {
-            ProviderType.GITHUB: ProviderToken(token=SecretStr("github_token")),
-            ProviderType.GITLAB: ProviderToken(token=SecretStr("gitlab_token")),
+            ProviderType.GITHUB: ProviderToken(token=SecretStr('github_token')),
+            ProviderType.GITLAB: ProviderToken(token=SecretStr('gitlab_token')),
         }
         self.mock_user_context.get_provider_tokens = AsyncMock(
             return_value=provider_tokens
@@ -115,15 +115,15 @@ class TestLiveStatusAppConversationService:
         result = await self.service._setup_secrets_for_git_providers(self.mock_user)
 
         # Assert
-        assert "GITHUB_TOKEN" in result
-        assert "GITLAB_TOKEN" in result
-        assert isinstance(result["GITHUB_TOKEN"], LookupSecret)
-        assert isinstance(result["GITLAB_TOKEN"], LookupSecret)
+        assert 'GITHUB_TOKEN' in result
+        assert 'GITLAB_TOKEN' in result
+        assert isinstance(result['GITHUB_TOKEN'], LookupSecret)
+        assert isinstance(result['GITLAB_TOKEN'], LookupSecret)
         assert (
-            result["GITHUB_TOKEN"].url
-            == "https://test.example.com/api/v1/webhooks/secrets"
+            result['GITHUB_TOKEN'].url
+            == 'https://test.example.com/api/v1/webhooks/secrets'
         )
-        assert result["GITHUB_TOKEN"].headers["X-Access-Token"] == "test_access_token"
+        assert result['GITHUB_TOKEN'].headers['X-Access-Token'] == 'test_access_token'
 
         # Should be called twice, once for each provider
         assert self.mock_jwt_service.create_jws_token.call_count == 2
@@ -136,15 +136,15 @@ class TestLiveStatusAppConversationService:
 
         from openhands.integrations.provider import ProviderToken
 
-        self.service.app_mode = "saas"
-        self.service.keycloak_auth_cookie = "test_cookie"
+        self.service.app_mode = 'saas'
+        self.service.keycloak_auth_cookie = 'test_cookie'
         base_secrets = {}
         self.mock_user_context.get_secrets.return_value = base_secrets
-        self.mock_jwt_service.create_jws_token.return_value = "test_access_token"
+        self.mock_jwt_service.create_jws_token.return_value = 'test_access_token'
 
         # Mock provider tokens
         provider_tokens = {
-            ProviderType.GITLAB: ProviderToken(token=SecretStr("gitlab_token")),
+            ProviderType.GITLAB: ProviderToken(token=SecretStr('gitlab_token')),
         }
         self.mock_user_context.get_provider_tokens = AsyncMock(
             return_value=provider_tokens
@@ -154,11 +154,11 @@ class TestLiveStatusAppConversationService:
         result = await self.service._setup_secrets_for_git_providers(self.mock_user)
 
         # Assert
-        assert "GITLAB_TOKEN" in result
-        lookup_secret = result["GITLAB_TOKEN"]
+        assert 'GITLAB_TOKEN' in result
+        lookup_secret = result['GITLAB_TOKEN']
         assert isinstance(lookup_secret, LookupSecret)
-        assert "Cookie" in lookup_secret.headers
-        assert lookup_secret.headers["Cookie"] == "keycloak_auth=test_cookie"
+        assert 'Cookie' in lookup_secret.headers
+        assert lookup_secret.headers['Cookie'] == 'keycloak_auth=test_cookie'
 
     @pytest.mark.asyncio
     async def test_setup_secrets_for_git_providers_without_web_url(self):
@@ -171,11 +171,11 @@ class TestLiveStatusAppConversationService:
         self.service.web_url = None
         base_secrets = {}
         self.mock_user_context.get_secrets.return_value = base_secrets
-        self.mock_user_context.get_latest_token.return_value = "static_token_value"
+        self.mock_user_context.get_latest_token.return_value = 'static_token_value'
 
         # Mock provider tokens
         provider_tokens = {
-            ProviderType.GITHUB: ProviderToken(token=SecretStr("github_token")),
+            ProviderType.GITHUB: ProviderToken(token=SecretStr('github_token')),
         }
         self.mock_user_context.get_provider_tokens = AsyncMock(
             return_value=provider_tokens
@@ -185,9 +185,9 @@ class TestLiveStatusAppConversationService:
         result = await self.service._setup_secrets_for_git_providers(self.mock_user)
 
         # Assert
-        assert "GITHUB_TOKEN" in result
-        assert isinstance(result["GITHUB_TOKEN"], StaticSecret)
-        assert result["GITHUB_TOKEN"].value.get_secret_value() == "static_token_value"
+        assert 'GITHUB_TOKEN' in result
+        assert isinstance(result['GITHUB_TOKEN'], StaticSecret)
+        assert result['GITHUB_TOKEN'].value.get_secret_value() == 'static_token_value'
         self.mock_user_context.get_latest_token.assert_called_once_with(
             ProviderType.GITHUB
         )
@@ -207,7 +207,7 @@ class TestLiveStatusAppConversationService:
 
         # Mock provider tokens
         provider_tokens = {
-            ProviderType.GITHUB: ProviderToken(token=SecretStr("github_token")),
+            ProviderType.GITHUB: ProviderToken(token=SecretStr('github_token')),
         }
         self.mock_user_context.get_provider_tokens = AsyncMock(
             return_value=provider_tokens
@@ -217,15 +217,15 @@ class TestLiveStatusAppConversationService:
         result = await self.service._setup_secrets_for_git_providers(self.mock_user)
 
         # Assert
-        assert "GITHUB_TOKEN" not in result
+        assert 'GITHUB_TOKEN' not in result
         assert result == base_secrets
 
     @pytest.mark.asyncio
     async def test_configure_llm_and_mcp_with_custom_model(self):
         """Test _configure_llm_and_mcp with custom LLM model."""
         # Arrange
-        custom_model = "gpt-3.5-turbo"
-        self.mock_user_context.get_mcp_api_key.return_value = "mcp_api_key"
+        custom_model = 'gpt-3.5-turbo'
+        self.mock_user_context.get_mcp_api_key.return_value = 'mcp_api_key'
 
         # Act
         llm, mcp_config = await self.service._configure_llm_and_mcp(
@@ -237,18 +237,18 @@ class TestLiveStatusAppConversationService:
         assert llm.model == custom_model
         assert llm.base_url == self.mock_user.llm_base_url
         assert llm.api_key.get_secret_value() == self.mock_user.llm_api_key
-        assert llm.usage_id == "agent"
+        assert llm.usage_id == 'agent'
 
-        assert "default" in mcp_config
-        assert mcp_config["default"]["url"] == "https://test.example.com/mcp/mcp"
-        assert mcp_config["default"]["headers"]["X-Session-API-Key"] == "mcp_api_key"
+        assert 'default' in mcp_config
+        assert mcp_config['default']['url'] == 'https://test.example.com/mcp/mcp'
+        assert mcp_config['default']['headers']['X-Session-API-Key'] == 'mcp_api_key'
 
     @pytest.mark.asyncio
     async def test_configure_llm_and_mcp_openhands_model_prefers_user_base_url(self):
         """openhands/* model uses user.llm_base_url when provided."""
         # Arrange
-        self.mock_user.llm_model = "openhands/special"
-        self.mock_user.llm_base_url = "https://user-llm.example.com"
+        self.mock_user.llm_model = 'openhands/special'
+        self.mock_user.llm_base_url = 'https://user-llm.example.com'
         self.mock_user_context.get_mcp_api_key.return_value = None
 
         # Act
@@ -257,13 +257,13 @@ class TestLiveStatusAppConversationService:
         )
 
         # Assert
-        assert llm.base_url == "https://user-llm.example.com"
+        assert llm.base_url == 'https://user-llm.example.com'
 
     @pytest.mark.asyncio
     async def test_configure_llm_and_mcp_openhands_model_uses_provider_default(self):
         """openhands/* model falls back to configured provider base URL."""
         # Arrange
-        self.mock_user.llm_model = "openhands/default"
+        self.mock_user.llm_model = 'openhands/default'
         self.mock_user.llm_base_url = None
         self.mock_user_context.get_mcp_api_key.return_value = None
 
@@ -273,13 +273,13 @@ class TestLiveStatusAppConversationService:
         )
 
         # Assert
-        assert llm.base_url == "https://provider.example.com"
+        assert llm.base_url == 'https://provider.example.com'
 
     @pytest.mark.asyncio
     async def test_configure_llm_and_mcp_openhands_model_no_base_urls(self):
         """openhands/* model sets base_url to None when no sources available."""
         # Arrange
-        self.mock_user.llm_model = "openhands/default"
+        self.mock_user.llm_model = 'openhands/default'
         self.mock_user.llm_base_url = None
         self.service.openhands_provider_base_url = None
         self.mock_user_context.get_mcp_api_key.return_value = None
@@ -296,16 +296,16 @@ class TestLiveStatusAppConversationService:
     async def test_configure_llm_and_mcp_non_openhands_model_ignores_provider(self):
         """Non-openhands model ignores provider base URL and uses user base URL."""
         # Arrange
-        self.mock_user.llm_model = "gpt-4"
-        self.mock_user.llm_base_url = "https://user-llm.example.com"
-        self.service.openhands_provider_base_url = "https://provider.example.com"
+        self.mock_user.llm_model = 'gpt-4'
+        self.mock_user.llm_base_url = 'https://user-llm.example.com'
+        self.service.openhands_provider_base_url = 'https://provider.example.com'
         self.mock_user_context.get_mcp_api_key.return_value = None
 
         # Act
         llm, _ = await self.service._configure_llm_and_mcp(self.mock_user, None)
 
         # Assert
-        assert llm.base_url == "https://user-llm.example.com"
+        assert llm.base_url == 'https://user-llm.example.com'
 
     @pytest.mark.asyncio
     async def test_configure_llm_and_mcp_with_user_default_model(self):
@@ -320,8 +320,8 @@ class TestLiveStatusAppConversationService:
 
         # Assert
         assert llm.model == self.mock_user.llm_model
-        assert "default" in mcp_config
-        assert "headers" not in mcp_config["default"]
+        assert 'default' in mcp_config
+        assert 'headers' not in mcp_config['default']
 
     @pytest.mark.asyncio
     async def test_configure_llm_and_mcp_without_web_url(self):
@@ -344,8 +344,8 @@ class TestLiveStatusAppConversationService:
         # Arrange
         from pydantic import SecretStr
 
-        self.mock_user.search_api_key = SecretStr("user_search_key")
-        self.mock_user_context.get_mcp_api_key.return_value = "mcp_api_key"
+        self.mock_user.search_api_key = SecretStr('user_search_key')
+        self.mock_user_context.get_mcp_api_key.return_value = 'mcp_api_key'
 
         # Act
         llm, mcp_config = await self.service._configure_llm_and_mcp(
@@ -354,18 +354,18 @@ class TestLiveStatusAppConversationService:
 
         # Assert
         assert isinstance(llm, LLM)
-        assert "default" in mcp_config
-        assert "tavily" in mcp_config
+        assert 'default' in mcp_config
+        assert 'tavily' in mcp_config
         assert (
-            mcp_config["tavily"]["url"]
-            == "https://mcp.tavily.com/mcp/?tavilyApiKey=user_search_key"
+            mcp_config['tavily']['url']
+            == 'https://mcp.tavily.com/mcp/?tavilyApiKey=user_search_key'
         )
 
     @pytest.mark.asyncio
     async def test_configure_llm_and_mcp_tavily_with_env_tavily_key(self):
         """Test _configure_llm_and_mcp adds tavily when service has tavily_api_key."""
         # Arrange
-        self.service.tavily_api_key = "env_tavily_key"
+        self.service.tavily_api_key = 'env_tavily_key'
         self.mock_user_context.get_mcp_api_key.return_value = None
 
         # Act
@@ -375,11 +375,11 @@ class TestLiveStatusAppConversationService:
 
         # Assert
         assert isinstance(llm, LLM)
-        assert "default" in mcp_config
-        assert "tavily" in mcp_config
+        assert 'default' in mcp_config
+        assert 'tavily' in mcp_config
         assert (
-            mcp_config["tavily"]["url"]
-            == "https://mcp.tavily.com/mcp/?tavilyApiKey=env_tavily_key"
+            mcp_config['tavily']['url']
+            == 'https://mcp.tavily.com/mcp/?tavilyApiKey=env_tavily_key'
         )
 
     @pytest.mark.asyncio
@@ -388,8 +388,8 @@ class TestLiveStatusAppConversationService:
         # Arrange
         from pydantic import SecretStr
 
-        self.mock_user.search_api_key = SecretStr("user_search_key")
-        self.service.tavily_api_key = "env_tavily_key"
+        self.mock_user.search_api_key = SecretStr('user_search_key')
+        self.service.tavily_api_key = 'env_tavily_key'
         self.mock_user_context.get_mcp_api_key.return_value = None
 
         # Act
@@ -399,10 +399,10 @@ class TestLiveStatusAppConversationService:
 
         # Assert
         assert isinstance(llm, LLM)
-        assert "tavily" in mcp_config
+        assert 'tavily' in mcp_config
         assert (
-            mcp_config["tavily"]["url"]
-            == "https://mcp.tavily.com/mcp/?tavilyApiKey=user_search_key"
+            mcp_config['tavily']['url']
+            == 'https://mcp.tavily.com/mcp/?tavilyApiKey=user_search_key'
         )
 
     @pytest.mark.asyncio
@@ -420,8 +420,8 @@ class TestLiveStatusAppConversationService:
 
         # Assert
         assert isinstance(llm, LLM)
-        assert "default" in mcp_config
-        assert "tavily" not in mcp_config
+        assert 'default' in mcp_config
+        assert 'tavily' not in mcp_config
 
     @pytest.mark.asyncio
     async def test_configure_llm_and_mcp_saas_mode_no_tavily_without_user_key(self):
@@ -443,8 +443,8 @@ class TestLiveStatusAppConversationService:
 
         # Assert
         assert isinstance(llm, LLM)
-        assert "default" in mcp_config
-        assert "tavily" not in mcp_config
+        assert 'default' in mcp_config
+        assert 'tavily' not in mcp_config
 
     @pytest.mark.asyncio
     async def test_configure_llm_and_mcp_saas_mode_with_user_search_key(self):
@@ -457,7 +457,7 @@ class TestLiveStatusAppConversationService:
 
         self.service.app_mode = AppMode.SAAS.value
         self.service.tavily_api_key = None  # In SAAS mode, this should be None
-        self.mock_user.search_api_key = SecretStr("user_search_key")
+        self.mock_user.search_api_key = SecretStr('user_search_key')
         self.mock_user_context.get_mcp_api_key.return_value = None
 
         # Act
@@ -467,11 +467,11 @@ class TestLiveStatusAppConversationService:
 
         # Assert
         assert isinstance(llm, LLM)
-        assert "default" in mcp_config
-        assert "tavily" in mcp_config
+        assert 'default' in mcp_config
+        assert 'tavily' in mcp_config
         assert (
-            mcp_config["tavily"]["url"]
-            == "https://mcp.tavily.com/mcp/?tavilyApiKey=user_search_key"
+            mcp_config['tavily']['url']
+            == 'https://mcp.tavily.com/mcp/?tavilyApiKey=user_search_key'
         )
 
     @pytest.mark.asyncio
@@ -480,8 +480,8 @@ class TestLiveStatusAppConversationService:
         # Arrange
         from pydantic import SecretStr
 
-        self.mock_user.search_api_key = SecretStr("")  # Empty string
-        self.service.tavily_api_key = "env_tavily_key"
+        self.mock_user.search_api_key = SecretStr('')  # Empty string
+        self.service.tavily_api_key = 'env_tavily_key'
         self.mock_user_context.get_mcp_api_key.return_value = None
 
         # Act
@@ -491,11 +491,11 @@ class TestLiveStatusAppConversationService:
 
         # Assert
         assert isinstance(llm, LLM)
-        assert "tavily" in mcp_config
+        assert 'tavily' in mcp_config
         # Should fall back to env key since user key is empty
         assert (
-            mcp_config["tavily"]["url"]
-            == "https://mcp.tavily.com/mcp/?tavilyApiKey=env_tavily_key"
+            mcp_config['tavily']['url']
+            == 'https://mcp.tavily.com/mcp/?tavilyApiKey=env_tavily_key'
         )
 
     @pytest.mark.asyncio
@@ -504,8 +504,8 @@ class TestLiveStatusAppConversationService:
         # Arrange
         from pydantic import SecretStr
 
-        self.mock_user.search_api_key = SecretStr("   ")  # Whitespace only
-        self.service.tavily_api_key = "env_tavily_key"
+        self.mock_user.search_api_key = SecretStr('   ')  # Whitespace only
+        self.service.tavily_api_key = 'env_tavily_key'
         self.mock_user_context.get_mcp_api_key.return_value = None
 
         # Act
@@ -515,21 +515,21 @@ class TestLiveStatusAppConversationService:
 
         # Assert
         assert isinstance(llm, LLM)
-        assert "tavily" in mcp_config
+        assert 'tavily' in mcp_config
         # Should fall back to env key since user key is whitespace only
         assert (
-            mcp_config["tavily"]["url"]
-            == "https://mcp.tavily.com/mcp/?tavilyApiKey=env_tavily_key"
+            mcp_config['tavily']['url']
+            == 'https://mcp.tavily.com/mcp/?tavilyApiKey=env_tavily_key'
         )
 
     @patch(
-        "openhands.app_server.app_conversation.live_status_app_conversation_service.get_planning_tools"
+        'openhands.app_server.app_conversation.live_status_app_conversation_service.get_planning_tools'
     )
     @patch(
-        "openhands.app_server.app_conversation.app_conversation_service_base.AppConversationServiceBase._create_condenser"
+        'openhands.app_server.app_conversation.app_conversation_service_base.AppConversationServiceBase._create_condenser'
     )
     @patch(
-        "openhands.app_server.app_conversation.live_status_app_conversation_service.format_plan_structure"
+        'openhands.app_server.app_conversation.live_status_app_conversation_service.format_plan_structure'
     )
     def test_create_agent_with_context_planning_agent(
         self, mock_format_plan, mock_create_condenser, mock_get_tools
@@ -541,13 +541,13 @@ class TestLiveStatusAppConversationService:
         mock_get_tools.return_value = []
         mock_condenser = Mock()
         mock_create_condenser.return_value = mock_condenser
-        mock_format_plan.return_value = "test_plan_structure"
-        mcp_config = {"default": {"url": "test"}}
-        system_message_suffix = "Test suffix"
+        mock_format_plan.return_value = 'test_plan_structure'
+        mcp_config = {'default': {'url': 'test'}}
+        system_message_suffix = 'Test suffix'
 
         # Act
         with patch(
-            "openhands.app_server.app_conversation.live_status_app_conversation_service.Agent"
+            'openhands.app_server.app_conversation.live_status_app_conversation_service.Agent'
         ) as mock_agent_class:
             mock_agent_instance = Mock()
             mock_agent_instance.model_copy.return_value = mock_agent_instance
@@ -564,24 +564,24 @@ class TestLiveStatusAppConversationService:
             # Assert
             mock_agent_class.assert_called_once()
             call_kwargs = mock_agent_class.call_args[1]
-            assert call_kwargs["llm"] == mock_llm
-            assert call_kwargs["system_prompt_filename"] == "system_prompt_planning.j2"
+            assert call_kwargs['llm'] == mock_llm
+            assert call_kwargs['system_prompt_filename'] == 'system_prompt_planning.j2'
             assert (
-                call_kwargs["system_prompt_kwargs"]["plan_structure"]
-                == "test_plan_structure"
+                call_kwargs['system_prompt_kwargs']['plan_structure']
+                == 'test_plan_structure'
             )
-            assert call_kwargs["mcp_config"] == mcp_config
-            assert call_kwargs["security_analyzer"] is None
-            assert call_kwargs["condenser"] == mock_condenser
+            assert call_kwargs['mcp_config'] == mcp_config
+            assert call_kwargs['security_analyzer'] is None
+            assert call_kwargs['condenser'] == mock_condenser
             mock_create_condenser.assert_called_once_with(
                 mock_llm, AgentType.PLAN, self.mock_user.condenser_max_size
             )
 
     @patch(
-        "openhands.app_server.app_conversation.live_status_app_conversation_service.get_default_tools"
+        'openhands.app_server.app_conversation.live_status_app_conversation_service.get_default_tools'
     )
     @patch(
-        "openhands.app_server.app_conversation.app_conversation_service_base.AppConversationServiceBase._create_condenser"
+        'openhands.app_server.app_conversation.app_conversation_service_base.AppConversationServiceBase._create_condenser'
     )
     def test_create_agent_with_context_default_agent(
         self, mock_create_condenser, mock_get_tools
@@ -593,11 +593,11 @@ class TestLiveStatusAppConversationService:
         mock_get_tools.return_value = []
         mock_condenser = Mock()
         mock_create_condenser.return_value = mock_condenser
-        mcp_config = {"default": {"url": "test"}}
+        mcp_config = {'default': {'url': 'test'}}
 
         # Act
         with patch(
-            "openhands.app_server.app_conversation.live_status_app_conversation_service.Agent"
+            'openhands.app_server.app_conversation.live_status_app_conversation_service.Agent'
         ) as mock_agent_class:
             mock_agent_instance = Mock()
             mock_agent_instance.model_copy.return_value = mock_agent_instance
@@ -614,10 +614,10 @@ class TestLiveStatusAppConversationService:
             # Assert
             mock_agent_class.assert_called_once()
             call_kwargs = mock_agent_class.call_args[1]
-            assert call_kwargs["llm"] == mock_llm
-            assert call_kwargs["system_prompt_kwargs"]["cli_mode"] is False
-            assert call_kwargs["mcp_config"] == mcp_config
-            assert call_kwargs["condenser"] == mock_condenser
+            assert call_kwargs['llm'] == mock_llm
+            assert call_kwargs['system_prompt_kwargs']['cli_mode'] is False
+            assert call_kwargs['mcp_config'] == mcp_config
+            assert call_kwargs['condenser'] == mock_condenser
             mock_get_tools.assert_called_once_with(enable_browser=True)
             mock_create_condenser.assert_called_once_with(
                 mock_llm, AgentType.DEFAULT, self.mock_user.condenser_max_size
@@ -625,7 +625,7 @@ class TestLiveStatusAppConversationService:
 
     @pytest.mark.asyncio
     @patch(
-        "openhands.app_server.app_conversation.live_status_app_conversation_service.ExperimentManagerImpl"
+        'openhands.app_server.app_conversation.live_status_app_conversation_service.ExperimentManagerImpl'
     )
     async def test_finalize_conversation_request_with_skills(
         self, mock_experiment_manager
@@ -639,9 +639,9 @@ class TestLiveStatusAppConversationService:
         )
 
         conversation_id = uuid4()
-        workspace = LocalWorkspace(working_dir="/test")
+        workspace = LocalWorkspace(working_dir='/test')
         initial_message = Mock(spec=SendMessageRequest)
-        secrets = {"test": StaticSecret(value="secret")}
+        secrets = {'test': StaticSecret(value='secret')}
         remote_workspace = Mock(spec=AsyncRemoteWorkspace)
 
         # Mock the skills loading method
@@ -659,8 +659,8 @@ class TestLiveStatusAppConversationService:
             secrets,
             self.mock_sandbox,
             remote_workspace,
-            "test_repo",
-            "/test/dir",
+            'test_repo',
+            '/test/dir',
         )
 
         # Assert
@@ -678,13 +678,13 @@ class TestLiveStatusAppConversationService:
             self.mock_sandbox,
             mock_updated_agent,
             remote_workspace,
-            "test_repo",
-            "/test/dir",
+            'test_repo',
+            '/test/dir',
         )
 
     @pytest.mark.asyncio
     @patch(
-        "openhands.app_server.app_conversation.live_status_app_conversation_service.ExperimentManagerImpl"
+        'openhands.app_server.app_conversation.live_status_app_conversation_service.ExperimentManagerImpl'
     )
     async def test_finalize_conversation_request_without_skills(
         self, mock_experiment_manager
@@ -697,8 +697,8 @@ class TestLiveStatusAppConversationService:
             mock_updated_agent
         )
 
-        workspace = LocalWorkspace(working_dir="/test")
-        secrets = {"test": StaticSecret(value="secret")}
+        workspace = LocalWorkspace(working_dir='/test')
+        secrets = {'test': StaticSecret(value='secret')}
 
         # Act
         result = await self.service._finalize_conversation_request(
@@ -711,7 +711,7 @@ class TestLiveStatusAppConversationService:
             self.mock_sandbox,
             None,
             None,
-            "/test/dir",
+            '/test/dir',
         )
 
         # Assert
@@ -722,7 +722,7 @@ class TestLiveStatusAppConversationService:
 
     @pytest.mark.asyncio
     @patch(
-        "openhands.app_server.app_conversation.live_status_app_conversation_service.ExperimentManagerImpl"
+        'openhands.app_server.app_conversation.live_status_app_conversation_service.ExperimentManagerImpl'
     )
     async def test_finalize_conversation_request_skills_loading_fails(
         self, mock_experiment_manager
@@ -735,18 +735,18 @@ class TestLiveStatusAppConversationService:
             mock_updated_agent
         )
 
-        workspace = LocalWorkspace(working_dir="/test")
-        secrets = {"test": StaticSecret(value="secret")}
+        workspace = LocalWorkspace(working_dir='/test')
+        secrets = {'test': StaticSecret(value='secret')}
         remote_workspace = Mock(spec=AsyncRemoteWorkspace)
 
         # Mock skills loading to raise an exception
         self.service._load_skills_and_update_agent = AsyncMock(
-            side_effect=Exception("Skills loading failed")
+            side_effect=Exception('Skills loading failed')
         )
 
         # Act
         with patch(
-            "openhands.app_server.app_conversation.live_status_app_conversation_service._logger"
+            'openhands.app_server.app_conversation.live_status_app_conversation_service._logger'
         ) as mock_logger:
             result = await self.service._finalize_conversation_request(
                 mock_agent,
@@ -757,8 +757,8 @@ class TestLiveStatusAppConversationService:
                 secrets,
                 self.mock_sandbox,
                 remote_workspace,
-                "test_repo",
-                "/test/dir",
+                'test_repo',
+                '/test/dir',
             )
 
             # Assert
@@ -775,9 +775,9 @@ class TestLiveStatusAppConversationService:
         self.mock_user_context.get_user_info.return_value = self.mock_user
 
         # Mock all the helper methods
-        mock_secrets = {"GITHUB_TOKEN": Mock()}
+        mock_secrets = {'GITHUB_TOKEN': Mock()}
         mock_llm = Mock(spec=LLM)
-        mock_mcp_config = {"default": {"url": "test"}}
+        mock_mcp_config = {'default': {'url': 'test'}}
         mock_agent = Mock(spec=Agent)
         mock_final_request = Mock(spec=StartConversationRequest)
 
@@ -796,14 +796,14 @@ class TestLiveStatusAppConversationService:
         result = await self.service._build_start_conversation_request_for_user(
             sandbox=self.mock_sandbox,
             initial_message=None,
-            system_message_suffix="Test suffix",
+            system_message_suffix='Test suffix',
             git_provider=ProviderType.GITHUB,
-            working_dir="/test/dir",
+            working_dir='/test/dir',
             agent_type=AgentType.DEFAULT,
-            llm_model="gpt-4",
+            llm_model='gpt-4',
             conversation_id=None,
             remote_workspace=None,
-            selected_repository="test/repo",
+            selected_repository='test/repo',
         )
 
         # Assert
@@ -813,12 +813,12 @@ class TestLiveStatusAppConversationService:
             self.mock_user
         )
         self.service._configure_llm_and_mcp.assert_called_once_with(
-            self.mock_user, "gpt-4"
+            self.mock_user, 'gpt-4'
         )
         self.service._create_agent_with_context.assert_called_once_with(
             mock_llm,
             AgentType.DEFAULT,
-            "Test suffix",
+            'Test suffix',
             mock_mcp_config,
             self.mock_user.condenser_max_size,
         )

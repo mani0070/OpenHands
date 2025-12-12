@@ -219,7 +219,7 @@ def controller_with_modules():
     stuck_detector = Mock()
     security_analyzer = Mock()
     trajectory_logger = Mock()
-    
+
     # Create controller
     controller = StateGraphController(
         agent=agent,
@@ -232,7 +232,7 @@ def controller_with_modules():
         event_stream=Mock(),
         config=Mock(),
     )
-    
+
     return controller
 ```
 
@@ -248,17 +248,17 @@ def test_reflection_triggered_after_errors(controller_with_modules):
             {'_type': 'ErrorObservation', 'content': 'Error 2'},
         ],
     }
-    
+
     # Mock reflection module
     controller_with_modules.reflection_module.analyze_failure.return_value = Mock()
     controller_with_modules.reflection_module.generate_self_critique.return_value = Mock(
         critique_text='I made a mistake...',
         root_cause='Did not check input',
     )
-    
+
     # Run reflection node
     result = await reflection_node(state, controller_with_modules._module_context)
-    
+
     # Verify
     assert result['reflection_needed'] == False
     assert result['reflection_count'] == 1
@@ -273,10 +273,10 @@ def test_reflection_without_module():
         'error_count': 2,
         'reflection_needed': True,
     }
-    
+
     # Run node without context
     result = await reflection_node(state, context=None)
-    
+
     # Verify fallback behavior
     assert result['reflection_needed'] == False
     assert result['reflection_count'] == 1
@@ -314,15 +314,15 @@ if 'reflection_module' in controller._module_context:
 # Add logging to your nodes
 async def my_custom_node(state: AgentGraphState, context: dict | None = None) -> AgentGraphState:
     module = context.get('my_module') if context else None
-    
+
     if not module:
         print("WARNING: Module not available!")
         return {'next_node': 'fallback'}
-    
+
     print(f"Calling module method with state: {state}")
     result = module.method(state)
     print(f"Module returned: {result}")
-    
+
     return {'module_result': result, 'next_node': 'next'}
 ```
 

@@ -6,24 +6,25 @@ while delegating execution to standard agent instances.
 
 from __future__ import annotations
 
-import yaml
-from typing import Any, Dict, Optional
+from typing import Any
 
-from openhands.controller.agent_controller import AgentController
+import yaml
+
 from openhands.controller.agent import Agent
+from openhands.controller.agent_controller import AgentController
 from openhands.core.config import AgentConfig, LLMConfig
+from openhands.core.logger import openhands_logger as logger
+from openhands.core.schema.agent import AgentState
 from openhands.events import EventStream
+from openhands.events.action import MessageAction
+from openhands.events.event import Event, EventSource
 from openhands.server.services.conversation_stats import ConversationStats
 from openhands.storage.files import FileStore
-from openhands.core.schema.agent import AgentState
-from openhands.events.event import Event, EventSource
-from openhands.events.action import MessageAction
-from openhands.core.logger import openhands_logger as logger
 
 
 class LangGraphController(AgentController):
     """Simplified LangGraph-powered workflow controller.
-    
+
     Manages SDLC workflow states while delegating execution to AgentController.
     """
 
@@ -47,7 +48,24 @@ class LangGraphController(AgentController):
         replay_events=None,
         security_analyzer=None,
     ):
+        # IMPORTANT: Initialize workflow state BEFORE calling super().__init__()
+        # because _add_system_message() is called by AgentController.__init__()
+        # and it needs access to workflow_config and current_workflow_state
+        self.workflow_path = workflow_path
+        self.workflow_config = self._load_workflow_config()
+        self.current_workflow_state = self.workflow_config.get('workflow', {}).get(
+            'start', 'planning'
+        )
+        self.completed_states = []
+        self.workflow_memory = {}
+
+        # Set workflow mode flag on agent so it includes workflow_control tool
+        if hasattr(agent, 'config'):
+            agent.config.workflow_mode = True
+            logger.info('[LangGraphController] Workflow mode enabled on agent')
+
         # Initialize parent AgentController
+        # Note: This will call _add_system_message() which uses our workflow state
         super().__init__(
             sid=sid,
             agent=agent,
@@ -67,41 +85,83 @@ class LangGraphController(AgentController):
             security_analyzer=security_analyzer,
         )
 
-        # Load workflow configuration
-        self.workflow_path = workflow_path
-        self.workflow_config = self._load_workflow_config()
-        
-        # Workflow state tracking
-        self.current_workflow_state = self.workflow_config.get('workflow', {}).get('start', 'planning')
-        self.completed_states = []
-        self.workflow_memory = {}
-        
-        logger.info(f"LangGraph controller initialized with workflow: {workflow_path}")
-        logger.info(f"Starting workflow state: {self.current_workflow_state}")
-        
+        logger.info(f'LangGraph controller initialized with workflow: {workflow_path}')
+        logger.info(f'Starting workflow state: {self.current_workflow_state}')
+
+        # Note: System message will be set in _add_system_message() override below
+        # which is called by AgentController.__init__() via super().__init__() above
+
         # Emit workflow initialization message to UI
         from openhands.events.action import MessageAction
+
         workflow_name = self.workflow_config.get('name', 'SDLC Workflow')
         self.event_stream.add_event(
             MessageAction(
-                content=f"📋 **{workflow_name} Activated**\n\nStarting in **{self.current_workflow_state}** phase.\n\nWorkflow phases: planning → coding → testing → review → deployment",
-                wait_for_response=False
+                content=f'📋 **{workflow_name} Activated**\n\nStarting in **{self.current_workflow_state}** phase.\n\nWorkflow phases: planning → coding → testing → review → deployment',
+                wait_for_response=False,
             ),
-            EventSource.AGENT
+            EventSource.AGENT,
         )
 
-    def _load_workflow_config(self) -> Dict[str, Any]:
+    def _add_system_message(self):
+        """Override to use workflow-enhanced system message with phase context.
+
+        This is called by AgentController.__init__() to add the initial system message
+        to the event stream. We override it to include workflow phase context.
+        """
+        from openhands.events.action.message import SystemMessageAction
+
+        # Get start_id safely (may not be set yet during init)
+        start_id = getattr(getattr(self, 'state', None), 'start_id', 0)
+
+        # Check if system message already exists
+        for event in self.event_stream.search_events(start_id=start_id):
+            if isinstance(event, MessageAction) and event.source == EventSource.USER:
+                return
+            if isinstance(event, SystemMessageAction):
+                return
+
+        # Generate workflow-enhanced system message
+        system_message_content = self._get_system_message_for_phase(
+            self.current_workflow_state
+        )
+
+        # Also set on prompt_manager so conversation_memory uses the same message
+        if hasattr(self.agent, 'prompt_manager'):
+            self.agent.prompt_manager.system_message = system_message_content
+            logger.info(
+                f'[LangGraphController] Set workflow system message for phase: {self.current_workflow_state}'
+            )
+
+        # Get tools if available
+        tools = getattr(self.agent, 'tools', None)
+
+        # Create and add the system message action
+        system_message_action = SystemMessageAction(
+            content=system_message_content, tools=tools, agent_class=self.agent.name
+        )
+        system_message_action._source = EventSource.AGENT
+
+        preview = (
+            system_message_content[:100] + '...'
+            if len(system_message_content) > 100
+            else system_message_content
+        )
+        logger.info(f'[LangGraphController] Adding workflow system message: {preview}')
+        self.event_stream.add_event(system_message_action, EventSource.AGENT)
+
+    def _load_workflow_config(self) -> dict[str, Any]:
         """Load workflow configuration from YAML file."""
         try:
             with open(self.workflow_path, 'r') as f:
                 config = yaml.safe_load(f)
-                logger.info(f"Loaded workflow config: {config.get('name', 'Unknown')}")
+                logger.info(f'Loaded workflow config: {config.get("name", "Unknown")}')
                 return config
         except Exception as e:
-            logger.error(f"Failed to load workflow config: {e}")
+            logger.error(f'Failed to load workflow config: {e}')
             return {}
 
-    def _get_current_state_config(self) -> Dict[str, Any]:
+    def _get_current_state_config(self) -> dict[str, Any]:
         """Get configuration for current workflow state."""
         states = self.workflow_config.get('workflow', {}).get('states', {})
         return states.get(self.current_workflow_state, {})
@@ -110,87 +170,102 @@ class LangGraphController(AgentController):
         """Get role-specific prompt for current workflow state."""
         state_config = self._get_current_state_config()
         agent_name = state_config.get('agent', 'unknown')
-        
+
         # Find agent configuration in workflow
         for agent_cfg in self.workflow_config.get('agents', []):
             if agent_cfg.get('name') == agent_name:
                 role = agent_cfg.get('role', 'software development')
-                return f"\n\n**Current Workflow State:** {self.current_workflow_state}\n**Your Role:** {role}\n"
-        
-        return f"\n\n**Current Workflow State:** {self.current_workflow_state}\n"
+                return f'\n\n**Current Workflow State:** {self.current_workflow_state}\n**Your Role:** {role}\n'
+
+        return f'\n\n**Current Workflow State:** {self.current_workflow_state}\n'
 
     def _transition_to_next_state(self) -> bool:
         """Evaluate conditions and transition to next workflow state.
-        
+
         Returns:
             bool: True if transitioned to a new state, False if staying or ending
         """
         state_config = self._get_current_state_config()
         transitions = state_config.get('transitions', [])
-        
+
         for transition in transitions:
             condition = transition.get('condition')
             next_state = transition.get('next')
-            
+
             # Evaluate condition
             if self._evaluate_transition_condition(condition):
                 if next_state == 'end':
-                    logger.info(f"Workflow completed at state: {self.current_workflow_state}")
+                    # Add final state to completed list before ending
+                    self.completed_states.append(self.current_workflow_state)
+
+                    logger.info(
+                        f'Workflow completed at state: {self.current_workflow_state}'
+                    )
                     # Emit workflow completion message
                     from openhands.events.action import MessageAction
+
                     self.event_stream.add_event(
                         MessageAction(
-                            content=f"🎉 **Workflow Complete!**\n\nSDLC workflow finished at: **{self.current_workflow_state}**\n\nCompleted phases: {' → '.join(self.completed_states)}",
-                            wait_for_response=False
+                            content=f'🎉 **Workflow Complete!**\n\nSDLC workflow finished at: **{self.current_workflow_state}**\n\nCompleted phases: {" → ".join(self.completed_states)}',
+                            wait_for_response=False,
                         ),
-                        EventSource.AGENT
+                        EventSource.AGENT,
                     )
                     self.state.agent_state = AgentState.FINISHED
                     return False
                 else:
-                    logger.info(f"Transitioning from {self.current_workflow_state} to {next_state}")
-                    
+                    logger.info(
+                        f'Transitioning from {self.current_workflow_state} to {next_state}'
+                    )
+
                     # Emit workflow transition message to UI
                     from openhands.events.action import MessageAction
+
                     state_emoji = {
                         'planning': '📋',
-                        'coding': '💻', 
+                        'coding': '💻',
                         'testing': '🧪',
                         'review': '👀',
-                        'deployment': '🚀'
+                        'deployment': '🚀',
                     }
                     emoji = state_emoji.get(next_state, '▶️')
-                    
+
                     self.event_stream.add_event(
                         MessageAction(
-                            content=f"{emoji} **SDLC Phase Transition**: {self.current_workflow_state} → **{next_state}**",
-                            wait_for_response=False
+                            content=f'{emoji} **SDLC Phase Transition**: {self.current_workflow_state} → **{next_state}**',
+                            wait_for_response=False,
                         ),
-                        EventSource.AGENT
+                        EventSource.AGENT,
                     )
-                    
+
                     self.completed_states.append(self.current_workflow_state)
                     self.current_workflow_state = next_state
                     return True
-        
+
         # No transition condition met - stay in current state
         return False
 
-    def _evaluate_transition_condition(self, condition: Optional[str]) -> bool:
+    def _evaluate_transition_condition(self, condition: str | None) -> bool:
         """Evaluate a workflow transition condition.
-        
+
         Args:
             condition: Condition name to evaluate
-            
+
         Returns:
             bool: True if condition is met
         """
         if condition is None:
             return True  # No condition means always transition
-        
+
         # Check workflow memory flags to determine if phase work is complete
         # Transitions only happen when explicitly marked complete
-        
+
+        # First check if the condition exists directly in workflow memory
+        # This supports custom workflow conditions like "planning_complete", "coding_complete"
+        if condition in self.workflow_memory:
+            return bool(self.workflow_memory[condition])
+
+        # Legacy condition aliases for backward compatibility
         if condition == 'requirements_complete':
             # Planning complete when user confirms or agent marks ready
             return self.workflow_memory.get('planning_complete', False)
@@ -215,45 +290,427 @@ class LangGraphController(AgentController):
         elif condition == 'needs_clarification' or condition == 'blocker':
             # These trigger human input
             return self.workflow_memory.get('needs_input', False)
-        
+
         # Default: don't transition if we don't recognize the condition
         return False
 
     def mark_phase_complete(self, phase: str) -> None:
         """Mark a workflow phase as complete.
-        
+
         Args:
             phase: Name of the phase to mark complete
         """
-        completion_key = f"{phase}_complete"
+        completion_key = f'{phase}_complete'
         self.workflow_memory[completion_key] = True
-        logger.info(f"Marked phase complete: {phase}")
-        
+        logger.info(f'Marked phase complete: {phase}')
+
         # Try to transition after marking complete
-        if self._transition_to_next_state():
+        transitioned = self._transition_to_next_state()
+        if transitioned:
             self.state.agent_state = AgentState.RUNNING
-            logger.info(f"Transitioned to: {self.current_workflow_state}")
+            logger.info(f'Transitioned to: {self.current_workflow_state}')
+
+        # If deployment just completed, force transition to end
+        if phase == 'deployment':
+            self.completed_states.append('deployment')
+            self._transition_to_state('end')
+            self._on_phase_transition('end')
+            logger.info('Forced transition to: end after deployment phase complete')
+
+    def _handle_workflow_control(self, observation: 'Observation') -> bool:
+        """Handle workflow control observation and trigger transitions.
+
+        Args:
+            observation: Observation from agent containing workflow_control result
+
+        Returns:
+            bool: True if phase transition occurred
+        """
+        from openhands.events.observation import Observation, WorkflowControlObservation
+
+        if not isinstance(observation, Observation):
+            return False
+
+        # Check if it's a WorkflowControlObservation (preferred) or has extras
+        if isinstance(observation, WorkflowControlObservation):
+            action = observation.workflow_action
+            message = observation.workflow_message
+            next_phase = observation.next_phase
+            error = observation.error_details
+        elif observation.is_workflow_control():
+            result = observation.get_workflow_control_result()
+            action = result.get('action')
+            message = result.get('message')
+            next_phase = result.get('next_phase')
+            error = result.get('error')
+        else:
+            return False
+
+        logger.info(f'[LangGraphController] Workflow control: {action} - {message}')
+
+        if action == 'complete':
+            # Mark current phase complete
+            self.mark_phase_complete(self.current_workflow_state)
+
+            # If next_phase override provided, transition there
+            if next_phase:
+                self._transition_to_state(next_phase)
+                self._on_phase_transition(next_phase)
+                return True
+
+            # Otherwise, try normal transition logic (already done in mark_phase_complete)
+            return True
+
+        elif action == 'fail':
+            # Mark phase as failed
+            self.workflow_memory[f'{self.current_workflow_state}_failed'] = True
+            logger.warning(
+                f'[LangGraphController] Phase {self.current_workflow_state} failed: {message}'
+            )
+
+            # Emit failure message to UI
+            self.event_stream.add_event(
+                MessageAction(
+                    content=f'❌ **Phase Failed**: {self.current_workflow_state}\n\n**Reason**: {message}\n\n**Details**: {error or "None"}',
+                    wait_for_response=False,
+                ),
+                EventSource.AGENT,
+            )
+
+            # Try to transition (might trigger retry logic or move to recovery)
+            if self._transition_to_next_state():
+                self._on_phase_transition(self.current_workflow_state)
+                return True
+
+        elif action == 'human_input':
+            # Set flag for human input needed
+            self.workflow_memory['needs_input'] = True
+
+            # Emit message to UI
+            self.event_stream.add_event(
+                MessageAction(
+                    content=f'❓ **Human Input Needed**: {message}',
+                    wait_for_response=True,
+                ),
+                EventSource.AGENT,
+            )
+
+            logger.info(f'[LangGraphController] Human input requested: {message}')
+
+        return False
+
+    def _transition_to_state(self, new_state: str) -> None:
+        """Directly transition to a specific state.
+
+        Args:
+            new_state: The state to transition to
+        """
+        logger.info(f'[LangGraphController] Direct transition to: {new_state}')
+
+        self.completed_states.append(self.current_workflow_state)
+        self.current_workflow_state = new_state
+
+        # Emit transition message
+        state_emoji = {
+            'planning': '📋',
+            'coding': '💻',
+            'testing': '🧪',
+            'review': '👀',
+            'deployment': '🚀',
+        }
+        emoji = state_emoji.get(new_state, '▶️')
+
+        self.event_stream.add_event(
+            MessageAction(
+                content=f'{emoji} **Phase Transition**: → **{new_state}**',
+                wait_for_response=False,
+            ),
+            EventSource.AGENT,
+        )
 
     async def _on_event(self, event: Event) -> None:
         """Override parent's event handler to inject workflow context."""
+        import re
+
+        from openhands.events.observation import Observation
+
+        # Check if it's a workflow control observation
+        if isinstance(event, Observation):
+            if self._handle_workflow_control(event):
+                # Phase transition occurred, workflow control handled
+                return
+
+        # Check if it's an agent message, detect phase transition patterns
+        if isinstance(event, MessageAction) and event.source == EventSource.AGENT:
+            # Detect patterns like "PHASE: PLANNING → CODING" or "## PHASE: PLANNING → CODING"
+            transition_pattern = r'(?:##\s*)?PHASE:\s*(\w+)\s*→\s*(\w+)'
+            match = re.search(transition_pattern, event.content, re.IGNORECASE)
+            if match:
+                from_phase = match.group(1).lower()
+                to_phase = match.group(2).lower()
+                logger.info(
+                    f'[LangGraphController] Detected phase transition in agent message: {from_phase} → {to_phase}'
+                )
+                # Verify it's a valid transition from current state
+                if from_phase == self.current_workflow_state:
+                    # Mark current phase complete and transition
+                    self.mark_phase_complete(self.current_workflow_state)
+                    logger.info(
+                        f'[LangGraphController] Auto-completed phase {from_phase} based on agent message'
+                    )
+
+            # Detect single-phase announcements like "PHASE 3: IMPLEMENT", "PHASE: CODING", "PHASE 4: VERIFY"
+            # Accepts: PHASE <number>: <name> or PHASE: <name>
+            single_phase_pattern = (
+                r'(?:##\s*)?PHASE(?:\s*\d+)?:?\s*([A-Z_\-]+|[a-z_\-]+)'
+            )
+            match_single = re.search(single_phase_pattern, event.content, re.IGNORECASE)
+            if match_single:
+                announced_phase = match_single.group(1).strip().lower()
+                # Expanded alias mapping for all common synonyms
+                phase_aliases = {
+                    'implement': 'coding',
+                    'implementation': 'coding',
+                    'code': 'coding',
+                    'plan': 'planning',
+                    'planning': 'planning',
+                    'explore': 'planning',
+                    'exploration': 'planning',
+                    'design': 'planning',
+                    'test': 'testing',
+                    'testing': 'testing',
+                    'verify': 'testing',
+                    'verification': 'testing',
+                    'review': 'review',
+                    'deploy': 'deployment',
+                    'deployment': 'deployment',
+                    'release': 'deployment',
+                }
+                canonical_phase = phase_aliases.get(announced_phase, announced_phase)
+                # Always lowercase workflow state keys for comparison
+                workflow_states = (
+                    getattr(self, 'workflow_config', {})
+                    .get('workflow', {})
+                    .get('states', {})
+                )
+                all_states = [k.lower() for k in workflow_states.keys()]
+                logger.info(
+                    f'[LangGraphController] Announced phase: {announced_phase}, canonical: {canonical_phase}, all workflow states: {all_states}, current: {self.current_workflow_state}'
+                )
+                # Only proceed if the announced phase is a valid workflow state and not the current one
+                if (
+                    canonical_phase in all_states
+                    and canonical_phase != self.current_workflow_state
+                ):
+                    logger.info(
+                        f'[LangGraphController] Detected single-phase announcement: {announced_phase} (canonical: {canonical_phase}), current: {self.current_workflow_state}'
+                    )
+                    # Mark current phase complete and move to the announced phase
+                    self.mark_phase_complete(self.current_workflow_state)
+                    logger.info(
+                        f'[LangGraphController] Auto-completed phase {self.current_workflow_state} based on single-phase announcement, moving to {canonical_phase}'
+                    )
+
         # If it's a user message, add workflow context
         if isinstance(event, MessageAction) and event.source == EventSource.USER:
             # Check for workflow control commands
             content_lower = event.content.lower().strip()
-            
+
             # Command: Complete current phase
             if content_lower in ['done', 'complete', 'next phase', 'move to next']:
                 self.mark_phase_complete(self.current_workflow_state)
                 return
-            
+
             # Inject workflow role prompt into the message
             role_prompt = self._get_current_role_prompt()
             event.content = role_prompt + event.content
-            logger.info(f"Processing message in workflow state: {self.current_workflow_state}")
-        
+            logger.info(
+                f'Processing message in workflow state: {self.current_workflow_state}'
+            )
+
         # Call parent's event handler
         await super()._on_event(event)
 
     def get_agent_state(self) -> AgentState:
         """Get current agent state."""
         return self.state.agent_state
+
+    def _get_tools_for_phase(self, phase_name: str) -> list[dict]:
+        """Filter agent tools based on current workflow phase.
+
+        Args:
+            phase_name: The current workflow phase/state name
+
+        Returns:
+            List of tool specifications that should be visible to the agent
+
+        Example:
+            # In 'planning' phase with planner agent
+            tools = self._get_tools_for_phase('planning')
+            # Returns: [search_codebase, str_replace_editor, think, finish]
+        """
+        # Get the agent configured for this phase
+        phase_config = self.workflow_config['workflow']['states'].get(phase_name)
+        if not phase_config:
+            logger.warning(f'Phase {phase_name} not found in workflow config')
+            return self.agent.tools if hasattr(self.agent, 'tools') else []
+
+        agent_name = phase_config.get('agent')
+        if not agent_name:
+            logger.warning(f'No agent configured for phase {phase_name}')
+            return self.agent.tools if hasattr(self.agent, 'tools') else []
+
+        # Find the agent config in the workflow
+        agent_config = None
+        for agent in self.workflow_config.get('agents', []):
+            if agent['name'] == agent_name:
+                agent_config = agent
+                break
+
+        if not agent_config:
+            logger.warning(f'Agent {agent_name} not found in workflow config')
+            return self.agent.tools if hasattr(self.agent, 'tools') else []
+
+        # Get allowed tools for this agent
+        allowed_tool_names = agent_config.get('tools', [])
+
+        # Filter the agent's tools to only include allowed ones
+        all_tools = self.agent.tools if hasattr(self.agent, 'tools') else []
+        filtered_tools = [
+            tool
+            for tool in all_tools
+            if tool.get('function', {}).get('name') in allowed_tool_names
+        ]
+
+        logger.info(
+            f'[ToolFilter] Phase: {phase_name}, Agent: {agent_name}, '
+            f'Tools: {len(filtered_tools)}/{len(all_tools)} '
+            f'({", ".join(t.get("function", {}).get("name", "unknown") for t in filtered_tools)})'
+        )
+
+        return filtered_tools
+
+    def _format_tools_for_prompt(self, tools: list[dict]) -> str:
+        """Format tool list for inclusion in system prompt.
+
+        Args:
+            tools: List of tool specifications
+
+        Returns:
+            Formatted string with tool names and descriptions
+        """
+        if not tools:
+            return 'No tools available in this phase.'
+
+        lines = []
+        for tool in tools:
+            func = tool.get('function', {})
+            name = func.get('name', 'unknown')
+            desc = func.get('description', 'No description')
+
+            # Truncate long descriptions
+            if len(desc) > 100:
+                desc = desc[:97] + '...'
+
+            lines.append(f'- **{name}**: {desc}')
+
+        return '\n'.join(lines)
+
+    def _get_system_message_for_phase(
+        self, phase_name: str, base_prompt: str | None = None
+    ) -> str:
+        """Generate system message with phase-specific tools.
+
+        Args:
+            phase_name: Current workflow phase
+            base_prompt: Optional base prompt (default: use agent's prompt)
+
+        Returns:
+            System message with filtered tools and phase context
+        """
+        # Get phase-specific tools
+        phase_tools = self._get_tools_for_phase(phase_name)
+
+        # Get base prompt from agent if not provided
+        if base_prompt is None:
+            # Try to get from agent's prompt manager
+            if hasattr(self.agent, 'prompt_manager') and hasattr(
+                self.agent.prompt_manager, 'get_system_message'
+            ):
+                base_prompt = self.agent.prompt_manager.get_system_message()
+            else:
+                base_prompt = 'You are a helpful AI assistant.'
+
+        # Format tools for prompt
+        tools_text = self._format_tools_for_prompt(phase_tools)
+
+        # Get phase info
+        phase_config = self.workflow_config['workflow']['states'].get(phase_name, {})
+        agent_name = phase_config.get('agent', 'unknown')
+
+        # Find agent role
+        agent_role = 'Agent'
+        for agent in self.workflow_config.get('agents', []):
+            if agent['name'] == agent_name:
+                agent_role = agent.get('role', agent_name)
+                break
+
+        # Build phase-specific system message
+        phase_context = f"""
+# Current Workflow Phase: {phase_name.upper()}
+# Your Role: {agent_role}
+
+You are currently acting as the {agent_role} in a multi-agent workflow.
+Your available tools for this phase are:
+
+{tools_text}
+
+**CRITICAL WORKFLOW RULES**:
+1. You can ONLY use the tools listed above. Other tools are not available in this phase.
+2. **YOU MUST call workflow_control when your work is complete** - DO NOT ask the user if they want to proceed.
+3. The workflow will automatically transition to the next phase when you call workflow_control.
+
+**MANDATORY**: When you finish your work in this phase, IMMEDIATELY call:
+```
+workflow_control(action='complete', message='Brief summary of what you accomplished')
+```
+
+This is NOT optional. You must call workflow_control to signal completion and allow the workflow to progress.
+
+Other workflow_control actions:
+- `workflow_control(action='human_input', message='Your question')` - Only if you need user clarification
+- `workflow_control(action='fail', message='Reason', error_details='Details')` - Only if blocked
+
+---
+
+{base_prompt}
+"""
+
+        return phase_context
+
+    def _on_phase_transition(self, new_phase: str) -> None:
+        """Handle phase transition logic.
+
+        Args:
+            new_phase: The phase we're transitioning to
+        """
+        logger.info(f'[LangGraphController] Transitioning to phase: {new_phase}')
+
+        # Update current phase
+        self.current_workflow_state = new_phase
+
+        # Generate new system message with filtered tools
+        new_system_message = self._get_system_message_for_phase(new_phase)
+
+        # Update agent's system message
+        if hasattr(self.agent, 'prompt_manager'):
+            self.agent.prompt_manager.system_message = new_system_message
+
+        # Log the transition
+        phase_config = self.workflow_config['workflow']['states'].get(new_phase, {})
+        agent_name = phase_config.get('agent', 'unknown')
+
+        logger.info(
+            f'[LangGraphController] Phase transition complete: '
+            f'{new_phase} (agent: {agent_name})'
+        )

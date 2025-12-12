@@ -1,17 +1,13 @@
 """Tests for ExplorationMemory."""
 
 import pytest
-from datetime import datetime
 
 from openhands.events.observation.error import ErrorObservation
 from openhands.fireact.enhanced_failure_detector import (
     EnhancedFailureDetector,
-    EnhancedFailureType,
 )
 from openhands.fireact.exploration_memory import (
-    ExplorationAttempt,
     ExplorationMemory,
-    ExplorationPath,
 )
 from openhands.fireact.exploration_strategy import (
     ExplorationCandidate,
@@ -101,9 +97,7 @@ class TestExplorationMemory:
         memory.start_exploration(sample_failure, 'Test task')
 
         # Initially not tried
-        assert not memory.has_tried(
-            sample_candidate, {'file_name': 'data.txt'}
-        )
+        assert not memory.has_tried(sample_candidate, {'file_name': 'data.txt'})
 
         # Record attempt
         memory.record_attempt(
@@ -115,9 +109,7 @@ class TestExplorationMemory:
         )
 
         # Now should detect as tried
-        assert memory.has_tried(
-            sample_candidate, {'file_name': 'data.txt'}
-        )
+        assert memory.has_tried(sample_candidate, {'file_name': 'data.txt'})
 
     def test_get_untried_candidates(self, memory, sample_failure):
         """Test filtering untried candidates."""
@@ -230,9 +222,7 @@ class TestExplorationMemory:
         memory.start_exploration(failure2, 'Task 2')
 
         # Get successful patterns (use the actual detected failure type)
-        patterns = memory.get_successful_patterns(
-            failure1.enhanced_type
-        )
+        patterns = memory.get_successful_patterns(failure1.enhanced_type)
 
         # Should find the successful attempt from previous path
         assert len(patterns) > 0
@@ -304,7 +294,9 @@ class TestExplorationMemory:
         assert summary['total_attempts'] == 2
         assert summary['successful_attempts'] == 1
         assert summary['failed_attempts'] == 1
-        assert ExplorationDimension.PATH_ALTERNATIVES.value in summary['dimensions_tried']
+        assert (
+            ExplorationDimension.PATH_ALTERNATIVES.value in summary['dimensions_tried']
+        )
 
     def test_dimension_success_rate(self, memory, sample_failure):
         """Test tracking success rate per dimension."""
@@ -362,10 +354,14 @@ class TestExplorationMemory:
         )
 
         # Check success rates
-        path_rate = memory.get_dimension_success_rate(ExplorationDimension.PATH_ALTERNATIVES)
-        assert path_rate == pytest.approx(2/3, rel=0.01)  # 2 successes out of 3
+        path_rate = memory.get_dimension_success_rate(
+            ExplorationDimension.PATH_ALTERNATIVES
+        )
+        assert path_rate == pytest.approx(2 / 3, rel=0.01)  # 2 successes out of 3
 
-        tool_rate = memory.get_dimension_success_rate(ExplorationDimension.TOOL_ALTERNATIVES)
+        tool_rate = memory.get_dimension_success_rate(
+            ExplorationDimension.TOOL_ALTERNATIVES
+        )
         assert tool_rate == 1.0  # 1 success out of 1
 
     def test_multiple_exploration_paths(self, memory, detector):
@@ -467,12 +463,10 @@ class TestExplorationMemory:
 
         # Should detect as tried with same context
         assert memory.has_tried(
-            candidate1,
-            {'command_name': 'ls', 'file_name': 'data.txt'}
+            candidate1, {'command_name': 'ls', 'file_name': 'data.txt'}
         )
 
         # Should NOT detect as tried with different context
         assert not memory.has_tried(
-            candidate1,
-            {'command_name': 'find', 'file_name': 'other.txt'}
+            candidate1, {'command_name': 'find', 'file_name': 'other.txt'}
         )

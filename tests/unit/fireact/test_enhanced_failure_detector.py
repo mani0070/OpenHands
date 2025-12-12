@@ -37,7 +37,7 @@ class TestEnhancedFailureDetection:
     def test_detect_invalid_command_args(self, detector):
         """Test detecting invalid command arguments."""
         observation = CmdOutputObservation(
-            content='ls: invalid option -- z\nTry \'ls --help\' for more information.',
+            content="ls: invalid option -- z\nTry 'ls --help' for more information.",
             command='ls -z',
             exit_code=2,
             command_id=-1,
@@ -52,7 +52,7 @@ class TestEnhancedFailureDetection:
     def test_detect_file_not_found(self, detector):
         """Test detecting file not found errors."""
         observation = ErrorObservation(
-            content='FileNotFoundError: No such file or directory: \'/path/to/file.txt\''
+            content="FileNotFoundError: No such file or directory: '/path/to/file.txt'"
         )
 
         failure = detector.detect_enhanced_failure(observation)
@@ -66,7 +66,7 @@ class TestEnhancedFailureDetection:
     def test_detect_permission_denied(self, detector):
         """Test detecting permission denied errors."""
         observation = ErrorObservation(
-            content='PermissionError: Permission denied: \'/protected/file.txt\''
+            content="PermissionError: Permission denied: '/protected/file.txt'"
         )
 
         failure = detector.detect_enhanced_failure(observation)
@@ -88,7 +88,7 @@ class TestEnhancedFailureDetection:
     def test_detect_import_error(self, detector):
         """Test detecting import/dependency errors."""
         observation = ErrorObservation(
-            content='ModuleNotFoundError: No module named \'numpy\''
+            content="ModuleNotFoundError: No module named 'numpy'"
         )
 
         failure = detector.detect_enhanced_failure(observation)

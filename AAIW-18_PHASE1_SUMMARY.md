@@ -2,8 +2,8 @@
 
 ## Phase 1: Enhanced Failure Categorization - ✅ COMPLETED
 
-**Date:** January 2025  
-**Status:** All tests passing (10/10)  
+**Date:** January 2025
+**Status:** All tests passing (10/10)
 **Completion:** 100%
 
 ---
@@ -87,14 +87,14 @@ Fixed detection logic to handle command-specific exit codes **before** delegatin
 if isinstance(observation, CmdOutputObservation):
     exit_code = observation.exit_code
     content_lower = observation.content.lower()
-    
+
     # Exit code 127 = command not found
     if exit_code == 127:
         return EnhancedFailureType.COMMAND_NOT_FOUND
-    
+
     # Exit codes 1/2 with invalid option = invalid args
     if exit_code in [1, 2] and any(
-        pattern in content_lower 
+        pattern in content_lower
         for pattern in ['invalid option', 'unrecognized option']
     ):
         return EnhancedFailureType.COMMAND_INVALID_ARGS
@@ -166,7 +166,7 @@ if exit_code == 127:
 **Solution:** Added pattern matching for invalid option indicators:
 ```python
 if exit_code in [1, 2] and any(
-    pattern in content_lower 
+    pattern in content_lower
     for pattern in ['invalid option', 'unrecognized option']
 ):
     return EnhancedFailureType.COMMAND_INVALID_ARGS

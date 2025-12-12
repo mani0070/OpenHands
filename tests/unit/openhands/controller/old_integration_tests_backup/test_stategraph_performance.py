@@ -8,19 +8,14 @@ import asyncio
 import sys
 import time
 import unittest
-from typing import Any
 from unittest.mock import AsyncMock, Mock
-
-import pytest
 
 from openhands.controller.state.langgraph_state import AgentGraphState
 from openhands.controller.stategraph_controller import (
     action_node,
     create_agent_state_graph,
-    finish_node,
     observation_node,
     router_node,
-    start_node,
 )
 from openhands.core.logger import openhands_logger as logger
 from openhands.core.schema import AgentState
@@ -35,7 +30,11 @@ def create_minimal_state(**overrides) -> AgentGraphState:
         'user_id': None,
         'agent_state': AgentState.RUNNING.value,
         'resume_state': None,
-        'iteration_flag': {'limit_increase_amount': 10, 'current_value': 0, 'max_value': 100},
+        'iteration_flag': {
+            'limit_increase_amount': 10,
+            'current_value': 0,
+            'max_value': 100,
+        },
         'budget_flag': None,
         'confirmation_mode': False,
         'events': [],
@@ -78,14 +77,14 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         """Set up test fixtures."""
         self.maxDiff = None
-        
+
         # Create mock agent
         self.mock_agent = Mock()
         self.mock_agent.llm = Mock()
-        
+
         # Create file store for trajectory logging
         pass
-        
+
     def tearDown(self):
         """Clean up after tests."""
         pass
@@ -95,25 +94,34 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
     async def test_single_iteration_speed(self):
         """Test single iteration executes within 100ms."""
         start_time = time.perf_counter()
-        
+
         # Create simple state
-        state = create_minimal_state(iteration_flag={'limit_increase_amount': 10, 'current_value': 0, 'max_value': 1})
-        
+        state = create_minimal_state(
+            iteration_flag={
+                'limit_increase_amount': 10,
+                'current_value': 0,
+                'max_value': 1,
+            }
+        )
+
         # Create minimal graph
         graph = create_agent_state_graph()
         compiled_graph = graph
-        
+
         # Execute single iteration with higher recursion limit
         result = await compiled_graph.ainvoke(state, {'recursion_limit': 100})
-        
+
         end_time = time.perf_counter()
         duration_ms = (end_time - start_time) * 1000
-        
+
         logger.info(f'Single iteration took {duration_ms:.2f}ms')
-        
+
         # Assert under 100ms (generous for CI environments)
-        self.assertLess(duration_ms, 500, 
-                       f'Single iteration took {duration_ms:.2f}ms, expected <500ms')
+        self.assertLess(
+            duration_ms,
+            500,
+            f'Single iteration took {duration_ms:.2f}ms, expected <500ms',
+        )
         self.assertIsNotNone(result)
 
     async def test_10_iteration_speed(self):
@@ -122,7 +130,7 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
         mock_agent = Mock()
         mock_agent.step = AsyncMock(return_value=NullAction())
         mock_agent.llm = Mock()
-        
+
         state: AgentGraphState = {
             'iteration': 0,
             'max_iterations': 10,
@@ -149,31 +157,32 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
             'agent_ref': mock_agent,
             'runtime_ref': None,
         }
-        
+
         # Create graph with agent context
         context = {'agent': mock_agent}
         graph = create_agent_state_graph(context)
         compiled_graph = graph
-        
+
         start_time = time.perf_counter()
-        
+
         # Execute iterations (will hit max_iterations)
         result = await compiled_graph.ainvoke(state)
-        
+
         end_time = time.perf_counter()
         duration_s = end_time - start_time
-        
+
         logger.info(f'10 iterations took {duration_s:.2f}s')
-        
+
         # Should complete in reasonable time (generous for mocked execution)
-        self.assertLess(duration_s, 5.0,
-                       f'10 iterations took {duration_s:.2f}s, expected <5s')
+        self.assertLess(
+            duration_s, 5.0, f'10 iterations took {duration_s:.2f}s, expected <5s'
+        )
         self.assertEqual(result['iteration'], 10)
 
     async def test_node_execution_time_baseline(self):
         """Test individual node execution times."""
         timings = {}
-        
+
         # Test action node
         state: AgentGraphState = {
             'iteration': 0,
@@ -201,41 +210,45 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         start = time.perf_counter()
         await action_node(state, None)
         timings['action_node'] = (time.perf_counter() - start) * 1000
-        
+
         # Test router node
         state['latest_action'] = NullAction()
         state['latest_observation'] = NullObservation('')
-        
+
         start = time.perf_counter()
         await router_node(state, None)
         timings['router_node'] = (time.perf_counter() - start) * 1000
-        
+
         # Log timings
         for node, duration_ms in timings.items():
             logger.info(f'{node} execution: {duration_ms:.3f}ms')
-            self.assertLess(duration_ms, 100,
-                          f'{node} took {duration_ms:.3f}ms, expected <100ms')
+            self.assertLess(
+                duration_ms, 100, f'{node} took {duration_ms:.3f}ms, expected <100ms'
+            )
 
     async def test_graph_compilation_time(self):
         """Test graph compilation overhead."""
         start_time = time.perf_counter()
-        
+
         # Create and compile graph
         graph = create_agent_state_graph()
         compiled_graph = graph
-        
+
         end_time = time.perf_counter()
         duration_ms = (end_time - start_time) * 1000
-        
+
         logger.info(f'Graph compilation took {duration_ms:.2f}ms')
-        
+
         # Compilation should be fast
-        self.assertLess(duration_ms, 500,
-                       f'Graph compilation took {duration_ms:.2f}ms, expected <500ms')
+        self.assertLess(
+            duration_ms,
+            500,
+            f'Graph compilation took {duration_ms:.2f}ms, expected <500ms',
+        )
         self.assertIsNotNone(compiled_graph)
 
     # ==================== Memory Tests ====================
@@ -244,7 +257,7 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
         """Measure baseline memory usage for single iteration."""
         # Note: This is a placeholder for memory profiling
         # In production, would use memory_profiler or tracemalloc
-        
+
         state: AgentGraphState = {
             'iteration': 0,
             'max_iterations': 1,
@@ -271,13 +284,13 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         graph = create_agent_state_graph()
         compiled_graph = graph
-        
+
         # Execute
         result = await compiled_graph.ainvoke(state)
-        
+
         # Verify state doesn't grow unreasonably
         self.assertIsNotNone(result)
         # State should be relatively small (< 1KB typically)
@@ -290,11 +303,13 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
         # Create state with large history
         large_history = []
         for i in range(1000):
-            large_history.append({
-                'action': MessageAction(content=f'Test message {i}'),
-                'observation': NullObservation(f'Observation {i}'),
-            })
-        
+            large_history.append(
+                {
+                    'action': MessageAction(content=f'Test message {i}'),
+                    'observation': NullObservation(f'Observation {i}'),
+                }
+            )
+
         state: AgentGraphState = {
             'iteration': 0,
             'max_iterations': 1,
@@ -321,16 +336,16 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         graph = create_agent_state_graph()
         compiled_graph = graph
-        
+
         start_time = time.perf_counter()
         result = await compiled_graph.ainvoke(state)
         duration_s = time.perf_counter() - start_time
-        
+
         logger.info(f'Execution with 1000 history items took {duration_s:.2f}s')
-        
+
         # Should still complete reasonably fast
         self.assertLess(duration_s, 2.0)
         self.assertEqual(len(result['history']), 1000)
@@ -343,7 +358,7 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
         mock_agent = Mock()
         mock_agent.step = AsyncMock(return_value=NullAction())
         mock_agent.llm = Mock()
-        
+
         state: AgentGraphState = {
             'iteration': 0,
             'max_iterations': 100,
@@ -370,27 +385,28 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
             'agent_ref': mock_agent,
             'runtime_ref': None,
         }
-        
+
         context = {'agent': mock_agent}
         graph = create_agent_state_graph(context)
         compiled_graph = graph
-        
+
         start_time = time.perf_counter()
         result = await compiled_graph.ainvoke(state)
         duration_s = time.perf_counter() - start_time
-        
+
         logger.info(f'100 iterations took {duration_s:.2f}s')
-        
+
         # Should complete in reasonable time
-        self.assertLess(duration_s, 30.0,
-                       f'100 iterations took {duration_s:.2f}s, expected <30s')
+        self.assertLess(
+            duration_s, 30.0, f'100 iterations took {duration_s:.2f}s, expected <30s'
+        )
         self.assertEqual(result['iteration'], 100)
 
     async def test_large_observation_handling(self):
         """Test handling of large observation content."""
         # Create large observation (1MB)
         large_content = 'x' * (1024 * 1024)  # 1MB string
-        
+
         state: AgentGraphState = {
             'iteration': 1,
             'max_iterations': 100,
@@ -417,13 +433,13 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         start_time = time.perf_counter()
         result = await observation_node(state, None)
         duration_ms = (time.perf_counter() - start_time) * 1000
-        
+
         logger.info(f'Large observation processing took {duration_ms:.2f}ms')
-        
+
         # Should handle large content without hanging
         self.assertLess(duration_ms, 1000)
         self.assertEqual(result['next_node'], 'router')
@@ -437,7 +453,7 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
             delegate_state.iteration = i
             delegate_state.max_iterations = 100
             delegate_states.append(delegate_state)
-        
+
         state: AgentGraphState = {
             'iteration': 0,
             'max_iterations': 1,
@@ -464,16 +480,16 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         graph = create_agent_state_graph()
         compiled_graph = graph
-        
+
         start_time = time.perf_counter()
         result = await compiled_graph.ainvoke(state)
         duration_ms = (time.perf_counter() - start_time) * 1000
-        
+
         logger.info(f'Deep delegation chain handling took {duration_ms:.2f}ms')
-        
+
         # Should handle deep chains without issues
         self.assertLess(duration_ms, 1000)
         self.assertEqual(result['delegate_level'], 10)
@@ -482,7 +498,7 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
         """Test multiple graphs executing concurrently."""
         # Create 5 concurrent graph executions
         tasks = []
-        
+
         for i in range(5):
             state: AgentGraphState = {
                 'iteration': 0,
@@ -510,21 +526,21 @@ class TestStateGraphPerformance(unittest.IsolatedAsyncioTestCase):
                 'agent_ref': None,
                 'runtime_ref': None,
             }
-            
+
             graph = create_agent_state_graph()
             compiled_graph = graph
             tasks.append(compiled_graph.ainvoke(state))
-        
+
         start_time = time.perf_counter()
         results = await asyncio.gather(*tasks)
         duration_s = time.perf_counter() - start_time
-        
+
         logger.info(f'5 concurrent executions took {duration_s:.2f}s')
-        
+
         # Concurrent execution should be efficient
         self.assertLess(duration_s, 3.0)
         self.assertEqual(len(results), 5)
-        
+
         # Verify all completed
         for result in results:
             self.assertIsNotNone(result)

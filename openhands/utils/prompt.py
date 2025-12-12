@@ -295,10 +295,33 @@ class PromptManager:
         return self.next_step_template is not None
 
     def get_system_message(self, **context) -> str:
+        import logging
+
         from openhands.agenthub.codeact_agent.tools.prompt import refine_prompt
 
+        logger = logging.getLogger(__name__)
+
+        # Check if a custom system message has been set (e.g., by workflow controller)
+        # This allows external components to override the template-based message
+        if hasattr(self, '_custom_system_message') and self._custom_system_message:
+            logger.info(
+                '[PromptManager] Using custom system message (workflow override)'
+            )
+            return self._custom_system_message
+
+        logger.debug('[PromptManager] Using template-based system message')
         system_message = self.system_template.render(**context).strip()
         return refine_prompt(system_message)
+
+    @property
+    def system_message(self) -> str | None:
+        """Get the custom system message if set."""
+        return getattr(self, '_custom_system_message', None)
+
+    @system_message.setter
+    def system_message(self, value: str) -> None:
+        """Set a custom system message that overrides the template."""
+        self._custom_system_message = value
 
     def get_example_user_message(self) -> str:
         """This is an initial user message that can be provided to the agent

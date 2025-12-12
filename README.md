@@ -124,7 +124,7 @@ This will prompt you for:
    [llm]
    model = "claude-3-5-sonnet-20241022"  # or your preferred model
    api_key = "sk-ant-..."  # Your Anthropic API key
-   
+
    # Optional: Configure backup LLM
    [llm.gpt4o-mini]
    model = "gpt-4o"

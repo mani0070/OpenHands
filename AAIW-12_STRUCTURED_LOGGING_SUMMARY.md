@@ -16,13 +16,13 @@ Successfully implemented a comprehensive structured logging system for OpenHands
   - Passwords
   - AWS access keys and secret keys
   - Secrets in JSON format
-  
+
 - **Pattern-Based Redaction**: Uses regex patterns to detect sensitive data in:
   - Log messages
   - Environment variables
   - Configuration values
   - Nested dictionaries and lists
-  
+
 - **Key-Name Based Redaction**: Automatically redacts values for keys with sensitive names:
   - `api_key`, `secret`, `password`, `token`, `private_key`, etc.
 
@@ -248,7 +248,7 @@ log_llm_call(
 
 ## Benefits
 
-1. **Enhanced Observability**: 
+1. **Enhanced Observability**:
    - Structured JSON logs are easily parseable by log aggregation tools
    - Can be ingested into ELK, Splunk, CloudWatch, etc.
    - Enables powerful querying and analysis

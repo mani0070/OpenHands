@@ -68,13 +68,13 @@ async def test_single_iteration_speed(self):
     state = create_minimal_state(
         iteration_flag={'current_value': 0, 'max_value': 1}
     )
-    
+
     # ❌ This hangs - no proper agent context
     graph = create_agent_state_graph()
     start_time = time.perf_counter()
     result = await graph.ainvoke(state, {'recursion_limit': 100})
     elapsed = time.perf_counter() - start_time
-    
+
     self.assertLess(elapsed, 0.1)
 ```
 
@@ -86,12 +86,12 @@ async def test_router_node_execution_speed(self):
         error_count=0,
         stuck_detected=False,
     )
-    
+
     # ✅ Direct node call - fast and deterministic
     start_time = time.perf_counter()
     result = await router_node(state)
     elapsed = time.perf_counter() - start_time
-    
+
     self.assertLess(elapsed, 0.002)  # 2ms
     self.assertIn('next_node', result)
 ```
@@ -107,7 +107,7 @@ async def test_empty_state_minimal_fields(self):
         'max_iterations': 1,
         # ... many fields
     }
-    
+
     # ❌ Hangs without proper agent
     graph = create_agent_state_graph()
     result = await graph.ainvoke(state)
@@ -122,10 +122,10 @@ async def test_router_with_minimal_state(self):
         error_count=0,
         stuck_detected=False,
     )
-    
+
     # ✅ Direct router test
     result = await router_node(state)
-    
+
     self.assertIn('next_node', result)
     self.assertIn(result['next_node'], [
         'action', 'finish', 'iteration_check'
@@ -139,11 +139,11 @@ async def test_router_with_minimal_state(self):
 async def test_reflection_then_fireact_sequence(self):
     """Test reflection followed by FireAct exploration."""
     state = create_state_with_error()
-    
+
     # ❌ Full graph execution - hangs
     graph = create_agent_state_graph()
     result = await graph.ainvoke(state)
-    
+
     self.assertEqual(result['reflection_count'], 1)
     self.assertEqual(result['fireact_exploration_count'], 1)
 ```
@@ -155,20 +155,20 @@ async def test_reflection_fireact_sequence(self):
     mock_reflection = Mock()
     mock_reflection.should_reflect = Mock(return_value=True)
     mock_reflection.generate_self_critique = AsyncMock(return_value='Critique')
-    
+
     mock_fireact = Mock()
     mock_fireact.handle_failure = AsyncMock(return_value={
         'exploration_needed': True,
         'candidates': ['A', 'B']
     })
-    
+
     state = create_minimal_state(error_count=1)
-    
+
     # ✅ Step 1: Call reflection node directly
     context1 = {'reflection_module': mock_reflection}
     result1 = await reflection_node(state, context1)
     self.assertEqual(result1['reflection_count'], 1)
-    
+
     # ✅ Step 2: Call fireact with output from step 1
     context2 = {'fireact_module': mock_fireact}
     result2 = await fireact_exploration_node(result1, context2)
@@ -209,14 +209,14 @@ def create_minimal_state(**overrides) -> AgentGraphState:
 
 class TestNodeCategory(unittest.IsolatedAsyncioTestCase):
     """Test [category] for individual nodes."""
-    
+
     async def test_specific_case(self):
         """Test [specific scenario]."""
         state = create_minimal_state()
-        
+
         # ✅ Call node directly
         result = await router_node(state)
-        
+
         # ✅ Assert on result
         self.assertEqual(result['next_node'], 'expected')
 ```
@@ -340,7 +340,7 @@ mock_agent = create_full_agent_with_all_dependencies()  # ❌ NO
 
 ## Next Steps
 
-1. **Review the redesigned performance test file**: 
+1. **Review the redesigned performance test file**:
    - File: `test_stategraph_performance_redesigned.py`
    - Shows complete example of all techniques
 

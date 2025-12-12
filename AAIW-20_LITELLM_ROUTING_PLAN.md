@@ -1,7 +1,7 @@
 # AAIW-20: Optimize Model Routing (LiteLLM) - Implementation Plan
 
-**Jira Ticket**: https://developer-mani.atlassian.net/browse/AAIW-20  
-**Status**: In Progress  
+**Jira Ticket**: https://developer-mani.atlassian.net/browse/AAIW-20
+**Status**: In Progress
 **Created**: 2025-12-07
 
 ## Overview
@@ -86,12 +86,12 @@ class TaskType(Enum):
 
 class TaskClassifier:
     """Classifies tasks based on message content and context."""
-    
+
     @staticmethod
     def classify(messages: list[Message]) -> TaskType:
         """
         Analyze messages to determine task type.
-        
+
         Classification heuristics:
         - PLANNING: Contains keywords like "plan", "design", "architecture", "approach"
         - CODE_GENERATION: Contains code blocks, file paths, mentions of "implement", "create", "write code"
@@ -116,18 +116,18 @@ from openhands.llm.router.task_classifier import TaskClassifier, TaskType
 
 class TaskBasedRouter(RouterLLM):
     """Routes requests based on task complexity and type."""
-    
+
     ROUTER_NAME = "task_based_router"
-    
+
     # Model config names
     PLANNING_MODEL_NAME = "planning_model"      # Opus
-    CODE_MODEL_NAME = "code_model"              # Sonnet  
+    CODE_MODEL_NAME = "code_model"              # Sonnet
     SIMPLE_MODEL_NAME = "simple_model"          # GPT-4o-mini
-    
+
     def _select_llm(self, messages: list[Message]) -> str:
         """Select LLM based on task type."""
         task_type = TaskClassifier.classify(messages)
-        
+
         if task_type == TaskType.PLANNING:
             return self.PLANNING_MODEL_NAME
         elif task_type == TaskType.CODE_GENERATION:
@@ -160,7 +160,7 @@ class Metrics:
     def get_cost_by_task_type(self) -> dict[str, float]:
         """Return costs aggregated by task type."""
         pass
-    
+
     def get_cost_breakdown(self) -> dict:
         """Return detailed cost breakdown including by task type."""
         pass
@@ -229,7 +229,7 @@ router_name = "task_based_router"
 ```python
 class RouterReporting:
     """Generate reports on routing decisions and costs."""
-    
+
     @staticmethod
     def generate_cost_report(metrics: Metrics) -> dict:
         """
@@ -272,7 +272,7 @@ LLM (base class)
 
 **Current State** (all Sonnet):
 - Planning: $15/1M input tokens
-- Code: $15/1M input tokens  
+- Code: $15/1M input tokens
 - Simple: $15/1M input tokens
 
 **With Task Routing**:
@@ -357,7 +357,7 @@ LLM (base class)
 ## Risk Mitigation
 
 ### Risk 1: Misclassification
-**Impact**: Wrong model used, either wasting money or poor quality  
+**Impact**: Wrong model used, either wasting money or poor quality
 **Mitigation**:
 - Conservative classification (default to better models when uncertain)
 - Add classification confidence scoring
@@ -365,7 +365,7 @@ LLM (base class)
 - Allow manual override in configuration
 
 ### Risk 2: Model Availability
-**Impact**: Routing model not configured or API unavailable  
+**Impact**: Routing model not configured or API unavailable
 **Mitigation**:
 - Fallback to primary model if routing model unavailable
 - Graceful degradation
@@ -373,7 +373,7 @@ LLM (base class)
 - Validation on router initialization
 
 ### Risk 3: Performance Overhead
-**Impact**: Classification adds latency to every request  
+**Impact**: Classification adds latency to every request
 **Mitigation**:
 - Keep classification logic lightweight
 - Cache classification results when possible
@@ -381,7 +381,7 @@ LLM (base class)
 - Optimize hot paths
 
 ### Risk 4: Cost Tracking Accuracy
-**Impact**: Incorrect cost attribution  
+**Impact**: Incorrect cost attribution
 **Mitigation**:
 - Use LiteLLM's built-in cost calculation
 - Validate against actual API bills
@@ -420,12 +420,12 @@ LLM (base class)
 - **LiteLLM Docs**: https://docs.litellm.ai/
 - **Existing Router**: `openhands/llm/router/rule_based/impl.py`
 - **Cost Tracking**: `openhands/llm/metrics.py`
-- **Model Pricing**: 
+- **Model Pricing**:
   - Opus: $15/$75 per 1M input/output tokens
-  - Sonnet: $3/$15 per 1M input/output tokens  
+  - Sonnet: $3/$15 per 1M input/output tokens
   - GPT-4o-mini: $0.15/$0.60 per 1M input/output tokens
 
 ---
 
-**Status**: Ready for implementation  
+**Status**: Ready for implementation
 **Next Action**: Begin Phase 1 - Task Classifier implementation

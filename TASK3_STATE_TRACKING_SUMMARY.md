@@ -25,7 +25,7 @@ def update_from_observation(self, observation) -> None:
     """Update state from command observation metadata."""
     from openhands.events.observation.commands import CmdOutputObservation
     from openhands.core.logger import openhands_logger as logger
-    
+
     if isinstance(observation, CmdOutputObservation):
         # Update working directory with logging
         if observation.metadata.working_dir:
@@ -33,7 +33,7 @@ def update_from_observation(self, observation) -> None:
             self.working_dir = observation.metadata.working_dir
             if old_dir != self.working_dir:
                 logger.debug(f'State: Working directory changed from {old_dir} to {self.working_dir}')
-        
+
         # Update last command with logging
         if observation.command:
             self.last_command = observation.command
@@ -105,12 +105,12 @@ Based on your current state and the last observation:
 ```python
 def _get_messages(self, events: list[Event], initial_user_message: MessageAction) -> list[Message]:
     """Constructs the message history for the LLM conversation.
-    
+
     Injects state variables into the system prompt for state-aware reasoning.
     """
     # Process observations first to update state
     self._process_recent_observations(events)
-    
+
     # Add state variables to prompt manager context
     logger.debug(f'State tracker values: {self.state_tracker.to_dict()}')
 
@@ -121,7 +121,7 @@ def _get_messages(self, events: list[Event], initial_user_message: MessageAction
         vision_is_active=self.llm.vision_is_active(),
         **self.state_tracker.to_dict(),  # Pass state variables to templates
     )
-    
+
     return messages
 ```
 
@@ -321,18 +321,18 @@ $ python -m pytest tests/
 
 Task 3 successfully implements comprehensive state tracking for SWEAgent, meeting all acceptance criteria:
 
-✅ **State extraction** from runtime observations  
-✅ **State persistence** across multiple steps  
-✅ **State variables** injected into templates  
-✅ **Debug logging** for state changes  
-✅ **Reset mechanism** for clean session starts  
-✅ **Comprehensive testing** with 33 passing tests  
+✅ **State extraction** from runtime observations
+✅ **State persistence** across multiple steps
+✅ **State variables** injected into templates
+✅ **Debug logging** for state changes
+✅ **Reset mechanism** for clean session starts
+✅ **Comprehensive testing** with 33 passing tests
 
 The agent now has explicit awareness of its environment, enabling more intelligent and context-aware decision-making, a key feature from the SWE-agent architecture.
 
 ---
 
-**Duration**: ~8 hours (slightly under estimated 10 hours)  
-**Status**: ✅ COMPLETE  
-**Test Results**: 33/33 passing  
+**Duration**: ~8 hours (slightly under estimated 10 hours)
+**Status**: ✅ COMPLETE
+**Test Results**: 33/33 passing
 **Ready for**: Task 4 (System and Instance Prompts)

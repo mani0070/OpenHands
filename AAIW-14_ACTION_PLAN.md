@@ -9,7 +9,7 @@ Run the agent on 10 easy SWE-Bench instances to establish a baseline for perform
 
 ## Acceptance Criteria
 1. ✅ 10 easy instances selected
-2. ✅ Evaluation harness configured  
+2. ✅ Evaluation harness configured
 3. ✅ Batch execution script created
 4. 🔲 5-10 instances successfully resolved
 5. 🔲 Failure modes categorized and reported
@@ -57,7 +57,7 @@ Run the agent on 10 easy SWE-Bench instances to establish a baseline for perform
   - Single-file changes
   - Well-defined test cases
   - Popular repositories (django, flask, requests, etc.)
-  
+
 **Option 3: Manual Selection Based on Difficulty**
 - Review instance metadata (lines changed, test complexity)
 - Select instances with:

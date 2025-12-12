@@ -2,8 +2,8 @@
 
 ## Task-Based LiteLLM Model Routing - Complete Implementation
 
-**Jira Ticket:** AAIW-20  
-**Implementation Date:** January 2025  
+**Jira Ticket:** AAIW-20
+**Implementation Date:** January 2025
 **Status:** ✅ **IMPLEMENTATION COMPLETE** - Core functionality ready for production use
 
 ---
@@ -83,7 +83,7 @@ class TaskBasedRouter(RouterLLM):
 ```python
 def _select_llm(self, messages: list[Message]) -> str:
     task_type = self.classifier.classify(messages)
-    
+
     if task_type == TaskType.PLANNING:
         return self.PLANNING_MODEL_NAME
     elif task_type == TaskType.CODE_GENERATION:
@@ -120,7 +120,7 @@ Added task-type awareness to cost tracking:
    ```python
    def get_cost_by_task_type(self) -> dict[str, float]:
        """Returns cost breakdown by task type"""
-   
+
    def get_cost_breakdown(self) -> dict:
        """Returns comprehensive cost breakdown"""
    ```
@@ -206,7 +206,7 @@ Test Coverage:
 ✅ test_class_definition_code_generation
 ✅ test_architectural_discussion
 ✅ Integration: test_complex_planning_scenario
-✅ Integration: test_debugging_code_scenario  
+✅ Integration: test_debugging_code_scenario
 ✅ Integration: test_simple_question_scenario
 ✅ Integration: test_multipart_conversation
 ```
@@ -244,7 +244,7 @@ Based on typical OpenHands usage patterns:
 ```
 Typical Distribution:
 - Planning:        10% of requests
-- Code Generation: 45% of requests  
+- Code Generation: 45% of requests
 - Simple Queries:  45% of requests
 
 Without Routing (all Sonnet):
@@ -530,7 +530,7 @@ cp config.template.toml config.toml
 
 # Edit config.toml and add API keys for:
 # - planning_model (Claude Opus)
-# - code_model (Claude Sonnet)  
+# - code_model (Claude Sonnet)
 # - simple_model (GPT-4o-mini)
 
 # Enable routing
@@ -613,7 +613,7 @@ The task-based LiteLLM model routing system is **fully implemented and ready for
 
 ---
 
-**Document Version:** 1.0  
-**Last Updated:** January 2025  
-**Author:** Implementation Team  
+**Document Version:** 1.0
+**Last Updated:** January 2025
+**Author:** Implementation Team
 **Status:** ✅ **IMPLEMENTATION COMPLETE**

@@ -1,7 +1,7 @@
 # SWE-agent Prompt Integration Research Findings
 
-**Issue**: AAIW-9 - AAIMANI-5: Integrate SWE-agent Base Prompt  
-**Date**: December 7, 2025  
+**Issue**: AAIW-9 - AAIMANI-5: Integrate SWE-agent Base Prompt
+**Date**: December 7, 2025
 **Status**: Phase 1 Complete - Research & Analysis
 
 ---
@@ -247,7 +247,7 @@ Each agent has its own prompt structure optimized for its task domain.
 - Blocked/unsafe actions
 - Format/parsing errors
 
-**Impact**: 
+**Impact**:
 - Agent may repeat same errors
 - No specific recovery guidance
 - Increased retry attempts
@@ -274,8 +274,8 @@ Each agent has its own prompt structure optimized for its task domain.
 
 ### Phase 2A: Enhance Existing Templates (LOW RISK, HIGH VALUE)
 
-**Duration**: 1-2 weeks  
-**Risk Level**: Low  
+**Duration**: 1-2 weeks
+**Risk Level**: Low
 **Expected Impact**: High
 
 #### Objectives:
@@ -297,7 +297,7 @@ class PromptManager:
             'blocked_action': self._load_template('error_blocked.j2'),
             'format_error': self._load_template('error_format.j2'),
         }
-    
+
     def get_error_message(self, error_type: str, **context) -> str:
         template = self.error_templates.get(error_type)
         if template:
@@ -334,8 +334,8 @@ Here is an example of how to solve a similar task:
 
 ### Phase 2B: Implement Versioning (MEDIUM RISK)
 
-**Duration**: 1 week  
-**Risk Level**: Medium  
+**Duration**: 1 week
+**Risk Level**: Medium
 **Expected Impact**: Medium-High
 
 #### Objectives:
@@ -386,8 +386,8 @@ class ABTestManager:
 
 ### Phase 2C: Refactor for Modularity (HIGHER RISK)
 
-**Duration**: 2-3 weeks  
-**Risk Level**: High  
+**Duration**: 2-3 weeks
+**Risk Level**: High
 **Expected Impact**: High (long-term)
 
 #### Objectives:
@@ -404,14 +404,14 @@ class PromptManager:
     def get_system_message(self) -> str:
         """Get system message (sent once at start)"""
         return self.system_template.render(**self.system_context)
-    
+
     def get_instance_message(self, problem_statement: str) -> str:
         """Get instance-specific message"""
         return self.instance_template.render(
             problem_statement=problem_statement,
             **self.instance_context
         )
-    
+
     def get_next_step_message(self, observation: str, state: dict) -> str:
         """Get context-aware next step message"""
         return self.next_step_template.render(
@@ -482,7 +482,7 @@ def select_next_step_template(self, state: dict, last_action: str) -> Template:
 
 ### 5.3 Comparison Framework
 
-**Control**: Current OpenHands prompts  
+**Control**: Current OpenHands prompts
 **Treatment**: SWE-agent inspired prompts
 
 **Test Setup**:
@@ -670,7 +670,7 @@ What would you like to do next?
 
 ---
 
-**Document Version**: 1.0  
-**Last Updated**: December 7, 2025  
-**Author**: AI Development Team  
+**Document Version**: 1.0
+**Last Updated**: December 7, 2025
+**Author**: AI Development Team
 **Status**: Phase 1 Complete, Ready for Phase 2A

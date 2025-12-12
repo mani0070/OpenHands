@@ -16,6 +16,11 @@ interface TaskListSectionProps {
 export function TaskListSection({ taskList }: TaskListSectionProps) {
   const { t } = useTranslation();
 
+  // Deduplicate tasks by ID to prevent duplicate rendering
+  const uniqueTasks = taskList.filter(
+    (task, index, self) => index === self.findIndex((t) => t.id === task.id)
+  );
+
   return (
     <div className="flex flex-col overflow-clip bg-[#25272d] border border-[#525252] rounded-[12px] w-full">
       {/* Header Tabs */}
@@ -28,7 +33,7 @@ export function TaskListSection({ taskList }: TaskListSectionProps) {
 
       {/* Task Items */}
       <div>
-        {taskList.map((task) => (
+        {uniqueTasks.map((task) => (
           <TaskItem key={task.id} task={task} />
         ))}
       </div>

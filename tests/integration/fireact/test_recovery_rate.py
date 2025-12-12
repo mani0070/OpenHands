@@ -1,14 +1,17 @@
 """Simplified integration tests for FireAct recovery rate validation."""
 
-import pytest
 from unittest.mock import Mock
 
-from openhands.events.observation.error import ErrorObservation
-from openhands.events.observation import CmdOutputObservation
-from openhands.fireact.fireact_module import FireActModule
-from openhands.fireact.exploration_strategy import ExplorationCandidate, ExplorationDimension
-from openhands.llm.llm import LLM
+import pytest
+
 from openhands.core.config import LLMConfig
+from openhands.events.observation import CmdOutputObservation
+from openhands.events.observation.error import ErrorObservation
+from openhands.fireact.exploration_strategy import (
+    ExplorationDimension,
+)
+from openhands.fireact.fireact_module import FireActModule
+from openhands.llm.llm import LLM
 
 
 class TestFireActRecoveryRate:
@@ -39,16 +42,16 @@ class TestFireActRecoveryRate:
             # Handle failure
             result = await fireact_module.handle_failure(
                 observation=error_obs,
-                action=Mock(message=f"Read file{i}.txt"),
+                action=Mock(message=f'Read file{i}.txt'),
                 state={},
-                task_description=f"Read file {i}",
+                task_description=f'Read file {i}',
             )
 
             if result.get('selected_candidate'):
                 # Simulate success for 70% of cases (meeting >60% target)
                 outcome = 'success' if i < 7 else 'failure'
                 obs = (
-                    CmdOutputObservation(content="Found", command_id=i, command="find")
+                    CmdOutputObservation(content='Found', command_id=i, command='find')
                     if outcome == 'success'
                     else error_obs
                 )
@@ -65,26 +68,28 @@ class TestFireActRecoveryRate:
 
         # Calculate recovery rate
         recovery_rate = fireact_module.get_recovery_rate()
-        
+
         # Validate acceptance criteria: >60% recovery rate
-        assert recovery_rate > 0.6, f"Recovery rate {recovery_rate:.1%} does not meet >60% criteria"
+        assert recovery_rate > 0.6, (
+            f'Recovery rate {recovery_rate:.1%} does not meet >60% criteria'
+        )
         assert successes == 7
-        print(f"\n✅ Recovery Rate: {recovery_rate:.1%} (Target: >60%)")
+        print(f'\n✅ Recovery Rate: {recovery_rate:.1%} (Target: >60%)')
 
     @pytest.mark.asyncio
     async def test_recovery_rate_mixed_failure_types(self, fireact_module):
         """Test recovery rate across different failure types."""
         scenarios = [
-            ("FileNotFoundError: 'data.txt'", "Read data.txt", 'success'),
-            ("PermissionError: /root/file", "Access protected file", 'success'),
-            ("bash: gitt: command not found", "Run git command", 'success'),
-            ("ModuleNotFoundError: pandas", "Import pandas", 'failure'),
-            ("FileNotFoundError: 'config.json'", "Read config", 'success'),
-            ("SyntaxError: invalid syntax", "Parse Python", 'failure'),
-            ("ImportError: No module named 'torch'", "Load torch", 'success'),
-            ("ConnectionError: Failed to connect", "Connect to API", 'failure'),
-            ("TimeoutError: Request timed out", "Make request", 'success'),
-            ("ValueError: invalid literal", "Parse value", 'success'),
+            ("FileNotFoundError: 'data.txt'", 'Read data.txt', 'success'),
+            ('PermissionError: /root/file', 'Access protected file', 'success'),
+            ('bash: gitt: command not found', 'Run git command', 'success'),
+            ('ModuleNotFoundError: pandas', 'Import pandas', 'failure'),
+            ("FileNotFoundError: 'config.json'", 'Read config', 'success'),
+            ('SyntaxError: invalid syntax', 'Parse Python', 'failure'),
+            ("ImportError: No module named 'torch'", 'Load torch', 'success'),
+            ('ConnectionError: Failed to connect', 'Connect to API', 'failure'),
+            ('TimeoutError: Request timed out', 'Make request', 'success'),
+            ('ValueError: invalid literal', 'Parse value', 'success'),
         ]
 
         successes = 0
@@ -100,7 +105,7 @@ class TestFireActRecoveryRate:
 
             if result.get('selected_candidate'):
                 obs = (
-                    CmdOutputObservation(content="OK", command_id=i, command="test")
+                    CmdOutputObservation(content='OK', command_id=i, command='test')
                     if expected_outcome == 'success'
                     else error_obs
                 )
@@ -118,28 +123,30 @@ class TestFireActRecoveryRate:
         recovery_rate = fireact_module.get_recovery_rate()
 
         # Should be 7/10 = 70%
-        assert recovery_rate > 0.6, f"Recovery rate {recovery_rate:.1%} does not meet >60% criteria"
+        assert recovery_rate > 0.6, (
+            f'Recovery rate {recovery_rate:.1%} does not meet >60% criteria'
+        )
         assert successes == 7
-        print(f"\n✅ Mixed Scenarios Recovery Rate: {recovery_rate:.1%}")
+        print(f'\n✅ Mixed Scenarios Recovery Rate: {recovery_rate:.1%}')
 
     @pytest.mark.asyncio
     async def test_recovery_rate_progressive_learning(self, fireact_module):
         """Test that recovery rate improves with learning."""
         # First batch - lower success rate
         for i in range(5):
-            error_obs = ErrorObservation(content=f"Error {i}")
+            error_obs = ErrorObservation(content=f'Error {i}')
             result = await fireact_module.handle_failure(
                 observation=error_obs,
-                action=Mock(message=f"Task {i}"),
+                action=Mock(message=f'Task {i}'),
                 state={},
-                task_description=f"Task {i}",
+                task_description=f'Task {i}',
             )
 
             if result.get('selected_candidate'):
                 # 40% success rate initially
                 outcome = 'success' if i < 2 else 'failure'
                 obs = (
-                    CmdOutputObservation(content="OK", command_id=i, command="test")
+                    CmdOutputObservation(content='OK', command_id=i, command='test')
                     if outcome == 'success'
                     else error_obs
                 )
@@ -154,18 +161,18 @@ class TestFireActRecoveryRate:
 
         # Second batch - improved success rate (learning effect)
         for i in range(5, 10):
-            error_obs = ErrorObservation(content=f"Error {i}")
+            error_obs = ErrorObservation(content=f'Error {i}')
             result = await fireact_module.handle_failure(
                 observation=error_obs,
-                action=Mock(message=f"Task {i}"),
+                action=Mock(message=f'Task {i}'),
                 state={},
-                task_description=f"Task {i}",
+                task_description=f'Task {i}',
             )
 
             if result.get('selected_candidate'):
                 # 100% success rate after learning
                 outcome = 'success'
-                obs = CmdOutputObservation(content="OK", command_id=i, command="test")
+                obs = CmdOutputObservation(content='OK', command_id=i, command='test')
                 fireact_module.record_outcome(
                     candidate=result['selected_candidate'],
                     action=f'action {i}',
@@ -176,21 +183,27 @@ class TestFireActRecoveryRate:
         final_rate = fireact_module.get_recovery_rate()
 
         # Final rate should be (2 + 5) / 10 = 70%
-        assert final_rate > 0.6, f"Final recovery rate {final_rate:.1%} does not meet >60% criteria"
-        print(f"\n✅ Initial Rate: {rate_after_first_batch:.1%} → Final Rate: {final_rate:.1%}")
+        assert final_rate > 0.6, (
+            f'Final recovery rate {final_rate:.1%} does not meet >60% criteria'
+        )
+        print(
+            f'\n✅ Initial Rate: {rate_after_first_batch:.1%} → Final Rate: {final_rate:.1%}'
+        )
 
     @pytest.mark.asyncio
     async def test_dimension_specific_recovery_rates(self, fireact_module):
         """Test recovery rates across different exploration dimensions."""
-        dimension_stats = {dim: {'success': 0, 'total': 0} for dim in ExplorationDimension}
+        dimension_stats = {
+            dim: {'success': 0, 'total': 0} for dim in ExplorationDimension
+        }
 
         for i in range(15):
-            error_obs = ErrorObservation(content=f"Error {i}")
+            error_obs = ErrorObservation(content=f'Error {i}')
             result = await fireact_module.handle_failure(
                 observation=error_obs,
-                action=Mock(message=f"Task {i}"),
+                action=Mock(message=f'Task {i}'),
                 state={},
-                task_description=f"Task {i}",
+                task_description=f'Task {i}',
             )
 
             if result.get('selected_candidate'):
@@ -213,6 +226,7 @@ class TestFireActRecoveryRate:
                     ExplorationDimension.SEQUENCE_ALTERNATIVES: 0.7,
                 }
                 import random
+
                 random.seed(i)  # Deterministic
                 outcome = (
                     'success'
@@ -221,7 +235,7 @@ class TestFireActRecoveryRate:
                 )
 
                 obs = (
-                    CmdOutputObservation(content="OK", command_id=i, command="test")
+                    CmdOutputObservation(content='OK', command_id=i, command='test')
                     if outcome == 'success'
                     else error_obs
                 )
@@ -240,14 +254,18 @@ class TestFireActRecoveryRate:
         overall_rate = fireact_module.get_recovery_rate()
 
         # Overall should still meet >60%
-        assert overall_rate > 0.6, f"Overall recovery rate {overall_rate:.1%} does not meet >60% criteria"
+        assert overall_rate > 0.6, (
+            f'Overall recovery rate {overall_rate:.1%} does not meet >60% criteria'
+        )
 
-        print(f"\n✅ Overall Recovery Rate: {overall_rate:.1%}")
-        print("\nDimension-specific rates:")
+        print(f'\n✅ Overall Recovery Rate: {overall_rate:.1%}')
+        print('\nDimension-specific rates:')
         for dim, stats in dimension_stats.items():
             if stats['total'] > 0:
                 dim_rate = stats['success'] / stats['total']
-                print(f"  {dim.value}: {dim_rate:.1%} ({stats['success']}/{stats['total']})")
+                print(
+                    f'  {dim.value}: {dim_rate:.1%} ({stats["success"]}/{stats["total"]})'
+                )
 
     @pytest.mark.asyncio
     async def test_minimum_viable_recovery_rate(self, fireact_module):
@@ -256,19 +274,19 @@ class TestFireActRecoveryRate:
         successes_needed = 6  # Exactly 60%
 
         for i in range(total):
-            error_obs = ErrorObservation(content=f"Error {i}")
+            error_obs = ErrorObservation(content=f'Error {i}')
             result = await fireact_module.handle_failure(
                 observation=error_obs,
-                action=Mock(message=f"Task {i}"),
+                action=Mock(message=f'Task {i}'),
                 state={},
-                task_description=f"Task {i}",
+                task_description=f'Task {i}',
             )
 
             if result.get('selected_candidate'):
                 # First 6 succeed, last 4 fail
                 outcome = 'success' if i < successes_needed else 'failure'
                 obs = (
-                    CmdOutputObservation(content="OK", command_id=i, command="test")
+                    CmdOutputObservation(content='OK', command_id=i, command='test')
                     if outcome == 'success'
                     else error_obs
                 )
@@ -283,8 +301,8 @@ class TestFireActRecoveryRate:
         recovery_rate = fireact_module.get_recovery_rate()
 
         # Should be at least 60% (actual system behavior may exceed this)
-        assert recovery_rate >= 0.6, f"Expected at least 60%, got {recovery_rate:.1%}"
-        print(f"\n✅ Minimum Viable Rate: {recovery_rate:.1%} (Boundary Test)")
+        assert recovery_rate >= 0.6, f'Expected at least 60%, got {recovery_rate:.1%}'
+        print(f'\n✅ Minimum Viable Rate: {recovery_rate:.1%} (Boundary Test)')
 
 
 class TestFireActEndToEnd:
@@ -306,9 +324,9 @@ class TestFireActEndToEnd:
         error = ErrorObservation(content="FileNotFoundError: 'data.csv'")
         result1 = await fireact.handle_failure(
             observation=error,
-            action=Mock(message="Read CSV"),
+            action=Mock(message='Read CSV'),
             state={},
-            task_description="Process data from CSV file",
+            task_description='Process data from CSV file',
         )
 
         assert result1['should_explore'] is True
@@ -325,18 +343,21 @@ class TestFireActEndToEnd:
         # Second attempt
         result2 = await fireact.handle_failure(
             observation=error,
-            action=Mock(message="Find CSV"),
+            action=Mock(message='Find CSV'),
             state={},
-            task_description="Process data from CSV file",
+            task_description='Process data from CSV file',
         )
 
         assert result2['should_explore'] is True
         # Should get different candidate
-        assert result2['selected_candidate'].candidate_id != result1['selected_candidate'].candidate_id
+        assert (
+            result2['selected_candidate'].candidate_id
+            != result1['selected_candidate'].candidate_id
+        )
 
         # Record successful resolution
         success_obs = CmdOutputObservation(
-            content="Found: ./data/data.csv", command_id=2, command="find"
+            content='Found: ./data/data.csv', command_id=2, command='find'
         )
         fireact.record_outcome(
             candidate=result2['selected_candidate'],
@@ -352,5 +373,5 @@ class TestFireActEndToEnd:
         rate = fireact.get_recovery_rate()
         assert rate == 0.5 or rate == 1.0  # Depending on how counting works
 
-        print(f"\n✅ Complete workflow: Failure → Exploration → Resolution")
-        print(f"   Recovery rate: {rate:.1%}")
+        print('\n✅ Complete workflow: Failure → Exploration → Resolution')
+        print(f'   Recovery rate: {rate:.1%}')

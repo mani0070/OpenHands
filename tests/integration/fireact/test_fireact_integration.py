@@ -1,18 +1,18 @@
 """Integration tests for FireAct module with AgentController."""
 
-import pytest
 from unittest.mock import AsyncMock, Mock, patch
 
-from openhands.controller.agent_controller import AgentController
+import pytest
+
 from openhands.controller.agent import Agent
-from openhands.core.config import AgentConfig, LLMConfig
-from openhands.events.action import MessageAction, CmdRunAction
-from openhands.events.observation.error import ErrorObservation
+from openhands.controller.agent_controller import AgentController
+from openhands.core.config import LLMConfig
+from openhands.events.action import CmdRunAction, MessageAction
 from openhands.events.observation import CmdOutputObservation
+from openhands.events.observation.error import ErrorObservation
 from openhands.events.stream import EventStream
 from openhands.llm.llm import LLM
 from openhands.server.services.conversation_stats import ConversationStats
-from openhands.storage.files import FileStore
 from openhands.storage.memory import InMemoryFileStore
 
 
@@ -59,7 +59,9 @@ class TestFireActIntegration:
     def conversation_stats(self, file_store):
         """Create conversation stats."""
         return ConversationStats(
-            file_store=file_store, conversation_id='test-conversation', user_id='test-user'
+            file_store=file_store,
+            conversation_id='test-conversation',
+            user_id='test-user',
         )
 
     @pytest.fixture
@@ -89,13 +91,13 @@ class TestFireActIntegration:
         """Test FireAct handles file not found error."""
         # Create error observation
         error_obs = ErrorObservation(content="FileNotFoundError: 'data.txt'")
-        
+
         # Create action
-        action = CmdRunAction(command="cat data.txt")
-        action.message = "Read data file"
+        action = CmdRunAction(command='cat data.txt')
+        action.message = 'Read data file'
 
         # Add user message to history for task description
-        user_msg = MessageAction(content="Read the data.txt file")
+        user_msg = MessageAction(content='Read the data.txt file')
         controller.state.history.append(user_msg)
 
         # Handle failure
@@ -118,8 +120,8 @@ class TestFireActIntegration:
         """Test that FireAct records successful outcomes."""
         # Setup initial failure
         error_obs = ErrorObservation(content="FileNotFoundError: 'data.txt'")
-        action = CmdRunAction(command="cat data.txt")
-        user_msg = MessageAction(content="Read data.txt")
+        action = CmdRunAction(command='cat data.txt')
+        user_msg = MessageAction(content='Read data.txt')
         controller.state.history.append(user_msg)
 
         # Get exploration candidate
@@ -128,7 +130,7 @@ class TestFireActIntegration:
 
         # Simulate success observation
         success_obs = CmdOutputObservation(
-            content="File contents here", command_id=1, command="find . -name data.txt"
+            content='File contents here', command_id=1, command='find . -name data.txt'
         )
 
         # Should have candidate tracked
@@ -148,8 +150,8 @@ class TestFireActIntegration:
         """Test that FireAct records failed outcomes."""
         # Setup initial failure
         error_obs = ErrorObservation(content="FileNotFoundError: 'data.txt'")
-        action = CmdRunAction(command="cat data.txt")
-        user_msg = MessageAction(content="Read data.txt")
+        action = CmdRunAction(command='cat data.txt')
+        user_msg = MessageAction(content='Read data.txt')
         controller.state.history.append(user_msg)
 
         # Get exploration candidate
@@ -157,7 +159,7 @@ class TestFireActIntegration:
         assert result is not None
 
         # Simulate another error
-        error_obs2 = ErrorObservation(content="FileNotFoundError: still missing")
+        error_obs2 = ErrorObservation(content='FileNotFoundError: still missing')
 
         # Handle observation (should record failure)
         await controller._handle_observation(error_obs2)
@@ -171,25 +173,28 @@ class TestFireActIntegration:
     async def test_fireact_before_reflection_in_exception_handling(self, controller):
         """Test that FireAct is tried before reflection."""
         # Create error
-        error = RuntimeError("Test error")
+        error = RuntimeError('Test error')
 
         # Add error observation to history
-        error_obs = ErrorObservation(content="Test error")
+        error_obs = ErrorObservation(content='Test error')
         controller.state.history.append(error_obs)
 
         # Add action to history
-        action = CmdRunAction(command="test command")
+        action = CmdRunAction(command='test command')
         controller.state.history.append(action)
 
         # Add user message for task context
-        user_msg = MessageAction(content="Run test command")
+        user_msg = MessageAction(content='Run test command')
         controller.state.history.insert(0, user_msg)
 
         # Mock fireact to return exploration
         with patch.object(
             controller, '_handle_failure_with_fireact', new_callable=AsyncMock
         ) as mock_fireact:
-            mock_fireact.return_value = {'should_explore': True, 'selected_candidate': Mock()}
+            mock_fireact.return_value = {
+                'should_explore': True,
+                'selected_candidate': Mock(),
+            }
 
             # Call react to exception
             await controller._react_to_exception(error)
@@ -204,8 +209,8 @@ class TestFireActIntegration:
     async def test_fireact_falls_back_to_reflection_when_exhausted(self, controller):
         """Test that reflection takes over when FireAct is exhausted."""
         error_obs = ErrorObservation(content="FileNotFoundError: 'data.txt'")
-        action = CmdRunAction(command="cat data.txt")
-        user_msg = MessageAction(content="Read data.txt")
+        action = CmdRunAction(command='cat data.txt')
+        user_msg = MessageAction(content='Read data.txt')
         controller.state.history.append(user_msg)
 
         # Exhaust FireAct attempts
@@ -232,8 +237,8 @@ class TestFireActIntegration:
         controller.fireact_enabled = False
         controller.fireact_module = None
 
-        error_obs = ErrorObservation(content="Test error")
-        action = CmdRunAction(command="test")
+        error_obs = ErrorObservation(content='Test error')
+        action = CmdRunAction(command='test')
 
         # Should return None (not handled by FireAct)
         result = await controller._handle_failure_with_fireact(error_obs, action)
@@ -242,12 +247,12 @@ class TestFireActIntegration:
     @pytest.mark.asyncio
     async def test_multiple_exploration_paths(self, controller):
         """Test handling multiple exploration paths."""
-        user_msg = MessageAction(content="Complete task")
+        user_msg = MessageAction(content='Complete task')
         controller.state.history.append(user_msg)
 
         # First failure
         error1 = ErrorObservation(content="FileNotFoundError: 'data.txt'")
-        action1 = CmdRunAction(command="cat data.txt")
+        action1 = CmdRunAction(command='cat data.txt')
         result1 = await controller._handle_failure_with_fireact(error1, action1)
         assert result1 is not None
 
@@ -257,12 +262,14 @@ class TestFireActIntegration:
                 candidate=result1['selected_candidate'],
                 action='find data.txt',
                 outcome='success',
-                observation=CmdOutputObservation(content="Found", command_id=1, command="find"),
+                observation=CmdOutputObservation(
+                    content='Found', command_id=1, command='find'
+                ),
             )
 
         # Second failure (new path)
-        error2 = ErrorObservation(content="PermissionError: /etc/shadow")
-        action2 = CmdRunAction(command="cat /etc/shadow")
+        error2 = ErrorObservation(content='PermissionError: /etc/shadow')
+        action2 = CmdRunAction(command='cat /etc/shadow')
         result2 = await controller._handle_failure_with_fireact(error2, action2)
         assert result2 is not None
 
@@ -272,20 +279,22 @@ class TestFireActIntegration:
     @pytest.mark.asyncio
     async def test_recovery_rate_calculation(self, controller):
         """Test that recovery rate is calculated correctly."""
-        user_msg = MessageAction(content="Complete task")
+        user_msg = MessageAction(content='Complete task')
         controller.state.history.append(user_msg)
 
         # Simulate 3 paths: 2 successes, 1 failure
         for i in range(3):
-            error = ErrorObservation(content=f"Error {i}")
-            action = CmdRunAction(command=f"test {i}")
+            error = ErrorObservation(content=f'Error {i}')
+            action = CmdRunAction(command=f'test {i}')
             result = await controller._handle_failure_with_fireact(error, action)
 
             if result and result.get('selected_candidate'):
                 # First 2 succeed, last one fails
                 outcome = 'success' if i < 2 else 'failure'
                 obs = (
-                    CmdOutputObservation(content="OK", command_id=i, command=f"test {i}")
+                    CmdOutputObservation(
+                        content='OK', command_id=i, command=f'test {i}'
+                    )
                     if outcome == 'success'
                     else error
                 )
@@ -311,11 +320,11 @@ class TestFireActIntegration:
         assert controller._stuck_detector.exploration_memory is not None
 
         # Create repeated failures
-        user_msg = MessageAction(content="Complete task")
+        user_msg = MessageAction(content='Complete task')
         controller.state.history.append(user_msg)
 
         error = ErrorObservation(content="FileNotFoundError: 'data.txt'")
-        action = CmdRunAction(command="cat data.txt")
+        action = CmdRunAction(command='cat data.txt')
 
         # Generate multiple failed attempts
         for _ in range(4):
@@ -349,7 +358,6 @@ class TestFireActRecoveryScenarios:
     @pytest.fixture
     async def setup_controller(self, mock_llm):
         """Setup controller for each test."""
-        from openhands.fireact.fireact_module import FireActModule
 
         agent = Mock(spec=Agent)
         agent.llm = mock_llm
@@ -376,13 +384,13 @@ class TestFireActRecoveryScenarios:
     async def test_file_not_found_recovery(self, setup_controller):
         """Test recovery from file not found errors."""
         controller = setup_controller
-        
+
         # Add user context
-        user_msg = MessageAction(content="Find and read config.json")
+        user_msg = MessageAction(content='Find and read config.json')
         controller.state.history.append(user_msg)
 
         error = ErrorObservation(content="FileNotFoundError: 'config.json'")
-        action = CmdRunAction(command="cat config.json")
+        action = CmdRunAction(command='cat config.json')
 
         result = await controller._handle_failure_with_fireact(error, action)
 
@@ -391,18 +399,21 @@ class TestFireActRecoveryScenarios:
         candidate = result.get('selected_candidate')
         assert candidate is not None
         # Should suggest path alternatives
-        assert 'path' in candidate.dimension.value.lower() or 'search' in candidate.description.lower()
+        assert (
+            'path' in candidate.dimension.value.lower()
+            or 'search' in candidate.description.lower()
+        )
 
     @pytest.mark.asyncio
     async def test_permission_denied_recovery(self, setup_controller):
         """Test recovery from permission errors."""
         controller = setup_controller
 
-        user_msg = MessageAction(content="Access protected file")
+        user_msg = MessageAction(content='Access protected file')
         controller.state.history.append(user_msg)
 
-        error = ErrorObservation(content="PermissionError: /root/secret.txt")
-        action = CmdRunAction(command="cat /root/secret.txt")
+        error = ErrorObservation(content='PermissionError: /root/secret.txt')
+        action = CmdRunAction(command='cat /root/secret.txt')
 
         result = await controller._handle_failure_with_fireact(error, action)
 
@@ -421,11 +432,11 @@ class TestFireActRecoveryScenarios:
         """Test recovery from command not found errors."""
         controller = setup_controller
 
-        user_msg = MessageAction(content="Use gitt command")
+        user_msg = MessageAction(content='Use gitt command')
         controller.state.history.append(user_msg)
 
-        error = ErrorObservation(content="bash: gitt: command not found")
-        action = CmdRunAction(command="gitt status")
+        error = ErrorObservation(content='bash: gitt: command not found')
+        action = CmdRunAction(command='gitt status')
 
         result = await controller._handle_failure_with_fireact(error, action)
 
@@ -443,10 +454,12 @@ class TestFireActRecoveryScenarios:
         """Test recovery from import errors."""
         controller = setup_controller
 
-        user_msg = MessageAction(content="Import pandas")
+        user_msg = MessageAction(content='Import pandas')
         controller.state.history.append(user_msg)
 
-        error = ErrorObservation(content="ModuleNotFoundError: No module named 'pandas'")
+        error = ErrorObservation(
+            content="ModuleNotFoundError: No module named 'pandas'"
+        )
         action = CmdRunAction(command="python -c 'import pandas'")
 
         result = await controller._handle_failure_with_fireact(error, action)

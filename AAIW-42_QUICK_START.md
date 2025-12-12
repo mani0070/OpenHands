@@ -310,6 +310,6 @@ For issues or questions:
 
 ---
 
-**Version**: 1.0.0  
-**Date**: December 8, 2025  
+**Version**: 1.0.0
+**Date**: December 8, 2025
 **Task**: AAIW-42

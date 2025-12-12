@@ -170,37 +170,37 @@ async def _step(self):
     # 1. Check state
     if self.get_agent_state() != AgentState.RUNNING:
         return
-    
+
     # 2. Check pending
     if self._pending_action:
         return
-    
+
     # 3. Log
     self.log(...)
-    
+
     # 4. Stuck detection
     if self._is_stuck():
         raise AgentStuckInLoopError()
-    
+
     # 5. Control flags
     self.state_tracker.run_control_flags()
-    
+
     # 6. Get action
     action = self.agent.step(self.state)
-    
+
     # 7. Security
     await self._handle_security_analyzer(action)
-    
+
     # 8. Confirmation
     if self.confirmation_mode:
         # ... check risk
-    
+
     # 9. Emit
     self.event_stream.add_event(action)
-    
+
     # 10. Wait for observation
     # (handled by event system)
-    
+
     # 11. Handle observation
     # (in _handle_observation)
 ```

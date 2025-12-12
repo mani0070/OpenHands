@@ -5,21 +5,17 @@ Tests multi-module coordination, realistic scenarios, state machine patterns,
 and production-like workflows.
 """
 
-import asyncio
 import unittest
-from typing import Any
 from unittest.mock import AsyncMock, Mock
-
-import pytest
 
 from openhands.controller.state.langgraph_state import AgentGraphState
 from openhands.controller.stategraph_controller import (
     create_agent_state_graph,
-    reflection_node,
     fireact_exploration_node,
-    stuck_detection_node,
-    security_check_node,
+    reflection_node,
     router_node,
+    security_check_node,
+    stuck_detection_node,
 )
 from openhands.core.logger import openhands_logger as logger
 from openhands.events.action import (
@@ -32,9 +28,7 @@ from openhands.events.action import (
     NullAction,
 )
 from openhands.events.observation import (
-    CmdOutputObservation,
     ErrorObservation,
-    FileReadObservation,
     NullObservation,
 )
 
@@ -59,10 +53,8 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
         mock_reflection.generate_self_critique = AsyncMock(
             return_value='Need to explore alternatives'
         )
-        mock_reflection.adjust_strategy = Mock(
-            return_value='Try different approach'
-        )
-        
+        mock_reflection.adjust_strategy = Mock(return_value='Try different approach')
+
         mock_fireact = Mock()
         mock_fireact.handle_failure = AsyncMock(
             return_value={
@@ -70,7 +62,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
                 'candidates': ['Approach A', 'Approach B'],
             }
         )
-        
+
         state: AgentGraphState = {
             'iteration': 1,
             'max_iterations': 100,
@@ -97,28 +89,25 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         context = {
             'reflection_module': mock_reflection,
             'fireact_module': mock_fireact,
         }
-        
+
         # Step 1: Reflection
         # reflection_node imported at top
         # Use reflection_node directly
         result = await reflection_node(state, context)
-        
+
         self.assertEqual(result['reflection_count'], 1)
         self.assertIsNotNone(result['last_reflection_critique'])
-        
+
         # Step 2: FireAct exploration
         result['next_node'] = 'fireact_exploration'
-        from openhands.controller.stategraph_controller import (
-            create_fireact_exploration_node,
-        )
         # Use fireact_exploration_node directly
         result = await fireact_exploration_node(result, context)
-        
+
         self.assertEqual(result['fireact_exploration_count'], 1)
         logger.info('Reflection → FireAct sequence completed')
 
@@ -126,7 +115,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
         """Test stuck detection triggering reflection for recovery."""
         mock_stuck = Mock()
         mock_stuck.is_stuck = Mock(return_value=True)
-        
+
         mock_reflection = Mock()
         mock_reflection.analyze_failure = Mock(
             return_value={'type': 'stuck_loop', 'severity': 'medium'}
@@ -138,7 +127,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
         mock_reflection.adjust_strategy = Mock(
             return_value='Break loop with different action'
         )
-        
+
         state: AgentGraphState = {
             'iteration': 10,
             'max_iterations': 100,
@@ -149,7 +138,8 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'last_error': None,
             'in_error_recovery': False,
             'next_node': 'stuck_detection',
-            'history': [{'action': NullAction(), 'observation': NullObservation('')}] * 10,
+            'history': [{'action': NullAction(), 'observation': NullObservation('')}]
+            * 10,
             'delegate_level': 0,
             'is_delegated': False,
             'delegate_states': [],
@@ -165,26 +155,26 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         context = {
             'stuck_detector': mock_stuck,
             'reflection_module': mock_reflection,
         }
-        
+
         # Detect stuck
         # stuck_detection_node imported at top
         # Use stuck_detection_node directly
         result = await stuck_detection_node(state, context)
-        
+
         self.assertTrue(result['agent_stuck_in_loop'])
         self.assertEqual(result['stuck_detection_count'], 1)
-        
+
         # Router should prioritize reflection for stuck state
         result['next_node'] = 'router'
         # router_node imported at top
         # Use router_node directly
         route_result = await router_node(result, context)
-        
+
         # Should route to reflection
         self.assertEqual(route_result['next_node'], 'reflection')
         logger.info('Stuck → Reflection flow completed')
@@ -193,7 +183,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
         """Test error triggering security check then reflection."""
         mock_security = Mock()
         mock_security.analyze_security = Mock(return_value=5)  # Medium risk
-        
+
         mock_reflection = Mock()
         mock_reflection.analyze_failure = Mock(
             return_value={'type': 'security_concern', 'severity': 'high'}
@@ -202,10 +192,8 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
         mock_reflection.generate_self_critique = AsyncMock(
             return_value='Security risk detected, adjust approach'
         )
-        mock_reflection.adjust_strategy = Mock(
-            return_value='Use safer alternative'
-        )
-        
+        mock_reflection.adjust_strategy = Mock(return_value='Use safer alternative')
+
         state: AgentGraphState = {
             'iteration': 1,
             'max_iterations': 100,
@@ -232,25 +220,25 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         context = {
             'security_analyzer': mock_security,
             'reflection_module': mock_reflection,
         }
-        
+
         # Security check
         # security_check_node imported at top
         # Use security_check_node directly
         result = await security_check_node(state, context)
-        
+
         self.assertEqual(result['security_risk_level'], 5)
-        
+
         # Reflection after security concern
         result['next_node'] = 'reflection'
         # reflection_node imported at top
         # Use reflection_node directly
         result = await reflection_node(result, context)
-        
+
         self.assertEqual(result['reflection_count'], 1)
         logger.info('Error → Security → Reflection chain completed')
 
@@ -260,25 +248,27 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
         mock_agent = Mock()
         mock_agent.step = AsyncMock(return_value=CmdRunAction(command='test'))
         mock_agent.llm = Mock()
-        
+
         mock_reflection = Mock()
         mock_reflection.analyze_failure = Mock(return_value={'type': 'error'})
         mock_reflection.should_reflect = Mock(return_value=False)
-        
+
         mock_stuck = Mock()
         mock_stuck.is_stuck = Mock(return_value=False)
-        
+
         mock_fireact = Mock()
-        mock_fireact.handle_failure = AsyncMock(return_value={'exploration_needed': False})
-        
+        mock_fireact.handle_failure = AsyncMock(
+            return_value={'exploration_needed': False}
+        )
+
         mock_security = Mock()
         mock_security.analyze_security = Mock(return_value=0)
-        
+
         mock_trajectory = Mock()
         mock_trajectory.start_trajectory = AsyncMock()
         mock_trajectory.log_step = AsyncMock()
         mock_trajectory.end_trajectory = AsyncMock()
-        
+
         state: AgentGraphState = {
             'iteration': 0,
             'max_iterations': 3,
@@ -305,7 +295,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'agent_ref': mock_agent,
             'runtime_ref': None,
         }
-        
+
         context = {
             'agent': mock_agent,
             'reflection_module': mock_reflection,
@@ -314,13 +304,13 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'security_analyzer': mock_security,
             'trajectory_logger': mock_trajectory,
         }
-        
+
         graph = create_agent_state_graph(context)
         compiled_graph = graph
-        
+
         # Execute with all modules
         result = await compiled_graph.ainvoke(state)
-        
+
         # Should complete successfully
         self.assertEqual(result['iteration'], 3)
         logger.info('All modules integration completed')
@@ -332,7 +322,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
         # Simulate: Read code → Analyze → Provide feedback
         mock_agent = Mock()
         mock_agent.llm = Mock()
-        
+
         # Mock agent actions for workflow
         actions = [
             FileReadAction(path='code.py'),
@@ -341,7 +331,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             AgentFinishAction(),
         ]
         mock_agent.step = AsyncMock(side_effect=actions)
-        
+
         state: AgentGraphState = {
             'iteration': 0,
             'max_iterations': 10,
@@ -368,13 +358,13 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'agent_ref': mock_agent,
             'runtime_ref': None,
         }
-        
+
         context = {'agent': mock_agent}
         graph = create_agent_state_graph(context)
         compiled_graph = graph
-        
+
         result = await compiled_graph.ainvoke(state)
-        
+
         # Should complete workflow
         self.assertIsInstance(result['latest_action'], AgentFinishAction)
         logger.info('Code review workflow completed')
@@ -384,7 +374,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
         # Simulate: Identify bug → Debug → Fix → Test
         mock_agent = Mock()
         mock_agent.llm = Mock()
-        
+
         actions = [
             CmdRunAction(command='pytest test_bug.py'),  # Fails
             FileReadAction(path='bug.py'),
@@ -393,7 +383,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             AgentFinishAction(),
         ]
         mock_agent.step = AsyncMock(side_effect=actions)
-        
+
         state: AgentGraphState = {
             'iteration': 0,
             'max_iterations': 10,
@@ -420,13 +410,13 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'agent_ref': mock_agent,
             'runtime_ref': None,
         }
-        
+
         context = {'agent': mock_agent}
         graph = create_agent_state_graph(context)
         compiled_graph = graph
-        
+
         result = await compiled_graph.ainvoke(state)
-        
+
         self.assertIsInstance(result['latest_action'], AgentFinishAction)
         logger.info('Bug fixing workflow completed')
 
@@ -435,7 +425,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
         # Simulate: Browse → Research → Summarize → Document
         mock_agent = Mock()
         mock_agent.llm = Mock()
-        
+
         actions = [
             BrowseInteractiveAction(url='https://docs.example.com'),
             MessageAction(content='Researching topic...'),
@@ -444,7 +434,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             AgentFinishAction(),
         ]
         mock_agent.step = AsyncMock(side_effect=actions)
-        
+
         state: AgentGraphState = {
             'iteration': 0,
             'max_iterations': 10,
@@ -471,13 +461,13 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'agent_ref': mock_agent,
             'runtime_ref': None,
         }
-        
+
         context = {'agent': mock_agent}
         graph = create_agent_state_graph(context)
         compiled_graph = graph
-        
+
         result = await compiled_graph.ainvoke(state)
-        
+
         self.assertIsInstance(result['latest_action'], AgentFinishAction)
         logger.info('Research and documentation workflow completed')
 
@@ -488,7 +478,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
         # Test different routing based on error_count
         # router_node imported at top
         # Use router_node directly
-        
+
         # Case 1: No errors → action
         state_no_error: AgentGraphState = {
             'iteration': 1,
@@ -516,10 +506,10 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         result1 = await router_node(state_no_error, None)
         self.assertEqual(result1['next_node'], 'action')
-        
+
         # Case 2: Has errors → error_handling first
         state_with_error: AgentGraphState = {
             **state_no_error,
@@ -527,10 +517,10 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'last_error': 'Test error',
             'latest_observation': ErrorObservation('Error'),
         }
-        
+
         result2 = await router_node(state_with_error, None)
         self.assertEqual(result2['next_node'], 'error_handling')
-        
+
         logger.info('Conditional branching validated')
 
     async def test_loop_detection_and_breaking(self):
@@ -538,7 +528,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
         mock_stuck = Mock()
         # First calls return False, then True (loop detected)
         mock_stuck.is_stuck = Mock(side_effect=[False, False, True])
-        
+
         state: AgentGraphState = {
             'iteration': 1,
             'max_iterations': 100,
@@ -549,7 +539,8 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'last_error': None,
             'in_error_recovery': False,
             'next_node': 'stuck_detection',
-            'history': [{'action': NullAction(), 'observation': NullObservation('')}] * 5,
+            'history': [{'action': NullAction(), 'observation': NullObservation('')}]
+            * 5,
             'delegate_level': 0,
             'is_delegated': False,
             'delegate_states': [],
@@ -565,16 +556,16 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'agent_ref': None,
             'runtime_ref': None,
         }
-        
+
         context = {'stuck_detector': mock_stuck}
         # stuck_detection_node imported at top
         # Use stuck_detection_node directly
-        
+
         # Run detection multiple times
         for i in range(3):
             result = await stuck_detection_node(state, context)
             state.update(result)
-        
+
         # Should detect loop on third run
         self.assertTrue(state['agent_stuck_in_loop'])
         logger.info('Loop detection working correctly')
@@ -585,7 +576,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
         """Test complete agent lifecycle from start to finish."""
         mock_agent = Mock()
         mock_agent.llm = Mock()
-        
+
         # Simulate full lifecycle
         actions = [
             MessageAction(content='Task 1'),
@@ -594,12 +585,12 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             AgentFinishAction(),
         ]
         mock_agent.step = AsyncMock(side_effect=actions)
-        
+
         mock_trajectory = Mock()
         mock_trajectory.start_trajectory = AsyncMock()
         mock_trajectory.log_step = AsyncMock()
         mock_trajectory.end_trajectory = AsyncMock()
-        
+
         state: AgentGraphState = {
             'iteration': 0,
             'max_iterations': 10,
@@ -626,30 +617,30 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'agent_ref': mock_agent,
             'runtime_ref': None,
         }
-        
+
         context = {
             'agent': mock_agent,
             'trajectory_logger': mock_trajectory,
         }
-        
+
         graph = create_agent_state_graph(context)
         compiled_graph = graph
-        
+
         result = await compiled_graph.ainvoke(state)
-        
+
         # Verify lifecycle completed
         mock_trajectory.start_trajectory.assert_called_once()
         self.assertGreater(mock_trajectory.log_step.call_count, 0)
         mock_trajectory.end_trajectory.assert_called_once()
         self.assertIsInstance(result['latest_action'], AgentFinishAction)
-        
+
         logger.info('Complete agent lifecycle validated')
 
     async def test_multi_step_task_with_dependencies(self):
         """Test multi-step task where steps depend on previous results."""
         mock_agent = Mock()
         mock_agent.llm = Mock()
-        
+
         # Sequential dependent actions
         actions = [
             FileReadAction(path='input.txt'),
@@ -662,7 +653,7 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             AgentFinishAction(),
         ]
         mock_agent.step = AsyncMock(side_effect=actions)
-        
+
         state: AgentGraphState = {
             'iteration': 0,
             'max_iterations': 10,
@@ -689,13 +680,13 @@ class TestStateGraphComplexFlows(unittest.IsolatedAsyncioTestCase):
             'agent_ref': mock_agent,
             'runtime_ref': None,
         }
-        
+
         context = {'agent': mock_agent}
         graph = create_agent_state_graph(context)
         compiled_graph = graph
-        
+
         result = await compiled_graph.ainvoke(state)
-        
+
         # Should complete all dependent steps
         self.assertIsInstance(result['latest_action'], AgentFinishAction)
         self.assertGreater(result['iteration'], 0)

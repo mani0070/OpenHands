@@ -124,7 +124,7 @@ openhands/mcp/utils.py (RetryManager integration)
 
 ### 3. Separate RetryManager vs. Extending Tenacity
 - **Decision**: Create new RetryManager alongside existing Tenacity usage
-- **Rationale**: 
+- **Rationale**:
   - Simpler API for common use cases
   - Better control over retry behavior
   - Easier to add features specific to OpenHands

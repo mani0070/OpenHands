@@ -4,8 +4,8 @@
 
 Task 5 completes the SWEAgent Phase 2A implementation by adding comprehensive template management capabilities to the PromptManager and integrating them with context-aware selection logic in the SWEAgent.
 
-**Status**: ✅ COMPLETE  
-**Commit**: TBD (to be committed)  
+**Status**: ✅ COMPLETE
+**Commit**: TBD (to be committed)
 **Test Results**: 58/58 passing (31 PromptManager + 27 SWEAgent tests)
 
 ---
@@ -37,10 +37,10 @@ self.next_step_template: Template | None
 ```python
 def get_instance_message(**context) -> str
     """Render instance prompt with task-specific context"""
-    
+
 def get_demonstration_message(**context) -> str
     """Render demonstration template with examples"""
-    
+
 def get_next_step_message(**context) -> str
     """Render next-step prompt with current state"""
 ```
@@ -54,9 +54,9 @@ def has_next_step_template() -> bool
 
 #### Key Features
 
-✅ **Graceful Fallback**: All new templates are optional - if not present, methods return empty strings  
-✅ **Backward Compatible**: Existing agents (CodeActAgent, etc.) work without any changes  
-✅ **Consistent API**: New methods follow same pattern as existing `get_error_message()`  
+✅ **Graceful Fallback**: All new templates are optional - if not present, methods return empty strings
+✅ **Backward Compatible**: Existing agents (CodeActAgent, etc.) work without any changes
+✅ **Consistent API**: New methods follow same pattern as existing `get_error_message()`
 ✅ **Type Safe**: Proper type hints with Optional types
 
 ---
@@ -69,7 +69,7 @@ def has_next_step_template() -> bool
 ```python
 def get_instance_context(initial_message: MessageAction) -> dict
     """Extract context for instance prompt from initial user message
-    
+
     Returns:
         {
             'task_description': str,
@@ -85,11 +85,11 @@ def get_instance_context(initial_message: MessageAction) -> dict
 ```python
 def should_inject_demonstration(state: State) -> bool
     """Determine if demonstration template should be injected
-    
+
     Injects when:
     - First 3 steps of a task (iterations 1-3)
     - After 2+ errors in last 5 observations
-    
+
     Returns:
         bool: True if demonstration should be included
     """
@@ -99,11 +99,11 @@ def should_inject_demonstration(state: State) -> bool
 ```python
 def get_contextual_guidance(state: State) -> str
     """Get context-aware guidance based on current agent state
-    
+
     Combines:
     - Demonstration template (if should_inject_demonstration returns True)
     - Next-step template (always, if available)
-    
+
     Returns:
         str: Combined guidance (may be empty)
     """
@@ -209,10 +209,10 @@ Send to LLM with state awareness
 
 2. **Demonstration Template**: Conditionally injected
    - Contains: Examples, patterns, anti-patterns
-   - When: 
+   - When:
      * Iterations 1-3 (early steps)
      * OR 2+ errors in last 5 observations
-   
+
 3. **Next-Step Template**: Always included if available
    - Contains: Current state, last observation, next-step guidance
    - When: After every action
@@ -258,30 +258,30 @@ Send to LLM with state awareness
 
 ### 1. Modular Template System
 
-✅ Each template type serves a specific purpose  
-✅ Templates are independently loadable  
-✅ Graceful degradation when templates are missing  
+✅ Each template type serves a specific purpose
+✅ Templates are independently loadable
+✅ Graceful degradation when templates are missing
 ✅ No breaking changes to existing agents
 
 ### 2. Context-Aware Selection
 
-✅ Demonstration injected intelligently (early steps, after errors)  
-✅ State variables automatically populated  
-✅ Next-step guidance adapts to current state  
+✅ Demonstration injected intelligently (early steps, after errors)
+✅ State variables automatically populated
+✅ Next-step guidance adapts to current state
 ✅ Error templates selected by error type
 
 ### 3. Backward Compatibility
 
-✅ All new templates are optional  
-✅ Existing agents (CodeActAgent, BrowsingAgent) unaffected  
-✅ Empty string returned when template not available  
+✅ All new templates are optional
+✅ Existing agents (CodeActAgent, BrowsingAgent) unaffected
+✅ Empty string returned when template not available
 ✅ No changes required to existing prompt directories
 
 ### 4. Extensibility
 
-✅ Easy to add new template types  
-✅ Consistent API pattern  
-✅ Template rendering uses Jinja2's full capabilities  
+✅ Easy to add new template types
+✅ Consistent API pattern
+✅ Template rendering uses Jinja2's full capabilities
 ✅ Context variables can be extended
 
 ---
@@ -311,9 +311,9 @@ Send to LLM with state awareness
 
 ### Code Quality
 
-✅ **Linting**: All ruff checks pass  
-✅ **Type Checking**: All mypy checks pass  
-✅ **Formatting**: All ruff-format checks pass  
+✅ **Linting**: All ruff checks pass
+✅ **Type Checking**: All mypy checks pass
+✅ **Formatting**: All ruff-format checks pass
 ✅ **Test Coverage**: All new code covered by tests
 
 ---
@@ -463,17 +463,17 @@ guidance = agent.get_contextual_guidance(state)
 
 Task 5 successfully completes the Enhanced PromptManager Integration, providing:
 
-✅ **Flexible Template Management**: Load and render instance, demonstration, and next-step templates  
-✅ **Context-Aware Selection**: Intelligently inject templates based on agent state  
-✅ **Backward Compatibility**: All changes are opt-in, existing agents unaffected  
-✅ **Comprehensive Testing**: 25 new tests with 100% pass rate  
+✅ **Flexible Template Management**: Load and render instance, demonstration, and next-step templates
+✅ **Context-Aware Selection**: Intelligently inject templates based on agent state
+✅ **Backward Compatibility**: All changes are opt-in, existing agents unaffected
+✅ **Comprehensive Testing**: 25 new tests with 100% pass rate
 ✅ **Clean Architecture**: Modular design with clear separation of concerns
 
 This completes Phase 2A of the SWE-agent integration, providing all the foundational capabilities for enhanced prompt engineering in the OpenHands framework.
 
 ---
 
-**Task 5 Duration**: ~5 hours  
-**Status**: ✅ COMPLETE  
-**Test Results**: 58/58 passing  
+**Task 5 Duration**: ~5 hours
+**Status**: ✅ COMPLETE
+**Test Results**: 58/58 passing
 **Ready for**: Production use and Phase 2B planning

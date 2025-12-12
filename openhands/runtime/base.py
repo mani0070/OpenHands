@@ -36,6 +36,7 @@ from openhands.events.action import (
     FileWriteAction,
     IPythonRunCellAction,
     TaskTrackingAction,
+    WorkflowControlAction,
 )
 from openhands.events.action.mcp import MCPAction
 from openhands.events.event import Event
@@ -48,6 +49,7 @@ from openhands.events.observation import (
     Observation,
     TaskTrackingObservation,
     UserRejectObservation,
+    WorkflowControlObservation,
 )
 from openhands.events.serialization.action import ACTION_TYPE_TO_CLASS
 from openhands.integrations.provider import (
@@ -980,6 +982,15 @@ fi
         if not action.runnable:
             if isinstance(action, AgentThinkAction):
                 return AgentThinkObservation('Your thought has been logged.')
+            elif isinstance(action, WorkflowControlAction):
+                # Return WorkflowControlObservation - controller will handle transition
+                return WorkflowControlObservation(
+                    content=f'Workflow {action.workflow_action}: {action.workflow_message}',
+                    workflow_action=action.workflow_action,
+                    workflow_message=action.workflow_message,
+                    next_phase=action.next_phase,
+                    error_details=action.error_details,
+                )
             elif isinstance(action, TaskTrackingAction):
                 # Get the session-specific task file path
                 conversation_dir = get_conversation_dir(

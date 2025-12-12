@@ -16,54 +16,54 @@ from openhands.resolver.issue_handler_factory import IssueHandlerFactory
 @pytest.fixture
 def llm_config():
     return LLMConfig(
-        model="test-model",
-        api_key=SecretStr("test-key"),
+        model='test-model',
+        api_key=SecretStr('test-key'),
     )
 
 
 @pytest.fixture
 def factory_params(llm_config):
     return {
-        "owner": "test-owner",
-        "repo": "test-repo",
-        "token": "test-token",
-        "username": "test-user",
-        "base_domain": "github.com",
-        "llm_config": llm_config,
+        'owner': 'test-owner',
+        'repo': 'test-repo',
+        'token': 'test-token',
+        'username': 'test-user',
+        'base_domain': 'github.com',
+        'llm_config': llm_config,
     }
 
 
 @pytest.fixture
 def azure_factory_params(llm_config):
     return {
-        "owner": "test-org/test-project",
-        "repo": "test-repo",
-        "token": "test-token",
-        "username": "test-user",
-        "base_domain": "dev.azure.com",
-        "llm_config": llm_config,
+        'owner': 'test-org/test-project',
+        'repo': 'test-repo',
+        'token': 'test-token',
+        'username': 'test-user',
+        'base_domain': 'dev.azure.com',
+        'llm_config': llm_config,
     }
 
 
 test_cases = [
     # platform, issue_type, expected_context_type, expected_handler_type, use_azure_params
-    (ProviderType.GITHUB, "issue", ServiceContextIssue, GithubIssueHandler, False),
-    (ProviderType.GITHUB, "pr", ServiceContextPR, GithubPRHandler, False),
-    (ProviderType.GITLAB, "issue", ServiceContextIssue, GitlabIssueHandler, False),
-    (ProviderType.GITLAB, "pr", ServiceContextPR, GitlabPRHandler, False),
+    (ProviderType.GITHUB, 'issue', ServiceContextIssue, GithubIssueHandler, False),
+    (ProviderType.GITHUB, 'pr', ServiceContextPR, GithubPRHandler, False),
+    (ProviderType.GITLAB, 'issue', ServiceContextIssue, GitlabIssueHandler, False),
+    (ProviderType.GITLAB, 'pr', ServiceContextPR, GitlabPRHandler, False),
     (
         ProviderType.AZURE_DEVOPS,
-        "issue",
+        'issue',
         ServiceContextIssue,
         AzureDevOpsIssueHandler,
         True,
     ),
-    (ProviderType.AZURE_DEVOPS, "pr", ServiceContextPR, AzureDevOpsIssueHandler, True),
+    (ProviderType.AZURE_DEVOPS, 'pr', ServiceContextPR, AzureDevOpsIssueHandler, True),
 ]
 
 
 @pytest.mark.parametrize(
-    "platform,issue_type,expected_context_type,expected_handler_type,use_azure_params",
+    'platform,issue_type,expected_context_type,expected_handler_type,use_azure_params',
     test_cases,
 )
 def test_handler_creation(
@@ -86,8 +86,8 @@ def test_handler_creation(
 
 def test_invalid_issue_type(factory_params):
     factory = IssueHandlerFactory(
-        **factory_params, platform=ProviderType.GITHUB, issue_type="invalid"
+        **factory_params, platform=ProviderType.GITHUB, issue_type='invalid'
     )
 
-    with pytest.raises(ValueError, match="Invalid issue type: invalid"):
+    with pytest.raises(ValueError, match='Invalid issue type: invalid'):
         factory.create()

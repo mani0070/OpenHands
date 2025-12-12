@@ -98,7 +98,7 @@ async def test_router_node_execution_speed(self):
 
 ```python
 # The graph execution flow:
-graph.ainvoke(state) 
+graph.ainvoke(state)
   ↓
 start_node → router_node → action_node
                 ↓              ↓
@@ -166,13 +166,13 @@ async def test_node_behavior(self):
 async def test_node_sequence(self):
     """Test 2-3 node sequences."""
     state = create_minimal_state()
-    
+
     # Step 1
     result1 = await start_node(state, context)
-    
+
     # Step 2 (uses output from step 1)
     result2 = await router_node(result1)
-    
+
     # Verify state transitions
     self.assertEqual(result2['next_node'], 'expected')
 ```
@@ -182,11 +182,11 @@ async def test_node_sequence(self):
 async def test_node_performance(self):
     """Test node execution speed."""
     state = create_minimal_state()
-    
+
     start_time = time.perf_counter()
     result = await node_function(state)
     elapsed = time.perf_counter() - start_time
-    
+
     self.assertLess(elapsed, 0.005)  # < 5ms
 ```
 
@@ -195,11 +195,11 @@ async def test_node_performance(self):
 async def test_concurrent_execution(self):
     """Test parallel node execution."""
     states = [create_minimal_state() for _ in range(10)]
-    
+
     results = await asyncio.gather(*[
         router_node(s) for s in states
     ])
-    
+
     self.assertEqual(len(results), 10)
 ```
 
@@ -291,18 +291,18 @@ async def test_simple_task_completion(self):
         CmdRunAction('echo "test"'),
         AgentFinishAction(),  # Ensures termination
     ])
-    
+
     state = create_full_state(max_iterations=3)
     context = {'agent': mock_agent, 'state': mock_state}
-    
+
     graph = create_agent_state_graph()
-    
+
     # Execute with safety limits
     result = await asyncio.wait_for(
         graph.ainvoke(state, config={'recursion_limit': 10}),
         timeout=5.0
     )
-    
+
     self.assertEqual(result['agent_state'], AgentState.FINISHED.value)
     self.assertLessEqual(result['iteration_flag']['current_value'], 3)
 ```
@@ -352,7 +352,7 @@ Update the following files:
 - **Before**: Timeouts (> 60s) or infinite loops
 - **After**: 1.98s for 21 tests (**30x faster**)
 
-### ✅ Reliability  
+### ✅ Reliability
 - **Before**: Unpredictable, hangs frequently
 - **After**: 100% pass rate, deterministic
 

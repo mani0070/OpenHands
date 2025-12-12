@@ -5,8 +5,7 @@ Focus on testing the StateGraph integration points, not internal module behavior
 """
 
 import unittest
-from unittest.mock import Mock, AsyncMock
-from typing import Dict, Any
+from unittest.mock import AsyncMock, Mock
 
 from openhands.controller.state.langgraph_state import AgentGraphState
 from openhands.controller.stategraph_controller import (
@@ -17,7 +16,7 @@ from openhands.core.schema import AgentState
 
 class TestFireActIntegration(unittest.IsolatedAsyncioTestCase):
     """Test FireActModule integration with StateGraph."""
-    
+
     async def test_fireact_without_module_returns_action(self):
         """Test FireAct node without module routes to action."""
         state: AgentGraphState = {
@@ -26,25 +25,25 @@ class TestFireActIntegration(unittest.IsolatedAsyncioTestCase):
             'should_explore': True,
             'exploration_count': 0,
         }
-        
+
         # Execute without context
         update = await fireact_exploration_node(state, None)
-        
+
         # Should route to action as fallback
         self.assertEqual(update['next_node'], 'action')
         self.assertFalse(update['fireact_exploration_needed'])
-        
+
     async def test_fireact_with_module_no_exploration_needed(self):
         """Test FireAct node when module says no exploration needed."""
         # Setup mocks
         mock_fireact = Mock()
         mock_fireact.handle_failure = AsyncMock(return_value=None)  # No exploration
-        
+
         context = {
             'fireact_module': mock_fireact,
             'state': Mock(),
         }
-        
+
         state: AgentGraphState = {
             'iteration': 8,
             'agent_state': AgentState.RUNNING,
@@ -52,14 +51,14 @@ class TestFireActIntegration(unittest.IsolatedAsyncioTestCase):
             'exploration_count': 0,
             'events': [],
         }
-        
+
         # Execute exploration
         update = await fireact_exploration_node(state, context)
-        
+
         # Should route to router when no exploration needed
         self.assertEqual(update['next_node'], 'router')
         self.assertFalse(update['fireact_exploration_needed'])
-        
+
     async def test_fireact_with_exploration_candidate(self):
         """Test FireAct node with exploration candidate."""
         # Setup mocks
@@ -68,20 +67,20 @@ class TestFireActIntegration(unittest.IsolatedAsyncioTestCase):
             'priority': 5,
             'action_suggestion': 'try different method',
         }
-        
+
         mock_result = {
             'should_explore': True,
             'exploration_candidate': mock_candidate,
         }
-        
+
         mock_fireact = Mock()
         mock_fireact.handle_failure = AsyncMock(return_value=mock_result)
-        
+
         context = {
             'fireact_module': mock_fireact,
             'state': Mock(),
         }
-        
+
         state: AgentGraphState = {
             'iteration': 10,
             'agent_state': AgentState.RUNNING,
@@ -89,10 +88,10 @@ class TestFireActIntegration(unittest.IsolatedAsyncioTestCase):
             'exploration_count': 1,
             'events': [],
         }
-        
+
         # Execute exploration
         update = await fireact_exploration_node(state, context)
-        
+
         # Should generate exploration and route to router
         self.assertEqual(update['next_node'], 'router')
         self.assertFalse(update['fireact_exploration_needed'])

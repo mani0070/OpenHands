@@ -15,10 +15,10 @@ def adjuster():
 def base_strategy():
     """Create a base strategy for testing."""
     return Strategy(
-        approach="Use standard file operations",
-        tools_to_use=["file_read", "file_write"],
+        approach='Use standard file operations',
+        tools_to_use=['file_read', 'file_write'],
         tools_to_avoid=[],
-        constraints=["Must validate file paths"],
+        constraints=['Must validate file paths'],
         learned_lessons=[],
     )
 
@@ -69,7 +69,7 @@ class TestAdjustFromCritique:
 
     def test_empty_critique_returns_original(self, adjuster, base_strategy):
         """Test that empty critique returns original strategy."""
-        critique = ""
+        critique = ''
 
         adjusted = adjuster.adjust_from_critique(
             critique, base_strategy, FailureType.UNKNOWN
@@ -83,7 +83,7 @@ class TestAdjustFromFailure:
 
     def test_adjust_for_file_not_found(self, adjuster, base_strategy):
         """Test adjustment for file not found errors."""
-        critique = "File not found error - need to verify file exists"
+        critique = 'File not found error - need to verify file exists'
         adjusted = adjuster.adjust_from_critique(
             critique, base_strategy, FailureType.FILE_NOT_FOUND
         )
@@ -93,7 +93,7 @@ class TestAdjustFromFailure:
 
     def test_adjust_for_permission_error(self, adjuster, base_strategy):
         """Test adjustment for permission errors."""
-        critique = "Permission denied - need to check access rights"
+        critique = 'Permission denied - need to check access rights'
         adjusted = adjuster.adjust_from_critique(
             critique, base_strategy, FailureType.PERMISSION_ERROR
         )
@@ -102,7 +102,7 @@ class TestAdjustFromFailure:
 
     def test_adjust_for_syntax_error(self, adjuster, base_strategy):
         """Test adjustment for syntax errors."""
-        critique = "Syntax error - need to validate code before execution"
+        critique = 'Syntax error - need to validate code before execution'
         adjusted = adjuster.adjust_from_critique(
             critique, base_strategy, FailureType.SYNTAX_ERROR
         )
@@ -111,7 +111,7 @@ class TestAdjustFromFailure:
 
     def test_adjust_for_missing_dependency(self, adjuster, base_strategy):
         """Test adjustment for missing dependency errors."""
-        critique = "Missing dependency - need to install required packages"
+        critique = 'Missing dependency - need to install required packages'
         adjusted = adjuster.adjust_from_critique(
             critique, base_strategy, FailureType.MISSING_DEPENDENCY
         )
@@ -120,7 +120,7 @@ class TestAdjustFromFailure:
 
     def test_adjust_for_command_error(self, adjuster, base_strategy):
         """Test adjustment for command errors."""
-        critique = "Command failed - need to verify command parameters"
+        critique = 'Command failed - need to verify command parameters'
         adjusted = adjuster.adjust_from_critique(
             critique, base_strategy, FailureType.COMMAND_ERROR
         )
@@ -129,7 +129,7 @@ class TestAdjustFromFailure:
 
     def test_adjust_for_logic_error(self, adjuster, base_strategy):
         """Test adjustment for logic errors."""
-        critique = "Logic error - need to review algorithm"
+        critique = 'Logic error - need to review algorithm'
         adjusted = adjuster.adjust_from_critique(
             critique, base_strategy, FailureType.LOGIC_ERROR
         )
@@ -138,7 +138,7 @@ class TestAdjustFromFailure:
 
     def test_adjust_for_timeout(self, adjuster, base_strategy):
         """Test adjustment for timeout errors."""
-        critique = "Operation timed out - need to add timeout handling"
+        critique = 'Operation timed out - need to add timeout handling'
         adjusted = adjuster.adjust_from_critique(
             critique, base_strategy, FailureType.TIMEOUT
         )
@@ -147,7 +147,7 @@ class TestAdjustFromFailure:
 
     def test_adjust_for_network_error(self, adjuster, base_strategy):
         """Test adjustment for network errors."""
-        critique = "Network error - need to add retry logic"
+        critique = 'Network error - need to add retry logic'
         adjusted = adjuster.adjust_from_critique(
             critique, base_strategy, FailureType.NETWORK_ERROR
         )
@@ -156,7 +156,7 @@ class TestAdjustFromFailure:
 
     def test_adjust_for_infinite_loop(self, adjuster, base_strategy):
         """Test adjustment for infinite loop errors."""
-        critique = "Infinite loop detected - need to add loop termination"
+        critique = 'Infinite loop detected - need to add loop termination'
         adjusted = adjuster.adjust_from_critique(
             critique, base_strategy, FailureType.INFINITE_LOOP
         )
@@ -165,7 +165,7 @@ class TestAdjustFromFailure:
 
     def test_adjust_for_resource_exhausted(self, adjuster, base_strategy):
         """Test adjustment for resource exhaustion."""
-        critique = "Resource exhausted - need to optimize resource usage"
+        critique = 'Resource exhausted - need to optimize resource usage'
         adjusted = adjuster.adjust_from_critique(
             critique, base_strategy, FailureType.TIMEOUT
         )
@@ -178,7 +178,7 @@ class TestApplyLearnedLesson:
 
     def test_apply_single_lesson(self, adjuster, base_strategy):
         """Test applying a single learned lesson."""
-        lesson = "Always validate file paths before accessing"
+        lesson = 'Always validate file paths before accessing'
 
         updated = adjuster.apply_learned_lesson(base_strategy, lesson)
 
@@ -186,8 +186,8 @@ class TestApplyLearnedLesson:
 
     def test_apply_multiple_lessons(self, adjuster, base_strategy):
         """Test applying multiple learned lessons."""
-        lesson1 = "Lesson 1"
-        lesson2 = "Lesson 2"
+        lesson1 = 'Lesson 1'
+        lesson2 = 'Lesson 2'
 
         updated1 = adjuster.apply_learned_lesson(base_strategy, lesson1)
         updated2 = adjuster.apply_learned_lesson(updated1, lesson2)
@@ -198,7 +198,7 @@ class TestApplyLearnedLesson:
 
     def test_duplicate_lessons_not_added(self, adjuster, base_strategy):
         """Test that duplicate lessons are not added."""
-        lesson = "Same lesson"
+        lesson = 'Same lesson'
 
         updated1 = adjuster.apply_learned_lesson(base_strategy, lesson)
         updated2 = adjuster.apply_learned_lesson(updated1, lesson)
@@ -211,17 +211,17 @@ class TestToolManagement:
 
     def test_add_tool_to_use(self, adjuster, base_strategy):
         """Test adding a tool to use."""
-        base_strategy.tools_to_use = ["tool1"]
+        base_strategy.tools_to_use = ['tool1']
         adjusted = Strategy(
             approach=base_strategy.approach,
-            tools_to_use=base_strategy.tools_to_use + ["tool2"],
+            tools_to_use=base_strategy.tools_to_use + ['tool2'],
             tools_to_avoid=base_strategy.tools_to_avoid,
             constraints=base_strategy.constraints,
             learned_lessons=base_strategy.learned_lessons,
         )
 
-        assert "tool2" in adjusted.tools_to_use
-        assert "tool1" in adjusted.tools_to_use
+        assert 'tool2' in adjusted.tools_to_use
+        assert 'tool1' in adjusted.tools_to_use
 
     def test_add_tool_to_avoid(self, adjuster, base_strategy):
         """Test adding a tool to avoid."""
@@ -229,26 +229,26 @@ class TestToolManagement:
         adjusted = Strategy(
             approach=base_strategy.approach,
             tools_to_use=base_strategy.tools_to_use,
-            tools_to_avoid=["problematic_tool"],
+            tools_to_avoid=['problematic_tool'],
             constraints=base_strategy.constraints,
             learned_lessons=base_strategy.learned_lessons,
         )
 
-        assert "problematic_tool" in adjusted.tools_to_avoid
+        assert 'problematic_tool' in adjusted.tools_to_avoid
 
     def test_tool_migration_use_to_avoid(self, adjuster, base_strategy):
         """Test moving a tool from use to avoid."""
-        base_strategy.tools_to_use = ["tool1", "tool2"]
+        base_strategy.tools_to_use = ['tool1', 'tool2']
         adjusted = Strategy(
             approach=base_strategy.approach,
-            tools_to_use=["tool1"],
-            tools_to_avoid=["tool2"],
+            tools_to_use=['tool1'],
+            tools_to_avoid=['tool2'],
             constraints=base_strategy.constraints,
             learned_lessons=base_strategy.learned_lessons,
         )
 
-        assert "tool2" not in adjusted.tools_to_use
-        assert "tool2" in adjusted.tools_to_avoid
+        assert 'tool2' not in adjusted.tools_to_use
+        assert 'tool2' in adjusted.tools_to_avoid
 
 
 class TestConstraintManagement:
@@ -256,7 +256,7 @@ class TestConstraintManagement:
 
     def test_add_constraint(self, adjuster, base_strategy):
         """Test adding a constraint."""
-        new_constraint = "Must handle errors gracefully"
+        new_constraint = 'Must handle errors gracefully'
         adjusted = Strategy(
             approach=base_strategy.approach,
             tools_to_use=base_strategy.tools_to_use,
@@ -269,8 +269,8 @@ class TestConstraintManagement:
 
     def test_constraints_accumulate(self, adjuster, base_strategy):
         """Test that constraints accumulate."""
-        constraint1 = "Constraint 1"
-        constraint2 = "Constraint 2"
+        constraint1 = 'Constraint 1'
+        constraint2 = 'Constraint 2'
 
         adjusted1 = Strategy(
             approach=base_strategy.approach,
@@ -297,17 +297,17 @@ class TestAlternativeApproaches:
     def test_extract_alternative_approaches(self, adjuster):
         """Test extracting alternative approaches from critique."""
         critique = {
-            "alternative_approaches": [
-                "Use tool A instead of tool B",
-                "Try method X before method Y",
-                "Validate inputs first",
+            'alternative_approaches': [
+                'Use tool A instead of tool B',
+                'Try method X before method Y',
+                'Validate inputs first',
             ]
         }
 
-        alternatives = critique.get("alternative_approaches", [])
+        alternatives = critique.get('alternative_approaches', [])
 
         assert len(alternatives) == 3
-        assert "Use tool A instead of tool B" in alternatives
+        assert 'Use tool A instead of tool B' in alternatives
 
     def test_incorporate_alternatives_into_strategy(self, adjuster, base_strategy):
         """Test incorporating alternatives into strategy."""
@@ -329,18 +329,18 @@ class TestStrategyMerging:
     def test_merge_two_strategies(self, adjuster):
         """Test merging two strategies."""
         strategy1 = Strategy(
-            approach="Approach 1",
-            tools_to_use=["tool1"],
-            tools_to_avoid=["tool_bad1"],
-            constraints=["constraint1"],
-            learned_lessons=["lesson1"],
+            approach='Approach 1',
+            tools_to_use=['tool1'],
+            tools_to_avoid=['tool_bad1'],
+            constraints=['constraint1'],
+            learned_lessons=['lesson1'],
         )
         strategy2 = Strategy(
-            approach="Approach 2",
-            tools_to_use=["tool2"],
-            tools_to_avoid=["tool_bad2"],
-            constraints=["constraint2"],
-            learned_lessons=["lesson2"],
+            approach='Approach 2',
+            tools_to_use=['tool2'],
+            tools_to_avoid=['tool_bad2'],
+            constraints=['constraint2'],
+            learned_lessons=['lesson2'],
         )
 
         # Simple merge logic - use strategy2 as base and add unique items from strategy1
@@ -356,7 +356,7 @@ class TestStrategyMerging:
             ),
         )
 
-        assert "tool1" in merged.tools_to_use
-        assert "tool2" in merged.tools_to_use
-        assert "lesson1" in merged.learned_lessons
-        assert "lesson2" in merged.learned_lessons
+        assert 'tool1' in merged.tools_to_use
+        assert 'tool2' in merged.tools_to_use
+        assert 'lesson1' in merged.learned_lessons
+        assert 'lesson2' in merged.learned_lessons

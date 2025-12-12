@@ -83,7 +83,7 @@ When a task completes in the current phase:
 ```
 📋 Planning (Current) → Complete task
    ↓
-💻 Coding (Current) → Complete implementation  
+💻 Coding (Current) → Complete implementation
    ↓
 🧪 Testing (Current) → Tests pass
    ↓

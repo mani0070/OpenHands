@@ -37,7 +37,7 @@ from openhands.core.logger import openhands_logger as logger
 
 class LangGraphPOCWrapper(AgentController):
     """Wrapper that makes LangGraph POC compatible with AgentController interface."""
-    
+
     def __init__(
         self,
         agent: Agent,
@@ -76,11 +76,11 @@ class LangGraphPOCWrapper(AgentController):
             replay_events=replay_events,
             security_analyzer=security_analyzer,
         )
-        
+
         # Initialize LangGraph POC controller
         self.langgraph_poc = None
         logger.info("LangGraph POC Wrapper initialized")
-    
+
     def _init_langgraph_poc(self):
         """Lazy initialization of LangGraph POC controller."""
         if self.langgraph_poc is None and self.runtime:
@@ -89,12 +89,12 @@ class LangGraphPOCWrapper(AgentController):
                 llm=self.agent.llm
             )
             logger.info("LangGraph POC controller initialized")
-    
+
     async def _step(self) -> None:
         """Override step to use LangGraph POC for task execution."""
         # Ensure LangGraph POC is initialized
         self._init_langgraph_poc()
-        
+
         # For now, delegate to parent AgentController
         # In a full integration, we would intercept messages and route to LangGraph
         await super()._step()
@@ -118,9 +118,9 @@ def _create_controller(
     replay_events: list[Event] | None = None,
 ) -> tuple[AgentController, bool]:
     """Creates a controller instance"""
-    
+
     # ... existing code ...
-    
+
     # Add this section for LangGraph POC
     if config.enable_langgraph_poc:  # New config flag
         from openhands.controller.langgraph_poc_controller_wrapper import LangGraphPOCWrapper
@@ -144,7 +144,7 @@ def _create_controller(
         )
         self.logger.info("Using LangGraph POC Wrapper")
         return controller, restored_state
-    
+
     # ... rest of existing code (workflow_path check, default AgentController) ...
 ```
 
@@ -158,7 +158,7 @@ Add the new config flag:
 @dataclass
 class AppConfig(Config):
     # ... existing fields ...
-    
+
     enable_langgraph_poc: bool = False
     """Enable LangGraph POC controller (experimental)"""
 ```
@@ -214,11 +214,11 @@ API_BASE = "http://localhost:3000/api"
 
 async def test_via_api():
     """Test LangGraph POC through API calls."""
-    
+
     print("\\n" + "="*70)
     print("Testing LangGraph POC via API")
     print("="*70 + "\\n")
-    
+
     # 1. Create a new conversation
     print("📝 Creating conversation...")
     response = requests.post(
@@ -229,18 +229,18 @@ async def test_via_api():
         },
         headers={"Content-Type": "application/json"}
     )
-    
+
     if response.status_code != 200:
         print(f"❌ Failed to create conversation: {response.text}")
         return
-    
+
     conversation_id = response.json()["conversation_id"]
     print(f"✅ Conversation created: {conversation_id}")
-    
+
     # 2. Send a message
     print("\\n💬 Sending message...")
     message = "Create a file named hello.py that contains: print('Hello World')"
-    
+
     response = requests.post(
         f"{API_BASE}/conversations/{conversation_id}/messages",
         json={
@@ -249,18 +249,18 @@ async def test_via_api():
         },
         headers={"Content-Type": "application/json"}
     )
-    
+
     if response.status_code != 200:
         print(f"❌ Failed to send message: {response.text}")
         return
-    
+
     print(f"✅ Message sent: {message}")
-    
+
     # 3. Monitor events
     print("\\n⏳ Monitoring events...\\n")
-    
+
     event_url = f"{API_BASE}/conversations/{conversation_id}/events"
-    
+
     with requests.get(event_url, stream=True) as r:
         for line in r.iter_lines():
             if line:
@@ -268,27 +268,27 @@ async def test_via_api():
                     event_data = json.loads(line.decode('utf-8'))
                     event_type = event_data.get('type', 'unknown')
                     print(f"📨 Event: {event_type}")
-                    
+
                     # Check for completion
                     if event_type == 'agent_state_changed':
                         state = event_data.get('data', {}).get('agent_state')
                         if state in ['FINISHED', 'AWAITING_USER_INPUT']:
                             print(f"\\n✅ Task complete! State: {state}")
                             break
-                    
+
                     # Show tool usage
                     if event_type == 'action':
                         action_type = event_data.get('data', {}).get('action')
                         if action_type == 'FileWriteAction':
                             path = event_data.get('data', {}).get('path', 'unknown')
                             print(f"   📝 Writing file: {path}")
-                    
+
                 except json.JSONDecodeError:
                     continue
                 except KeyboardInterrupt:
                     print("\\n⚠️ Interrupted by user")
                     break
-    
+
     print("\\n" + "="*70)
     print("Test Complete")
     print("="*70 + "\\n")

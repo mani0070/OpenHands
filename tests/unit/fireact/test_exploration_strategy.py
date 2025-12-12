@@ -49,9 +49,7 @@ class TestExplorationStrategy:
         failure = detector.detect_enhanced_failure(obs)
 
         # Generate candidates
-        candidates = strategy.generate_exploration_candidates(
-            failure, memory, state={}
-        )
+        candidates = strategy.generate_exploration_candidates(failure, memory, state={})
 
         # Verify candidates were generated
         assert len(candidates) > 0
@@ -85,9 +83,7 @@ class TestExplorationStrategy:
         )
 
         failure = detector.detect_enhanced_failure(obs)
-        candidates = strategy.generate_exploration_candidates(
-            failure, memory, state={}
-        )
+        candidates = strategy.generate_exploration_candidates(failure, memory, state={})
 
         # Verify candidates
         assert len(candidates) > 0
@@ -113,9 +109,7 @@ class TestExplorationStrategy:
         )
 
         failure = detector.detect_enhanced_failure(obs)
-        candidates = strategy.generate_exploration_candidates(
-            failure, memory, state={}
-        )
+        candidates = strategy.generate_exploration_candidates(failure, memory, state={})
 
         # Verify candidates
         assert len(candidates) > 0
@@ -139,9 +133,7 @@ class TestExplorationStrategy:
         )
 
         failure = detector.detect_enhanced_failure(obs)
-        candidates = strategy.generate_exploration_candidates(
-            failure, memory, state={}
-        )
+        candidates = strategy.generate_exploration_candidates(failure, memory, state={})
 
         # Verify candidates
         assert len(candidates) > 0
@@ -151,7 +143,9 @@ class TestExplorationStrategy:
         assert len(tmp_candidates) > 0
 
         # Check for permission check candidate
-        check_candidates = [c for c in candidates if 'check permissions' in c.description.lower()]
+        check_candidates = [
+            c for c in candidates if 'check permissions' in c.description.lower()
+        ]
         assert len(check_candidates) > 0
 
     def test_syntax_error_candidates(self, strategy, detector, memory):
@@ -161,29 +155,33 @@ class TestExplorationStrategy:
         )
 
         failure = detector.detect_enhanced_failure(obs)
-        candidates = strategy.generate_exploration_candidates(
-            failure, memory, state={}
-        )
+        candidates = strategy.generate_exploration_candidates(failure, memory, state={})
 
         # Verify candidates
         assert len(candidates) > 0
 
         # Check for syntax validation candidates
-        validator_candidates = [c for c in candidates if 'validate' in c.description.lower() or 'validator' in c.candidate_id]
+        validator_candidates = [
+            c
+            for c in candidates
+            if 'validate' in c.description.lower() or 'validator' in c.candidate_id
+        ]
         assert len(validator_candidates) > 0
 
         # Check for simplified code candidates
-        simplified_candidates = [c for c in candidates if 'simplified' in c.description.lower()]
+        simplified_candidates = [
+            c for c in candidates if 'simplified' in c.description.lower()
+        ]
         assert len(simplified_candidates) > 0
 
     def test_dependency_not_installed_candidates(self, strategy, detector, memory):
         """Test candidate generation for missing dependencies."""
-        obs = ErrorObservation(content="ModuleNotFoundError: No module named 'requests'")
+        obs = ErrorObservation(
+            content="ModuleNotFoundError: No module named 'requests'"
+        )
 
         failure = detector.detect_enhanced_failure(obs)
-        candidates = strategy.generate_exploration_candidates(
-            failure, memory, state={}
-        )
+        candidates = strategy.generate_exploration_candidates(failure, memory, state={})
 
         # Verify candidates
         assert len(candidates) > 0
@@ -214,9 +212,7 @@ class TestExplorationStrategy:
         )
 
         failure = detector.detect_enhanced_failure(obs)
-        candidates = strategy.generate_exploration_candidates(
-            failure, memory, state={}
-        )
+        candidates = strategy.generate_exploration_candidates(failure, memory, state={})
 
         # Verify ranking (lower priority comes first)
         for i in range(len(candidates) - 1):
@@ -263,9 +259,9 @@ class TestExplorationStrategy:
             )
 
             candidate_dimensions = {c.dimension for c in candidates}
-            assert expected_dimensions.issubset(
-                candidate_dimensions
-            ), f'Expected {expected_dimensions} in {candidate_dimensions}'
+            assert expected_dimensions.issubset(candidate_dimensions), (
+                f'Expected {expected_dimensions} in {candidate_dimensions}'
+            )
 
     def test_candidate_uniqueness(self, strategy, detector, memory):
         """Test that candidates have unique IDs."""
@@ -277,21 +273,19 @@ class TestExplorationStrategy:
         )
 
         failure = detector.detect_enhanced_failure(obs)
-        candidates = strategy.generate_exploration_candidates(
-            failure, memory, state={}
-        )
+        candidates = strategy.generate_exploration_candidates(failure, memory, state={})
 
         # Check all candidate IDs are unique
         candidate_ids = [c.candidate_id for c in candidates]
-        assert len(candidate_ids) == len(
-            set(candidate_ids)
-        ), 'Duplicate candidate IDs found'
+        assert len(candidate_ids) == len(set(candidate_ids)), (
+            'Duplicate candidate IDs found'
+        )
 
     def test_generic_exploration_fallback(self, strategy, memory):
         """Test that generic exploration is used for unknown failure types."""
-        from openhands.reflection.failure_detector import FailureType
         from openhands.fireact.enhanced_failure_detector import ExplorationHint
-        
+        from openhands.reflection.failure_detector import FailureType
+
         # Create a failure analysis with generic type
         failure = EnhancedFailureAnalysis(
             enhanced_type=EnhancedFailureType.UNKNOWN,
@@ -308,9 +302,7 @@ class TestExplorationStrategy:
             failure_signature='unknown_error',
         )
 
-        candidates = strategy.generate_exploration_candidates(
-            failure, memory, state={}
-        )
+        candidates = strategy.generate_exploration_candidates(failure, memory, state={})
 
         # Should still generate some candidates
         assert len(candidates) > 0
@@ -333,9 +325,7 @@ class TestExplorationStrategy:
         )
 
         failure = detector.detect_enhanced_failure(obs)
-        candidates = strategy.generate_exploration_candidates(
-            failure, memory, state={}
-        )
+        candidates = strategy.generate_exploration_candidates(failure, memory, state={})
 
         for candidate in candidates:
             # Check required fields
@@ -345,9 +335,9 @@ class TestExplorationStrategy:
             assert candidate.rationale, 'Candidate missing rationale'
 
             # Check probability range
-            assert (
-                0.0 <= candidate.estimated_success_probability <= 1.0
-            ), f'Invalid probability: {candidate.estimated_success_probability}'
+            assert 0.0 <= candidate.estimated_success_probability <= 1.0, (
+                f'Invalid probability: {candidate.estimated_success_probability}'
+            )
 
             # Check priority is positive
             assert candidate.priority > 0, f'Invalid priority: {candidate.priority}'
@@ -359,15 +349,17 @@ class TestExplorationStrategy:
         )
 
         failure = detector.detect_enhanced_failure(obs)
-        candidates = strategy.generate_exploration_candidates(
-            failure, memory, state={}
-        )
+        candidates = strategy.generate_exploration_candidates(failure, memory, state={})
 
         # Check that candidates reference the specific file
         file_specific = [
-            c for c in candidates if 'data.csv' in c.description or 'data.csv' in c.action_template
+            c
+            for c in candidates
+            if 'data.csv' in c.description or 'data.csv' in c.action_template
         ]
-        assert len(file_specific) > 0, 'Candidates should reference specific file from error'
+        assert len(file_specific) > 0, (
+            'Candidates should reference specific file from error'
+        )
 
     def test_multiple_exploration_paths(self, strategy, detector, memory):
         """Test that multiple exploration paths are generated for same failure."""
@@ -379,15 +371,13 @@ class TestExplorationStrategy:
         )
 
         failure = detector.detect_enhanced_failure(obs)
-        candidates = strategy.generate_exploration_candidates(
-            failure, memory, state={}
-        )
+        candidates = strategy.generate_exploration_candidates(failure, memory, state={})
 
         # Should have multiple candidates with different approaches
         assert len(candidates) >= 2, 'Should generate multiple exploration paths'
 
         # Candidates should offer different strategies
         descriptions = [c.description for c in candidates]
-        assert len(set(descriptions)) == len(
-            descriptions
-        ), 'Each candidate should offer unique approach'
+        assert len(set(descriptions)) == len(descriptions), (
+            'Each candidate should offer unique approach'
+        )

@@ -1,4 +1,5 @@
 """Ripgrep-based code search tool for fast searching across the codebase."""
+
 from litellm import ChatCompletionToolParam, ChatCompletionToolParamFunctionChunk
 
 from openhands.agenthub.codeact_agent.tools.prompt import refine_prompt
@@ -51,10 +52,10 @@ def create_search_codebase_tool(
     use_short_description: bool = False,
 ) -> ChatCompletionToolParam:
     """Create the search codebase tool specification.
-    
+
     Args:
         use_short_description: Whether to use a shorter tool description
-        
+
     Returns:
         Tool specification for codebase search
     """
@@ -64,54 +65,54 @@ def create_search_codebase_tool(
         else _DETAILED_SEARCH_DESCRIPTION
     )
     return ChatCompletionToolParam(
-        type="function",
+        type='function',
         function=ChatCompletionToolParamFunctionChunk(
             name=SEARCH_CODEBASE_TOOL_NAME,
             description=refine_prompt(description),
             parameters={
-                "type": "object",
-                "properties": {
-                    "pattern": {
-                        "type": "string",
-                        "description": refine_prompt(
-                            "Search pattern. Can be a literal string or regex pattern. Special regex characters: . * + ? ^ $ ( ) [ ] { } | \\"
+                'type': 'object',
+                'properties': {
+                    'pattern': {
+                        'type': 'string',
+                        'description': refine_prompt(
+                            'Search pattern. Can be a literal string or regex pattern. Special regex characters: . * + ? ^ $ ( ) [ ] { } | \\'
                         ),
                     },
-                    "path": {
-                        "type": "string",
-                        "description": refine_prompt(
+                    'path': {
+                        'type': 'string',
+                        'description': refine_prompt(
                             "Optional path to search in (file or directory). If not specified, searches entire workspace. Examples: 'src/', 'src/utils/helper.py'"
                         ),
                     },
-                    "file_pattern": {
-                        "type": "string",
-                        "description": refine_prompt(
+                    'file_pattern': {
+                        'type': 'string',
+                        'description': refine_prompt(
                             "Optional glob pattern to filter files. Examples: '*.py' (Python files), '*.{js,ts}' (JavaScript/TypeScript), 'test_*.py' (test files)"
                         ),
                     },
-                    "case_sensitive": {
-                        "type": "boolean",
-                        "description": "Whether the search should be case-sensitive. Default is false (case-insensitive).",
+                    'case_sensitive': {
+                        'type': 'boolean',
+                        'description': 'Whether the search should be case-sensitive. Default is false (case-insensitive).',
                     },
-                    "regex": {
-                        "type": "boolean",
-                        "description": "Whether the pattern should be treated as a regex. Default is false (literal string search).",
+                    'regex': {
+                        'type': 'boolean',
+                        'description': 'Whether the pattern should be treated as a regex. Default is false (literal string search).',
                     },
-                    "max_results": {
-                        "type": "number",
-                        "description": "Maximum number of search results to return. Default is 100. Increase for comprehensive searches, decrease for quick overview.",
+                    'max_results': {
+                        'type': 'number',
+                        'description': 'Maximum number of search results to return. Default is 100. Increase for comprehensive searches, decrease for quick overview.',
                     },
-                    "context_lines": {
-                        "type": "number",
-                        "description": "Number of context lines to show before and after each match. Default is 0. Useful for understanding the context of matches.",
+                    'context_lines': {
+                        'type': 'number',
+                        'description': 'Number of context lines to show before and after each match. Default is 0. Useful for understanding the context of matches.',
                     },
-                    "security_risk": {
-                        "type": "string",
-                        "description": SECURITY_RISK_DESC,
-                        "enum": RISK_LEVELS,
+                    'security_risk': {
+                        'type': 'string',
+                        'description': SECURITY_RISK_DESC,
+                        'enum': RISK_LEVELS,
                     },
                 },
-                "required": ["pattern", "security_risk"],
+                'required': ['pattern', 'security_risk'],
             },
         ),
     )

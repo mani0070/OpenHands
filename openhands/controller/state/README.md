@@ -78,14 +78,14 @@ class AgentController:
     def __init__(self, ...):
         self.state = State(...)
         self.graph = create_agent_graph()  # LangGraph StateGraph
-        
+
     async def step(self):
         # Convert to graph state
         graph_state = state_to_graph_state(self.state)
-        
+
         # Execute LangGraph workflow
         updated_graph_state = await self.graph.ainvoke(graph_state)
-        
+
         # Convert back
         self.state = graph_state_to_state(
             updated_graph_state,

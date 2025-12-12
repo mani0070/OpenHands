@@ -107,7 +107,7 @@ adjuster.adjust_from_critique(critique, current_strategy, failure_type)
 - Manual verification of strategy adjustment in reflection workflow
 - Passing tests for apply_learned_lesson, tool management, and constraints
 
-**Remediation**: 
+**Remediation**:
 - Option 1: Update test signatures to match actual API (recommended)
 - Option 2: Refactor StrategyAdjuster API (would require changes to ReflectionModule)
 
@@ -121,7 +121,7 @@ adjuster.adjust_from_critique(critique, current_strategy, failure_type)
 - LLM mock configuration
 - State management
 
-**Next Steps**: 
+**Next Steps**:
 1. Execute integration tests with proper fixtures
 2. Validate 7/10 recovery rate requirement
 3. Document any failures or edge cases
