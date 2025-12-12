@@ -769,6 +769,11 @@ class LangGraphController(AgentController):
                 agent_role = agent.get('role', agent_name)
                 break
 
+        # Add phase-specific behavioral guidance
+        phase_specific_guidance = self._get_phase_specific_guidance(
+            phase_name, agent_role
+        )
+
         # Build phase-specific system message
         phase_context = f"""
 # Current Workflow Phase: {phase_name.upper()}
@@ -784,16 +789,7 @@ Your available tools for this phase are:
 2. **YOU MUST call workflow_control when your work is complete** - DO NOT ask the user if they want to proceed.
 3. The workflow will automatically transition to the next phase when you call workflow_control.
 
-**MANDATORY**: When you finish your work in this phase, IMMEDIATELY call:
-```
-workflow_control(action='complete', message='Brief summary of what you accomplished')
-```
-
-This is NOT optional. You must call workflow_control to signal completion and allow the workflow to progress.
-
-Other workflow_control actions:
-- `workflow_control(action='human_input', message='Your question')` - Only if you need user clarification
-- `workflow_control(action='fail', message='Reason', error_details='Details')` - Only if blocked
+{phase_specific_guidance}
 
 ---
 
@@ -801,6 +797,126 @@ Other workflow_control actions:
 """
 
         return phase_context
+
+    def _get_phase_specific_guidance(self, phase_name: str, agent_role: str) -> str:
+        """Generate phase-specific behavioral guidance.
+
+        Args:
+            phase_name: Current workflow phase
+            agent_role: Role description of the agent
+
+        Returns:
+            Phase-specific guidance text
+        """
+        # Planning phase: Focus on analysis and planning ONLY
+        if phase_name.lower() == 'planning':
+            return """
+**YOUR PLANNING PHASE RESPONSIBILITIES**:
+
+As a planner, your SOLE responsibility is to:
+1. **Read and understand** the user's request thoroughly
+2. **Search the workspace** to understand existing code structure and context
+3. **Analyze requirements** and identify what needs to be done
+4. **Create a detailed task list** with clear, actionable steps for the coding agent
+5. **Signal completion** by calling workflow_control
+
+**WHAT YOU MUST DO**:
+✓ Break down the request into specific, implementable tasks
+✓ Identify files that need to be created or modified
+✓ Specify exact functions/classes/modules to implement
+✓ Note any dependencies or prerequisites
+✓ Create a numbered task list in your response
+✓ Use search_codebase to understand the existing workspace
+✓ Use think to reason through complex requirements
+
+**WHAT YOU MUST NOT DO**:
+✗ Do NOT write any code - that's the coder's job
+✗ Do NOT create or edit files - you cannot do this in planning phase
+✗ Do NOT execute commands - you don't have those tools
+✗ Do NOT implement solutions - only plan them
+✗ Do NOT ask the user for approval to proceed - call workflow_control instead
+
+**EXAMPLE GOOD PLANNING OUTPUT**:
+```
+I've analyzed the request to create a holiday welcome app. Here's the implementation plan:
+
+TASK LIST:
+1. Create welcome_holiday.py in /workspace
+2. Implement main() function that:
+   - Takes user's name as input
+   - Displays personalized holiday greeting
+   - Shows current date
+3. Add CLI argument parsing for name parameter
+4. Include error handling for invalid inputs
+5. Test the application with sample inputs
+
+FILES TO CREATE:
+- /workspace/welcome_holiday.py (main application)
+
+DEPENDENCIES:
+- datetime (stdlib)
+- argparse (stdlib)
+
+The coder can now implement these tasks.
+```
+
+**WHEN YOU'RE DONE**: Call workflow_control(action='complete', message='Planning complete: X tasks identified')
+"""
+
+        # Coding phase: Focus on implementation
+        elif phase_name.lower() == 'coding':
+            return """
+**YOUR CODING PHASE RESPONSIBILITIES**:
+
+You will receive a detailed plan from the planner. Your job is to:
+1. **Implement the plan exactly** as specified
+2. **Create/modify files** as identified in the task list
+3. **Write clean, working code** following best practices
+4. **Test your implementation** to ensure it works
+5. **Signal completion** when all tasks are done
+
+**MANDATORY**: Call workflow_control(action='complete', message='Implementation complete: X files created/modified')
+"""
+
+        # Testing phase: Focus on validation
+        elif phase_name.lower() == 'testing':
+            return """
+**YOUR TESTING PHASE RESPONSIBILITIES**:
+
+1. **Run all tests** for the implemented code
+2. **Verify functionality** against requirements
+3. **Report test results** with pass/fail status
+4. **Identify bugs** if tests fail
+5. **Signal completion** or request coding phase retry if bugs found
+
+**MANDATORY**: Call workflow_control(action='complete', message='Testing complete: X tests passed/failed')
+"""
+
+        # Review phase: Focus on quality assurance
+        elif phase_name.lower() == 'review':
+            return """
+**YOUR REVIEW PHASE RESPONSIBILITIES**:
+
+1. **Review code quality** - check for style, maintainability, best practices
+2. **Verify test coverage** - ensure adequate testing
+3. **Check documentation** - verify code is well-documented
+4. **Approve or reject** - signal if code meets quality standards
+5. **Signal completion** with your decision
+
+**MANDATORY**: Call workflow_control(action='complete', message='Review complete: Approved/Rejected')
+"""
+
+        # Default guidance for other phases
+        else:
+            return """
+**WORKFLOW CONTROL**:
+When you finish your work in this phase, call:
+- workflow_control(action='complete', message='Brief summary') - Signal completion
+- workflow_control(action='human_input', message='Your question') - Need user clarification
+- workflow_control(action='fail', message='Reason', error_details='Details') - Blocked/failed
+"""
+
+        return ''
 
     def _on_phase_transition(self, new_phase: str) -> None:
         """Handle phase transition logic.
