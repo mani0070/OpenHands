@@ -903,13 +903,53 @@ Then call `workflow_control(action='complete', message='Planning complete: 2 tas
         """Override parent's event handler to inject workflow context."""
         import re
 
-        from openhands.events.observation import Observation
+        from openhands.events.action.files import FileEditAction
+        from openhands.events.observation import ErrorObservation, Observation
 
         # Check if it's a workflow control observation
         if isinstance(event, Observation):
             if self._handle_workflow_control(event):
                 # Phase transition occurred, workflow control handled
                 return
+
+        # TESTING PHASE FILE EDIT RESTRICTION
+        # Block edits to files outside tests/ directory during testing phase
+        if (
+            isinstance(event, FileEditAction)
+            and self.current_workflow_state == 'testing'
+            and event.command in ['create', 'str_replace', 'insert', 'write']
+        ):
+            # Normalize path to check if it's under tests/
+            path = event.path.lstrip('/')
+            if not path.startswith('tests/') and not path.startswith(
+                'workspace/tests/'
+            ):
+                # Block the edit and return error observation
+                error_msg = (
+                    f'❌ TESTING PHASE RESTRICTION: Cannot edit file outside tests/ directory.\n\n'
+                    f'You attempted to edit: {event.path}\n\n'
+                    f'During the testing phase, you can ONLY:\n'
+                    f'  ✅ Create/edit files in tests/ directory\n'
+                    f'  ✅ Run pytest and analyze results\n'
+                    f'  ✅ Search and view application code (read-only)\n\n'
+                    f'❌ You CANNOT edit application code during testing.\n\n'
+                    f'If you need to fix bugs in application code:\n'
+                    f'  1. Document the issues found during testing\n'
+                    f'  2. Call workflow_control(phase="coding", reason="bug fixes needed")\n'
+                    f'  3. Fix the bugs in the coding phase\n'
+                    f'  4. Return to testing phase to verify fixes'
+                )
+                logger.warning(
+                    f'[LangGraphController] Blocked edit to {event.path} during testing phase'
+                )
+                # Create error observation and add to event stream
+                error_obs = ErrorObservation(
+                    content=error_msg,
+                    extras={'blocked_path': event.path, 'phase': 'testing'},
+                )
+                # Add to event stream so agent sees it
+                self.event_stream.add_event(error_obs, EventSource.AGENT)
+                return  # Don't process the action further
 
         # DISABLED: Auto-phase-detection was causing premature transitions
         # Agents MUST explicitly call workflow_control to transition phases
