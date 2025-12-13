@@ -8,6 +8,7 @@ agents:
     tools:
       - search_codebase  # Can search existing code for context
       - think            # Can reason about requirements
+      - task_tracker     # Can create structured task list with dependencies
       - workflow_control # Can signal completion and move to next phase
       # NOTE: No execute_bash or str_replace_editor - planning should not implement!
   - name: coder
@@ -21,15 +22,18 @@ agents:
       - pytest_coverage
       - search_codebase
       - think
-      - workflow_control
+      - task_tracker     # Can view and update task status
+      # NOTE: workflow_control removed - auto-transition when tasks complete
   - name: tester
     type: SWEAgent
     role: Testing and validation
     tools:
+      - str_replace_editor  # Can create test files
       - execute_bash
       - pytest_coverage
       - search_codebase
       - think
+      - task_tracker     # Can view task list and validation status
       - workflow_control
   - name: reviewer
     type: SWEAgent
@@ -38,6 +42,7 @@ agents:
       - search_codebase
       - execute_bash
       - think
+      - task_tracker     # Can review task completion status
       - finish
       - workflow_control
 

@@ -36,6 +36,7 @@ from openhands.events.observation import (
     LoopDetectionObservation,
     TaskTrackingObservation,
     UserRejectObservation,
+    WorkflowControlObservation,
 )
 from openhands.events.observation.agent import (
     MicroagentKnowledge,
@@ -537,6 +538,11 @@ class ConversationMemory:
         elif isinstance(obs, LoopDetectionObservation):
             # LoopRecovery should not be observed by llm, handled internally.
             return []
+        elif isinstance(obs, WorkflowControlObservation):
+            # WorkflowControlObservation is handled by the controller, not the LLM.
+            # Return the message content so the agent knows the phase status.
+            text = truncate_content(obs.message, max_message_chars)
+            message = Message(role='user', content=[TextContent(text=text)])
         elif (
             isinstance(obs, RecallObservation)
             and self.agent_config.enable_prompt_extensions

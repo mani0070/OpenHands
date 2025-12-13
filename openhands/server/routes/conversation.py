@@ -450,6 +450,14 @@ async def get_workflow_state(
                 completed_states = controller.completed_states
                 workflow_memory = getattr(controller, 'workflow_memory', {})
 
+                # Convert sets to lists for JSON serialization
+                workflow_memory_serializable = {}
+                for key, value in workflow_memory.items():
+                    if isinstance(value, set):
+                        workflow_memory_serializable[key] = list(value)
+                    else:
+                        workflow_memory_serializable[key] = value
+
                 # Get all states from workflow config
                 all_states = list(
                     workflow_config.get('workflow', {}).get('states', {}).keys()
@@ -492,7 +500,7 @@ async def get_workflow_state(
                         'current_state': current_state,
                         'completed_states': completed_states,
                         'all_states': all_states,
-                        'workflow_memory': workflow_memory,
+                        'workflow_memory': workflow_memory_serializable,
                         'current_phase_tools': current_phase_tools,
                         'current_agent': agent_info,
                         'workflow_config': {

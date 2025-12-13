@@ -1003,17 +1003,17 @@ class WindowsPowershellSession:
                 logger.error(
                     f'Detected {statements.Count} statements in the command. Only one is allowed.'
                 )
-                # Align error message with bash.py
-                splited_cmds = [
-                    str(s.Extent.Text) for s in statements
-                ]  # Try to get text
-                return ErrorObservation(
-                    content=(
-                        f'ERROR: Cannot execute multiple commands at once.\n'
-                        f'Please run each command separately OR chain them into a single command via PowerShell operators (e.g., ; or |).\n'
-                        f'Detected commands:\n{"\n".join(f"({i + 1}) {cmd}" for i, cmd in enumerate(splited_cmds))}'
-                    )
+                # Auto-fix: Chain commands with ; for sequential execution on Windows
+                # This helps agents that provide multi-line commands without explicit chaining
+                splited_cmds = [str(s.Extent.Text) for s in statements]
+                chained_command = '; '.join(splited_cmds)
+                logger.info(
+                    f'[WindowsBashAutoFix] Multiple commands detected ({len(splited_cmds)}). '
+                    f'Auto-chaining with ; operator.'
                 )
+                command = chained_command
+                # Re-parse with chained command - let execution continue
+                ast = None  # Will be re-parsed below
             elif statements.Count == 0 and not command.strip().startswith('#'):
                 logger.warning(
                     'Received command that resulted in zero executable statements (likely whitespace or comment).'
