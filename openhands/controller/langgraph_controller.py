@@ -906,11 +906,78 @@ Then call `workflow_control(action='complete', message='Planning complete: 2 tas
         from openhands.events.action.files import FileEditAction
         from openhands.events.observation import ErrorObservation, Observation
 
+        # TRACK FILE CREATION ERRORS
+        # Increment counter when we see "No such file or directory" errors
+        if isinstance(event, ErrorObservation):
+            error_content = event.content or ''
+            if 'No such file or directory' in error_content or '[Errno 2]' in error_content:
+                # Extract the file path from the error message
+                import re
+                path_match = re.search(r"'([^']+)'", error_content)
+                if path_match:
+                    failed_path = path_match.group(1).lower()
+                    if not hasattr(self, '_failed_file_attempts'):
+                        self._failed_file_attempts = {}
+                    self._failed_file_attempts[failed_path] = (
+                        self._failed_file_attempts.get(failed_path, 0) + 1
+                    )
+                    logger.info(
+                        f'[LangGraphController] Tracked file creation failure for {failed_path} (attempt {self._failed_file_attempts[failed_path]})'
+                    )
+
         # Check if it's a workflow control observation
         if isinstance(event, Observation):
             if self._handle_workflow_control(event):
                 # Phase transition occurred, workflow control handled
                 return
+
+        # DETECT REPEATED FILE CREATION ERRORS
+        # If agent keeps trying to create files in non-existent directories, provide guidance
+        if isinstance(event, FileEditAction) and event.command == 'create':
+            # Check if this is a "directory doesn't exist" scenario
+            file_path = event.path
+            import os
+
+            parent_dir = os.path.dirname(file_path)
+            # Track failed file creation attempts
+            if not hasattr(self, '_failed_file_attempts'):
+                self._failed_file_attempts = {}
+
+            # If we've seen this path fail before, provide specific guidance
+            path_key = file_path.lower()
+            if path_key in self._failed_file_attempts:
+                attempt_count = self._failed_file_attempts[path_key]
+                if attempt_count >= 2:
+                    # After 2 failed attempts, provide explicit directory creation guidance
+                    error_msg = (
+                        f'⚠️ REPEATED FILE CREATION ERROR DETECTED\n\n'
+                        f'You have tried to create {file_path} {attempt_count + 1} times.\n'
+                        f'It keeps failing with "No such file or directory".\n\n'
+                        f'🔧 **SOLUTION**: The parent directory "{parent_dir}" does not exist.\n\n'
+                        f'**YOU MUST**:\n'
+                        f'1. FIRST create the parent directory:\n'
+                        f'   execute_bash(command=\'mkdir -p {parent_dir}\', security_risk=\'LOW\')\n\n'
+                        f'2. THEN create the file:\n'
+                        f'   str_replace_editor(command=\'create\', path=\'{file_path}\', security_risk=\'LOW\', file_text=...)\n\n'
+                        f'❌ DO NOT try to create {file_path} again without creating {parent_dir} first!\n\n'
+                        f'**Next action should be**: execute_bash to create the directory'
+                    )
+                    logger.warning(
+                        f'[LangGraphController] Agent stuck trying to create {file_path} - providing directory creation guidance'
+                    )
+                    error_obs = ErrorObservation(
+                        content=error_msg,
+                        extras={
+                            'repeated_failure': True,
+                            'attempt_count': attempt_count + 1,
+                            'file_path': file_path,
+                            'required_directory': parent_dir,
+                        },
+                    )
+                    self.event_stream.add_event(error_obs, EventSource.AGENT)
+                    # Reset counter after providing guidance
+                    self._failed_file_attempts[path_key] = 0
+                    return
 
         # TESTING PHASE FILE EDIT RESTRICTION
         # Block edits to files outside tests/ directory during testing phase
@@ -1348,6 +1415,17 @@ When calling str_replace_editor or execute_bash, you MUST include the security_r
 - security_risk='MEDIUM' - For operations that modify existing files
 - security_risk='HIGH' - For destructive operations
 
+**⚠️ CRITICAL: DIRECTORY CREATION**:
+BEFORE creating files in subdirectories, ALWAYS create the parent directory first:
+```bash
+# WRONG - will fail with "No such file or directory"
+str_replace_editor(command='create', path='/workspace/templates/index.html', ...)
+
+# RIGHT - create directory first, then file
+execute_bash(command='mkdir -p /workspace/templates', security_risk='LOW')
+str_replace_editor(command='create', path='/workspace/templates/index.html', security_risk='LOW', ...)
+```
+
 **EXAMPLE WORKFLOW FOR "Create main.py file"**:
 ```
 Step 1: Use str_replace_editor to create the file (include security_risk!)
@@ -1360,6 +1438,21 @@ Step 3: Mark task as done
 task_tracker(command='plan', task_list=[...update task_1 status to 'done'...])
 
 Step 4: Move to next task
+```
+
+**EXAMPLE WORKFLOW FOR "Create templates/register.html file"**:
+```
+Step 1: Create parent directory FIRST
+execute_bash(command='mkdir -p /workspace/templates', security_risk='LOW')
+
+Step 2: THEN create the file
+str_replace_editor(command='create', path='/workspace/templates/register.html', security_risk='LOW', file_text='<!DOCTYPE html>...')
+
+Step 3: Test if needed
+execute_bash(command='ls -la /workspace/templates/', security_risk='LOW')
+
+Step 4: Mark task as done
+task_tracker(command='plan', task_list=[...update task status to 'done'...])
 ```
 
 **CRITICAL**:
