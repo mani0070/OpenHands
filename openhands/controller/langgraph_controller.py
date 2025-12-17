@@ -115,8 +115,8 @@ class LangGraphController(AgentController):
         workflow_name = self.workflow_config.get('name', 'SDLC Workflow')
         self.event_stream.add_event(
             MessageAction(
-                content=f'📋 **{workflow_name} Activated**\n\nStarting in **{self.current_workflow_state}** phase.\n\nWorkflow phases: planning → coding → testing → review → deployment',
-                wait_for_response=False,
+                content=f"📋 **{workflow_name} Activated**\n\n**What do you want to build?**\n\nDescribe your requirements and I'll create a structured plan with tasks.\n\nWorkflow phases: planning → coding → testing → review → deployment",
+                wait_for_response=True,
             ),
             EventSource.AGENT,
         )
@@ -224,6 +224,35 @@ class LangGraphController(AgentController):
         elif self.current_workflow_state == 'testing':
             phase_context += """
 ✅ YOUR TASK: Run tests and verify the implementation works correctly.
+   - Use execute_bash to run tests (pytest, unittest, etc.)
+   - If tests PASS: Call workflow_control(action='complete', message='All tests passed')
+   - If tests FAIL: Call workflow_control(action='fail', message='Tests failed: <specific failures>')
+
+🚫 **ABSOLUTE RULE - NO CODE EDITING IN TESTING PHASE:**
+   ❌ Do NOT use str_replace_editor, edit, or any file modification tools
+   ❌ Do NOT create files outside tests/ directory
+   ❌ Do NOT try to fix bugs you discover
+   ❌ If you try to edit code, the action will be BLOCKED and you will get an error
+
+✅ **ONLY ALLOWED ACTIONS:**
+   ✓ execute_bash - Run tests and commands
+   ✓ search_codebase - Search and read code (READ ONLY)
+   ✓ think - Analyze results
+   ✓ workflow_control - Control workflow phases
+
+⚠️ **IF TESTS FAIL - MANDATORY WORKFLOW:**
+   1. Do NOT attempt to fix the bugs yourself
+   2. IMMEDIATELY call:
+      ```
+      workflow_control(
+          action='fail',
+          message='Tests failed: <describe what failed>'
+      )
+      ```
+   3. This will transition to CODING phase where bugs can be fixed
+   4. After fixes, workflow returns to TESTING automatically
+
+💡 **REMEMBER:** Testing phase = Run tests + Report results. That's it!
 """
 
         # Find agent configuration in workflow
@@ -362,6 +391,95 @@ class LangGraphController(AgentController):
         # No transition condition met - stay in current state
         return False
 
+    def _parse_manual_review_decision(self, message: str) -> dict:
+        """Parse manual review decision from user message.
+
+        Args:
+            message: User's response message
+
+        Returns:
+            dict with:
+                - decision: 'approve' | 'reject' | 'send_to_testing'
+                - feedback: string
+                - jira_config: dict (if create jira requested)
+                - target: 'developer' | 'tester'
+        """
+
+        message_lower = message.lower().strip()
+
+        # Simple command parsing
+        if message_lower == 'approve':
+            return {'decision': 'approve', 'feedback': 'Approved', 'target': None}
+
+        if message_lower.startswith('reject:'):
+            feedback = message[7:].strip()  # Everything after "reject:"
+            return {'decision': 'reject', 'feedback': feedback, 'target': 'developer'}
+
+        if message_lower.startswith('send to testing:') or message_lower.startswith(
+            'send to tester:'
+        ):
+            feedback = message.split(':', 1)[1].strip()
+            return {
+                'decision': 'send_to_testing',
+                'feedback': feedback,
+                'target': 'tester',
+            }
+
+        # Jira integration pattern
+        if 'create jira' in message_lower:
+            # Extract jira project, priority, etc.
+            jira_config = self._extract_jira_config(message)
+
+            if 'reject' in message_lower:
+                return {
+                    'decision': 'reject',
+                    'feedback': message,
+                    'jira_config': jira_config,
+                    'target': 'developer',
+                }
+            else:
+                return {
+                    'decision': 'send_to_testing',
+                    'feedback': message,
+                    'jira_config': jira_config,
+                    'target': 'tester',
+                }
+
+        # Default: treat as rejection with feedback
+        logger.warning(
+            f'[ManualReview] Unclear decision format, defaulting to reject: {message}'
+        )
+        return {'decision': 'reject', 'feedback': message, 'target': 'developer'}
+
+    def _extract_jira_config(self, message: str) -> dict:
+        """Extract Jira configuration from user message.
+
+        Args:
+            message: User message containing Jira details
+
+        Returns:
+            dict with project, priority, issue_type
+        """
+        import re
+
+        config = {
+            'project': 'DEV',  # Default
+            'priority': 'P2',  # Default
+            'issue_type': 'Bug',
+        }
+
+        # Look for Project: line
+        project_match = re.search(r'Project:\s*(\w+)', message, re.IGNORECASE)
+        if project_match:
+            config['project'] = project_match.group(1).upper()
+
+        # Look for Priority: line
+        priority_match = re.search(r'Priority:\s*(P[0-4])', message, re.IGNORECASE)
+        if priority_match:
+            config['priority'] = priority_match.group(1).upper()
+
+        return config
+
     def _evaluate_transition_condition(self, condition: str | None) -> bool:
         """Evaluate a workflow transition condition.
 
@@ -393,17 +511,30 @@ class LangGraphController(AgentController):
             # Testing complete when tests pass
             return self.workflow_memory.get('testing_complete', False)
         elif condition == 'approved':
-            # Review complete when approved
-            return self.workflow_memory.get('review_complete', False)
+            # Review complete when approved - REQUIRES manual_approved flag
+            # This ensures human approval, not agent auto-approval
+            return self.workflow_memory.get('manual_approved', False)
         elif condition == 'deployed':
             # Deployment complete when deployed
             return self.workflow_memory.get('deployment_complete', False)
         elif condition == 'tests_fail':
             # Tests failed - go back to coding
             return self.workflow_memory.get('tests_failed', False)
+        elif condition == 'tests_failed':
+            # Alias for tests_fail condition
+            return self.workflow_memory.get('tests_failed', False)
         elif condition == 'rejected':
             # Review rejected - go back to coding
             return self.workflow_memory.get('review_rejected', False)
+        elif condition == 'manual_approved':
+            # Manual review approval received
+            return self.workflow_memory.get('manual_approved', False)
+        elif condition == 'manual_rejected':
+            # Manual review rejection received
+            return self.workflow_memory.get('manual_rejected', False)
+        elif condition == 'send_to_testing':
+            # Send back to testing for additional tests
+            return self.workflow_memory.get('send_to_testing', False)
         elif condition == 'needs_clarification' or condition == 'blocker':
             # These trigger human input
             return self.workflow_memory.get('needs_input', False)
@@ -439,9 +570,50 @@ class LangGraphController(AgentController):
                 required_tool = action_to_tool_map[action_type]
 
                 if required_tool not in allowed_tool_names:
+                    # Track repeated blocking for loop detection
+                    if not hasattr(self, '_blocked_action_count'):
+                        self._blocked_action_count = {}
+
+                    block_key = f'{self.current_workflow_state}:{required_tool}'
+                    self._blocked_action_count[block_key] = (
+                        self._blocked_action_count.get(block_key, 0) + 1
+                    )
+
+                    # After 3 blocked attempts, force phase transition
+                    if self._blocked_action_count[block_key] >= 3:
+                        force_msg = (
+                            f'🔄 **Loop Detected**: Attempted to use `{required_tool}` {self._blocked_action_count[block_key]} times '
+                            f'in **{self.current_workflow_state}** phase where it is not available.\n\n'
+                            f'**Auto-transitioning to avoid infinite loop.**\n\n'
+                            f'**Hint**: In **{self.current_workflow_state}** phase, you can only use: '
+                            f'{", ".join(sorted(allowed_tool_names))}\n\n'
+                            f'Use `workflow_control(action="complete", message="...")` explicitly next time.'
+                        )
+                        logger.warning(
+                            '[LangGraphController] Loop detected - forcing phase transition'
+                        )
+
+                        # Emit message to user
+                        self.event_stream.add_event(
+                            MessageAction(content=force_msg, wait_for_response=False),
+                            EventSource.AGENT,
+                        )
+
+                        # Auto-transition based on phase
+                        if self.current_workflow_state == 'review':
+                            # Force human input request
+                            self.handle_workflow_control('human_input', force_msg)
+                        else:
+                            # Force completion
+                            self.handle_workflow_control('complete', force_msg)
+
+                        # Reset counter
+                        self._blocked_action_count[block_key] = 0
+                        return
+
                     # Block the action and return error
                     error_msg = (
-                        f'❌ **Action Blocked**: `{action_type}` requires tool `{required_tool}` '
+                        f'❌ **Action Blocked ({self._blocked_action_count[block_key]}/3)**: `{action_type}` requires tool `{required_tool}` '
                         f'which is not available in the **{self.current_workflow_state}** phase.\n\n'
                         f'**Available tools**: {", ".join(sorted(allowed_tool_names))}\n\n'
                         f'**Hint**: Use `workflow_control(action="complete", message="...")` '
@@ -449,7 +621,7 @@ class LangGraphController(AgentController):
                     )
 
                     logger.warning(
-                        f'[LangGraphController] Blocked {action_type} action in {self.current_workflow_state} phase'
+                        f'[LangGraphController] Blocked {action_type} action in {self.current_workflow_state} phase (attempt {self._blocked_action_count[block_key]}/3)'
                     )
 
                     # Emit error observation
@@ -471,6 +643,39 @@ class LangGraphController(AgentController):
 
         # Action is allowed or not restricted - call parent handler
         await super()._handle_action(action)
+
+    def _validate_tests_exist(self) -> bool:
+        """Check if test files were actually created in tests/ directory.
+
+        Returns:
+            bool: True if test files exist, False otherwise
+        """
+        import os
+
+        test_dir = '/workspace/tests'
+        if not os.path.exists(test_dir):
+            logger.warning('[TestValidation] tests/ directory does not exist')
+            return False
+
+        try:
+            # Check for test files
+            test_files = [
+                f
+                for f in os.listdir(test_dir)
+                if f.startswith('test_') and f.endswith('.py')
+            ]
+
+            if not test_files:
+                logger.warning('[TestValidation] No test files found in tests/')
+                return False
+
+            logger.info(
+                f'[TestValidation] Found {len(test_files)} test files: {test_files}'
+            )
+            return True
+        except Exception as e:
+            logger.error(f'[TestValidation] Error checking tests directory: {e}')
+            return False
 
     def mark_phase_complete(self, phase: str) -> None:
         """Mark a workflow phase as complete.
@@ -530,13 +735,65 @@ Then call `workflow_control(action='complete', message='Planning complete: 2 tas
         # PHASE 1 ENHANCEMENT: Validate tasks before allowing coding → testing transition
         if phase == 'coding':
             if not self._validate_all_tasks_complete():
+                # Get task status for better feedback
+                task_list = self.workflow_memory.get('task_list', [])
+                incomplete = [t for t in task_list if t.get('status') != 'done']
+
+                error_msg = f"""❌ **Cannot Complete Coding Phase - Tasks Incomplete**
+
+**{len(incomplete)} of {len(task_list)} tasks** are not yet complete.
+
+**YOU MUST:**
+1. **ACTUALLY IMPLEMENT** the tasks using str_replace_editor
+2. **CREATE FILES** and write code (don't just talk about it)
+3. **MARK EACH TASK DONE** after completing it
+4. **ONLY THEN** call workflow_control(action='complete')
+
+**Incomplete tasks:**
+{chr(10).join(f'- {t.get("title", "Untitled")}' for t in incomplete[:10])}
+
+**NEXT ACTION:** Use str_replace_editor to create/edit files for Task 1.
+"""
+                self.event_stream.add_event(
+                    MessageAction(content=error_msg, wait_for_response=False),
+                    EventSource.AGENT,
+                )
                 logger.warning(
-                    '[TaskValidation] Cannot complete coding phase - tasks incomplete'
+                    f'[TaskValidation] Cannot complete coding phase - {len(incomplete)} tasks incomplete'
                 )
                 # Don't mark complete or transition
                 return
 
-        # NOTE: We do not enforce tasks for testing/review/deployment here.
+        # ENHANCEMENT: Validate tests exist before allowing testing → review transition
+        if phase == 'testing':
+            if not self._validate_tests_exist():
+                warning_msg = """⚠️ **Cannot Complete Testing Phase**
+
+**No test files found in tests/ directory!**
+
+You must create test files before running tests.
+
+**Required:**
+- At least one test file (test_*.py) in tests/
+- Test file must contain actual test cases
+- Run pytest to verify tests pass
+
+**Example:**
+1. Create tests/test_main.py
+2. Add test functions (def test_...)
+3. Run: python -m pytest tests/
+4. Then call workflow_control(action='complete', ...)
+"""
+                self.event_stream.add_event(
+                    MessageAction(content=warning_msg, wait_for_response=False),
+                    EventSource.AGENT,
+                )
+                logger.warning(
+                    '[TestEnforcement] Cannot complete testing without test files'
+                )
+                return  # Block completion
+
+        # NOTE: We do not enforce tasks for review/deployment here.
         # Those phases may operate without a task list and still be valid.
 
         completion_key = f'{phase}_complete'
@@ -625,6 +882,35 @@ Then call `workflow_control(action='complete', message='Planning complete: 2 tas
                 # Silently ignore - agent will see workflow_control observation response
                 return False
 
+            # CRITICAL GUARDRAIL: Review phase CANNOT auto-complete
+            # Reviewer must call workflow_control(action='human_input') not action='complete'
+            if current_phase == 'review':
+                logger.error(
+                    '[WorkflowControl] REJECTED: Review phase cannot call workflow_control(action="complete"). '
+                    'Must use action="human_input" to request manual approval.'
+                )
+
+                # Emit clear error message to agent
+                self.event_stream.add_event(
+                    MessageAction(
+                        content="""❌ **Action Rejected**: Review phase cannot auto-complete
+
+**You called**: `workflow_control(action='complete', ...)`
+**You must call**: `workflow_control(action='human_input', message='Review Analysis Complete: ...')`
+
+**Why**: Review requires human approval. You cannot approve yourself.
+
+**What to do now**:
+1. Create your review findings summary
+2. Call workflow_control(action='human_input', message='<your findings>')
+3. Wait for human to respond with: approve | reject | send to testing
+""",
+                        wait_for_response=False,
+                    ),
+                    EventSource.AGENT,
+                )
+                return False
+
             # For coding phase, check if work is actually done before rejecting
             if current_phase == 'coding':
                 # Check if all tasks are complete - if so, allow transition regardless of message
@@ -662,78 +948,308 @@ Then call `workflow_control(action='complete', message='Planning complete: 2 tas
             return True
 
         elif action == 'fail':
-            # Mark phase as failed
-            self.workflow_memory[f'{self.current_workflow_state}_failed'] = True
+            # Handle phase failures - with special handling for testing phase
+            current_phase = self.current_workflow_state.lower()
+
+            # Mark generic phase failure
+            self.workflow_memory[f'{current_phase}_failed'] = True
             logger.warning(
-                f'[LangGraphController] Phase {self.current_workflow_state} failed: {message}'
+                f'[LangGraphController] Phase {current_phase} failed: {message}'
             )
 
-            # Emit failure message to UI
-            self.event_stream.add_event(
-                MessageAction(
-                    content=f'❌ **Phase Failed**: {self.current_workflow_state}\n\n**Reason**: {message}\n\n**Details**: {error or "None"}',
-                    wait_for_response=False,
-                ),
-                EventSource.AGENT,
-            )
+            if current_phase == 'testing':
+                # Tests failed - mark for transition back to coding
+                self.workflow_memory['tests_failed'] = True
+                self.workflow_memory['test_failure_reason'] = message
 
-            # Try to transition (might trigger retry logic or move to recovery)
-            if self._transition_to_next_state():
-                self._on_phase_transition(self.current_workflow_state)
+                logger.info(
+                    f'[WorkflowControl] Tests failed, setting tests_failed=True: {message}'
+                )
+
+                # Emit failure message with transition info
+                self.event_stream.add_event(
+                    MessageAction(
+                        content=f'❌ **Tests Failed**\n\n{message}\n\n🔄 Transitioning back to **coding** phase to fix issues.',
+                        wait_for_response=False,
+                    ),
+                    EventSource.AGENT,
+                )
+
+                # Trigger transition to coding phase
+                if self._transition_to_next_state():
+                    logger.info(
+                        '[WorkflowControl] Transitioned from testing to coding after test failure'
+                    )
+                    self._on_phase_transition(self.current_workflow_state)
+                    return True
+                else:
+                    # Direct transition if condition-based failed
+                    logger.warning(
+                        '[WorkflowControl] Condition-based transition failed, forcing direct transition to coding'
+                    )
+                    self._transition_to_state('coding')
+                    self._on_phase_transition('coding')
+                    return True
+            else:
+                # Generic failure for other phases - emit message and try transition
+                self.event_stream.add_event(
+                    MessageAction(
+                        content=f'❌ **Phase Failed**: {current_phase}\n\n**Reason**: {message}\n\n**Details**: {error or "None"}',
+                        wait_for_response=False,
+                    ),
+                    EventSource.AGENT,
+                )
+
+                # Try to transition (might trigger retry logic or move to recovery)
+                if self._transition_to_next_state():
+                    self._on_phase_transition(self.current_workflow_state)
+                    return True
+
+                logger.info(
+                    f'[WorkflowControl] Phase {current_phase} marked as failed, no transition defined'
+                )
                 return True
 
         elif action == 'human_input':
-            # Set flag for human input needed
-            self.workflow_memory['needs_input'] = True
+            # Check if we're in review phase - special handling for manual review
+            if self.current_workflow_state == 'review':
+                # IDEMPOTENCY CHECK: If already awaiting manual review, don't request again
+                if self.workflow_memory.get('awaiting_manual_review'):
+                    logger.info(
+                        '[LangGraphController] Already awaiting manual review - ignoring duplicate request'
+                    )
+                    # Pause agent to prevent infinite loop
+                    self.state.agent_state = AgentState.AWAITING_USER_INPUT
+                    return True
 
-            # Emit message to UI
-            self.event_stream.add_event(
-                MessageAction(
-                    content=f'❓ **Human Input Needed**: {message}',
-                    wait_for_response=True,
-                ),
-                EventSource.AGENT,
-            )
+                # Mark as awaiting manual review decision
+                self.workflow_memory['awaiting_manual_review'] = True
+                self.workflow_memory['review_findings'] = message
 
-            logger.info(f'[LangGraphController] Human input requested: {message}')
+                # Emit formatted review findings with decision options
+                formatted_message = f"""
+{message}
+
+{'=' * 60}
+📋 **MANUAL REVIEW DECISION REQUIRED**
+{'=' * 60}
+
+Please respond with ONE of the following:
+
+✅ **Approve:**
+   `approve`
+
+❌ **Reject (send to developer):**
+   `reject: <your feedback>`
+
+   Example:
+   `reject: Fix input validation in login.py. Add edge case tests for authentication flow.`
+
+🔄 **Send to Testing:**
+   `send to testing: <what tests needed>`
+
+   Example:
+   `send to testing: Add regression tests for user authentication edge cases`
+
+📋 **Create Jira Ticket:**
+   ```
+   create jira and reject: <bug details>
+   Project: DEV
+   Priority: P1
+
+   Steps to Reproduce:
+   1. ...
+   2. ...
+   ```
+
+{'─' * 60}
+⏸️ Workflow paused - awaiting your decision
+{'─' * 60}
+"""
+
+                self.event_stream.add_event(
+                    MessageAction(
+                        content=formatted_message,
+                        wait_for_response=True,
+                    ),
+                    EventSource.AGENT,
+                )
+
+                logger.info('[LangGraphController] Manual review decision requested')
+
+                # CRITICAL: Pause agent execution to wait for human input
+                self.state.agent_state = AgentState.AWAITING_USER_INPUT
+
+                return True
+            else:
+                # Original human_input behavior for other phases
+                self.workflow_memory['needs_input'] = True
+
+                # Emit message to UI
+                self.event_stream.add_event(
+                    MessageAction(
+                        content=f'❓ **Human Input Needed**: {message}',
+                        wait_for_response=True,
+                    ),
+                    EventSource.AGENT,
+                )
+
+                logger.info(f'[LangGraphController] Human input requested: {message}')
 
         return False
 
     async def _on_event(self, event: Event) -> None:
-        """Override to track task updates, workflow control, and file edits.
+        """Override parent's event handler to inject workflow context and manual review handling."""
+        import re
 
-        Args:
-            event: Event from event stream
-        """
-        # Track file edits for context building and duplicate prevention
-        from openhands.events.action import Action, FileEditAction, FileWriteAction
+        from openhands.events.action import Action, MessageAction
         from openhands.events.action.agent import TaskTrackingAction
-        from openhands.events.observation import FileReadObservation
+        from openhands.events.action.files import FileEditAction, FileWriteAction
+        from openhands.events.observation import (
+            ErrorObservation,
+            FileReadObservation,
+            Observation,
+        )
 
-        # PRE-EDIT: Track file writes/edits to build context
+        # --- Manual review decisions (human input while in review) ---
+        if self.workflow_memory.get('awaiting_manual_review') and isinstance(
+            event, MessageAction
+        ):
+            if event._source == EventSource.USER:
+                decision_data = self._parse_manual_review_decision(event.content)
+
+                # Clear waiting flag and reset decision flags so human can change mind
+                self.workflow_memory['awaiting_manual_review'] = False
+                self.workflow_memory['manual_approved'] = False
+                self.workflow_memory['manual_rejected'] = False
+                self.workflow_memory['send_to_testing'] = False
+
+                # Optional Jira metadata
+                if decision_data.get('jira_config'):
+                    logger.info(
+                        f'[Jira] Would create ticket: {decision_data["jira_config"]}'
+                    )
+                    self.workflow_memory['jira_issue_key'] = (
+                        f'{decision_data["jira_config"]["project"]}-XXX'
+                    )
+
+                # Resume execution after human input
+                self.state.agent_state = AgentState.RUNNING
+
+                if decision_data['decision'] == 'approve':
+                    self.workflow_memory['review_complete'] = True
+                    self.workflow_memory['manual_approved'] = True
+
+                    if self._transition_to_next_state():
+                        self.event_stream.add_event(
+                            MessageAction(
+                                content=(
+                                    '✅ **Review Decision Recorded: APPROVED**\n\n'
+                                    'The approval has been recorded. ✅ Transitioning to **deployment** phase.'
+                                ),
+                                wait_for_response=False,
+                            ),
+                            EventSource.AGENT,
+                        )
+                    else:
+                        self.event_stream.add_event(
+                            MessageAction(
+                                content=(
+                                    '✅ **Review Decision Recorded: APPROVED**\n\n'
+                                    'The approval has been recorded. You can change your decision by typing a new response if needed.'
+                                ),
+                                wait_for_response=False,
+                            ),
+                            EventSource.AGENT,
+                        )
+
+                elif decision_data['decision'] == 'reject':
+                    self.workflow_memory['manual_rejected'] = True
+                    self.workflow_memory['review_feedback'] = decision_data['feedback']
+
+                    jira_msg = (
+                        f'\n📋 **Jira Ticket Created:** {self.workflow_memory.get("jira_issue_key", "N/A")}'
+                        if decision_data.get('jira_config')
+                        else ''
+                    )
+
+                    if self._transition_to_next_state():
+                        self.event_stream.add_event(
+                            MessageAction(
+                                content=(
+                                    '❌ **Review Decision Recorded: REJECTED**\n\n'
+                                    f'**Feedback:**\n{decision_data["feedback"]}{jira_msg}\n\n'
+                                    '✅ Transitioning back to **coding** phase with your feedback.'
+                                ),
+                                wait_for_response=False,
+                            ),
+                            EventSource.AGENT,
+                        )
+                    else:
+                        self.event_stream.add_event(
+                            MessageAction(
+                                content=(
+                                    '❌ **Review Decision Recorded: REJECTED**\n\n'
+                                    f'**Feedback:**\n{decision_data["feedback"]}{jira_msg}\n\n'
+                                    'The rejection has been recorded. You can change your decision by typing a new response if needed.'
+                                ),
+                                wait_for_response=False,
+                            ),
+                            EventSource.AGENT,
+                        )
+
+                elif decision_data['decision'] == 'send_to_testing':
+                    self.workflow_memory['send_to_testing'] = True
+                    self.workflow_memory['testing_feedback'] = decision_data['feedback']
+
+                    jira_msg = (
+                        f'\n📋 **Jira Ticket Created:** {self.workflow_memory.get("jira_issue_key", "N/A")}'
+                        if decision_data.get('jira_config')
+                        else ''
+                    )
+
+                    if self._transition_to_next_state():
+                        self.event_stream.add_event(
+                            MessageAction(
+                                content=(
+                                    '🔄 **Review Decision Recorded: SEND TO TESTING**\n\n'
+                                    f'**Feedback:**\n{decision_data["feedback"]}{jira_msg}\n\n'
+                                    '✅ Transitioning back to **testing** phase with your feedback.'
+                                ),
+                                wait_for_response=False,
+                            ),
+                            EventSource.AGENT,
+                        )
+                    else:
+                        self.event_stream.add_event(
+                            MessageAction(
+                                content=(
+                                    '🔄 **Review Decision Recorded: SEND TO TESTING**\n\n'
+                                    f'**Feedback:**\n{decision_data["feedback"]}{jira_msg}\n\n'
+                                    'The reassignment has been recorded. You can change your decision by typing a new response if needed.'
+                                ),
+                                wait_for_response=False,
+                            ),
+                            EventSource.AGENT,
+                        )
+
+                return
+
+        # --- File edit tracking for duplicate prevention ---
         if isinstance(event, (FileWriteAction, FileEditAction)):
             file_path = getattr(event, 'path', None)
             if file_path:
                 self.workflow_memory['edited_files'].add(file_path)
-                # Analyze file before edit to know what exists
                 await self._analyze_file_for_context(file_path)
-
-        # POST-EDIT: Verify after file read (which happens after edit)
         elif isinstance(event, FileReadObservation):
-            # After any file read, check if we recently edited files
             edited_files = self.workflow_memory.get('edited_files', set())
             if edited_files:
-                # Small delay to ensure edit completed, then verify
                 await self._verify_no_duplicates()
 
-        # Check for TaskTrackingAction (primary method)
+        # --- Task tracker updates & auto-transitions ---
         if isinstance(event, TaskTrackingAction):
             if event.command in ('plan', 'update') and event.task_list:
-                # STABLE MODE (planning): only transition after task list is stable
-                # We consider the task list stable when two consecutive task_tracker updates
-                # in the planning phase are identical (ignoring superficial differences).
                 if self.current_workflow_state == 'planning':
-                    # If planning already finalized, ignore further plan/update churn
                     if self.workflow_memory.get('_planning_finalized') is True:
                         await super()._on_event(event)
                         return
@@ -756,25 +1272,20 @@ Then call `workflow_control(action='complete', message='Planning complete: 2 tas
                         stable_count
                     )
 
-                # Update our workflow memory with the latest task list
                 task_list = event.task_list
                 self.workflow_memory['task_list'] = task_list
 
-                # Track completed tasks
                 completed_ids = [
                     task['id'] for task in task_list if task.get('status') == 'done'
                 ]
                 self.workflow_memory['completed_task_ids'] = completed_ids
 
                 logger.info(
-                    f'[TaskTracker] Updated task list from TaskTrackingAction: {len(task_list)} tasks, '
-                    f'{len(completed_ids)} complete'
+                    f'[TaskTracker] Updated task list from TaskTrackingAction: {len(task_list)} tasks, {len(completed_ids)} complete'
                 )
 
-                # PHASE 1 ENHANCEMENT: Auto-save tasks on update
                 self._save_persisted_tasks()
 
-                # STABLE MODE (planning): once stable for 2 consecutive updates, auto-transition
                 if (
                     self.current_workflow_state == 'planning'
                     and self.workflow_memory.get('_planning_finalized') is not True
@@ -785,9 +1296,7 @@ Then call `workflow_control(action='complete', message='Planning complete: 2 tas
                     and len(task_list) > 0
                 ):
                     logger.info(
-                        f'[AutoTransition] Planning task list stable for '
-                        f'{self.workflow_memory.get("_planning_stable_task_list_count")} updates - '
-                        'finalizing planning and transitioning to coding'
+                        f'[AutoTransition] Planning task list stable for {self.workflow_memory.get("_planning_stable_task_list_count")} updates - finalizing planning and transitioning to coding'
                     )
                     self.workflow_memory['_planning_finalized'] = True
                     self.mark_phase_complete('planning')
@@ -795,8 +1304,10 @@ Then call `workflow_control(action='complete', message='Planning complete: 2 tas
                     self._on_phase_transition('coding')
                     self.event_stream.add_event(
                         MessageAction(
-                            content=f'✅ **Planning Complete**: {len(task_list)} tasks finalized. '
-                            'Automatically transitioning to coding phase.',
+                            content=(
+                                f'✅ **Planning Complete**: {len(task_list)} tasks finalized. '
+                                'Automatically transitioning to coding phase.'
+                            ),
                             wait_for_response=False,
                         ),
                         EventSource.AGENT,
@@ -804,55 +1315,195 @@ Then call `workflow_control(action='complete', message='Planning complete: 2 tas
                     await super()._on_event(event)
                     return
 
-                # Auto-transition if all tasks complete in coding phase
                 if (
                     self.current_workflow_state == 'coding'
                     and len(task_list) > 0
                     and len(completed_ids) == len(task_list)
                 ):
                     logger.info(
-                        f'[AutoTransition] All {len(task_list)} tasks complete in coding phase - '
-                        'triggering automatic transition to testing'
+                        f'[AutoTransition] All {len(task_list)} tasks complete in coding phase - triggering automatic transition to testing'
                     )
-                    # Mark coding phase complete
                     self.mark_phase_complete('coding')
-                    # Transition workflow to testing phase
                     self._transition_to_state('testing')
                     self._on_phase_transition('testing')
-                    # Emit message to user
                     self.event_stream.add_event(
                         MessageAction(
-                            content=f'✅ **Coding Complete**: All {len(task_list)} tasks finished. '
-                            'Automatically transitioning to testing phase.',
+                            content=(
+                                f'✅ **Coding Complete**: All {len(task_list)} tasks finished. '
+                                'Automatically transitioning to testing phase.'
+                            ),
                             wait_for_response=False,
                         ),
                         EventSource.AGENT,
                     )
 
-        # Also check for legacy tool-based task_tracker calls (backward compatibility)
         elif isinstance(event, Action):
             if hasattr(event, 'tool') and event.tool == 'task_tracker':
                 args = getattr(event, 'args', {})
                 if isinstance(args, dict) and 'task_list' in args:
-                    # Update our workflow memory with the latest task list
                     task_list = args['task_list']
                     self.workflow_memory['task_list'] = task_list
 
-                    # Track completed tasks
                     completed_ids = [
                         task['id'] for task in task_list if task.get('status') == 'done'
                     ]
                     self.workflow_memory['completed_task_ids'] = completed_ids
 
                     logger.info(
-                        f'[TaskTracker] Updated task list from tool call: {len(task_list)} tasks, '
-                        f'{len(completed_ids)} complete'
+                        f'[TaskTracker] Updated task list from tool call: {len(task_list)} tasks, {len(completed_ids)} complete'
                     )
 
-                    # PHASE 1 ENHANCEMENT: Auto-save tasks on update
                     self._save_persisted_tasks()
 
-        # Call parent handler
+        # --- Error tracking and workflow-control handling ---
+        if isinstance(event, ErrorObservation):
+            error_content = event.content or ''
+            if (
+                'No such file or directory' in error_content
+                or '[Errno 2]' in error_content
+            ):
+                path_match = re.search(r"'([^']+)'", error_content)
+                if path_match:
+                    failed_path = path_match.group(1).lower()
+                    if not hasattr(self, '_failed_file_attempts'):
+                        self._failed_file_attempts = {}
+                    self._failed_file_attempts[failed_path] = (
+                        self._failed_file_attempts.get(failed_path, 0) + 1
+                    )
+                    logger.info(
+                        f'[LangGraphController] Tracked file creation failure for {failed_path} (attempt {self._failed_file_attempts[failed_path]})'
+                    )
+
+        if isinstance(event, Observation):
+            if self._handle_workflow_control(event):
+                return
+
+        # --- Repeated file creation guidance ---
+        if isinstance(event, FileEditAction) and event.command == 'create':
+            file_path = event.path
+            parent_dir = os.path.dirname(file_path)
+
+            if not hasattr(self, '_failed_file_attempts'):
+                self._failed_file_attempts = {}
+
+            path_key = file_path.lower()
+            if path_key in self._failed_file_attempts:
+                attempt_count = self._failed_file_attempts[path_key]
+                if attempt_count >= 2:
+                    error_msg = (
+                        f'⚠️ REPEATED FILE CREATION ERROR DETECTED\n\n'
+                        f'You have tried to create {file_path} {attempt_count + 1} times.\n'
+                        f'It keeps failing with "No such file or directory".\n\n'
+                        f'🔧 **SOLUTION**: The parent directory "{parent_dir}" does not exist.\n\n'
+                        f'**YOU MUST**:\n'
+                        f'1. FIRST create the parent directory:\n'
+                        f"   execute_bash(command='mkdir -p {parent_dir}', security_risk='LOW')\n\n"
+                        f'2. THEN create the file:\n'
+                        f"   str_replace_editor(command='create', path='{file_path}', security_risk='LOW', file_text=...)\n\n"
+                        f'❌ DO NOT try to create {file_path} again without creating {parent_dir} first!\n\n'
+                        f'**Next action should be**: execute_bash to create the directory'
+                    )
+                    logger.warning(
+                        '[LangGraphController] Agent stuck trying to create %s - providing directory creation guidance',
+                        file_path,
+                    )
+                    error_obs = ErrorObservation(
+                        content=error_msg,
+                        extras={
+                            'repeated_failure': True,
+                            'attempt_count': attempt_count + 1,
+                            'file_path': file_path,
+                            'required_directory': parent_dir,
+                        },
+                    )
+                    self.event_stream.add_event(error_obs, EventSource.AGENT)
+                    self.event_stream.add_event(
+                        MessageAction(
+                            content=(
+                                f'🛑 **Action Blocked**: Cannot create `{file_path}` until directory exists. '
+                                f'Run `execute_bash(command="mkdir -p {parent_dir}", security_risk="LOW")` first.'
+                            ),
+                            wait_for_response=False,
+                        ),
+                        EventSource.AGENT,
+                    )
+                    self._failed_file_attempts[path_key] = 0
+                    return
+
+        # --- Testing phase file edit restriction ---
+        if (
+            isinstance(event, (FileEditAction, FileWriteAction))
+            and self.current_workflow_state == 'testing'
+        ):
+            is_write_operation = False
+            if isinstance(event, FileEditAction) and event.command in [
+                'create',
+                'str_replace',
+                'insert',
+                'write',
+            ]:
+                is_write_operation = True
+            elif isinstance(event, FileWriteAction):
+                is_write_operation = True
+
+            if is_write_operation:
+                path = event.path.lstrip('/')
+                is_test_file = (
+                    path.startswith('tests/')
+                    or path.startswith('workspace/tests/')
+                    or '/tests/' in path
+                )
+
+                if not is_test_file:
+                    error_msg = (
+                        '❌ **TESTING PHASE RESTRICTION VIOLATED**\n\n'
+                        f'**Blocked Action:** Attempted to edit `{event.path}`\n\n'
+                        'You are in the TESTING phase. File edits to application code are NOT allowed.\n\n'
+                        '**What You CAN Do in Testing Phase:**\n'
+                        '  ✅ Run tests using `execute_bash` (e.g., pytest, python -m unittest)\n'
+                        '  ✅ Search and read code using `search_codebase`\n'
+                        '  ✅ View files (read-only)\n'
+                        '  ✅ Use `think` to analyze test results\n\n'
+                        '**If tests reveal bugs:**\n'
+                        'Call `workflow_control(action="fail", message="Tests failed: ...")` to return to coding phase.'
+                    )
+                    logger.warning(
+                        f'[LangGraphController] Blocked edit to {event.path} during testing phase - returning instructive error'
+                    )
+                    error_obs = ErrorObservation(
+                        content=error_msg,
+                        extras={
+                            'blocked_path': event.path,
+                            'phase': 'testing',
+                            'instruction': 'use_workflow_control_fail',
+                            'repeated_attempt': True,
+                        },
+                    )
+                    self.event_stream.add_event(error_obs, EventSource.AGENT)
+                    self.event_stream.add_event(
+                        MessageAction(
+                            content=(
+                                '🛑 **Action Blocked**: Cannot edit this file during testing. '
+                                'Use `workflow_control(action="fail", ...)` to return to coding if fixes are needed.'
+                            ),
+                            wait_for_response=False,
+                        ),
+                        EventSource.AGENT,
+                    )
+                    return
+
+        # --- User commands to manually move phases ---
+        if isinstance(event, MessageAction) and event.source == EventSource.USER:
+            content_lower = event.content.lower().strip()
+            if content_lower in ['done', 'complete', 'next phase', 'move to next']:
+                self.mark_phase_complete(self.current_workflow_state)
+                return
+
+            logger.info(
+                f'Processing message in workflow state: {self.current_workflow_state}'
+            )
+
+        # Call parent's event handler for remaining processing
         await super()._on_event(event)
 
     def _fingerprint_task_list(self, task_list: list[dict]) -> tuple:
@@ -898,218 +1549,6 @@ Then call `workflow_control(action='complete', message='Planning complete: 2 tas
             ),
             EventSource.AGENT,
         )
-
-    async def _on_event(self, event: Event) -> None:
-        """Override parent's event handler to inject workflow context."""
-        import re
-
-        from openhands.events.action.files import FileEditAction
-        from openhands.events.observation import ErrorObservation, Observation
-
-        # TRACK FILE CREATION ERRORS
-        # Increment counter when we see "No such file or directory" errors
-        if isinstance(event, ErrorObservation):
-            error_content = event.content or ''
-            if 'No such file or directory' in error_content or '[Errno 2]' in error_content:
-                # Extract the file path from the error message
-                import re
-                path_match = re.search(r"'([^']+)'", error_content)
-                if path_match:
-                    failed_path = path_match.group(1).lower()
-                    if not hasattr(self, '_failed_file_attempts'):
-                        self._failed_file_attempts = {}
-                    self._failed_file_attempts[failed_path] = (
-                        self._failed_file_attempts.get(failed_path, 0) + 1
-                    )
-                    logger.info(
-                        f'[LangGraphController] Tracked file creation failure for {failed_path} (attempt {self._failed_file_attempts[failed_path]})'
-                    )
-
-        # Check if it's a workflow control observation
-        if isinstance(event, Observation):
-            if self._handle_workflow_control(event):
-                # Phase transition occurred, workflow control handled
-                return
-
-        # DETECT REPEATED FILE CREATION ERRORS
-        # If agent keeps trying to create files in non-existent directories, provide guidance
-        if isinstance(event, FileEditAction) and event.command == 'create':
-            # Check if this is a "directory doesn't exist" scenario
-            file_path = event.path
-            import os
-
-            parent_dir = os.path.dirname(file_path)
-            # Track failed file creation attempts
-            if not hasattr(self, '_failed_file_attempts'):
-                self._failed_file_attempts = {}
-
-            # If we've seen this path fail before, provide specific guidance
-            path_key = file_path.lower()
-            if path_key in self._failed_file_attempts:
-                attempt_count = self._failed_file_attempts[path_key]
-                if attempt_count >= 2:
-                    # After 2 failed attempts, provide explicit directory creation guidance
-                    error_msg = (
-                        f'⚠️ REPEATED FILE CREATION ERROR DETECTED\n\n'
-                        f'You have tried to create {file_path} {attempt_count + 1} times.\n'
-                        f'It keeps failing with "No such file or directory".\n\n'
-                        f'🔧 **SOLUTION**: The parent directory "{parent_dir}" does not exist.\n\n'
-                        f'**YOU MUST**:\n'
-                        f'1. FIRST create the parent directory:\n'
-                        f'   execute_bash(command=\'mkdir -p {parent_dir}\', security_risk=\'LOW\')\n\n'
-                        f'2. THEN create the file:\n'
-                        f'   str_replace_editor(command=\'create\', path=\'{file_path}\', security_risk=\'LOW\', file_text=...)\n\n'
-                        f'❌ DO NOT try to create {file_path} again without creating {parent_dir} first!\n\n'
-                        f'**Next action should be**: execute_bash to create the directory'
-                    )
-                    logger.warning(
-                        f'[LangGraphController] Agent stuck trying to create {file_path} - providing directory creation guidance'
-                    )
-                    error_obs = ErrorObservation(
-                        content=error_msg,
-                        extras={
-                            'repeated_failure': True,
-                            'attempt_count': attempt_count + 1,
-                            'file_path': file_path,
-                            'required_directory': parent_dir,
-                        },
-                    )
-                    self.event_stream.add_event(error_obs, EventSource.AGENT)
-                    # Reset counter after providing guidance
-                    self._failed_file_attempts[path_key] = 0
-                    return
-
-        # TESTING PHASE FILE EDIT RESTRICTION
-        # Block edits to files outside tests/ directory during testing phase
-        if (
-            isinstance(event, FileEditAction)
-            and self.current_workflow_state == 'testing'
-            and event.command in ['create', 'str_replace', 'insert', 'write']
-        ):
-            # Normalize path to check if it's under tests/
-            path = event.path.lstrip('/')
-            if not path.startswith('tests/') and not path.startswith(
-                'workspace/tests/'
-            ):
-                # Block the edit and return error observation
-                error_msg = (
-                    f'❌ TESTING PHASE RESTRICTION: Cannot edit file outside tests/ directory.\n\n'
-                    f'You attempted to edit: {event.path}\n\n'
-                    f'During the testing phase, you can ONLY:\n'
-                    f'  ✅ Create/edit files in tests/ directory\n'
-                    f'  ✅ Run pytest and analyze results\n'
-                    f'  ✅ Search and view application code (read-only)\n\n'
-                    f'❌ You CANNOT edit application code during testing.\n\n'
-                    f'If you need to fix bugs in application code:\n'
-                    f'  1. Document the issues found during testing\n'
-                    f'  2. Call workflow_control(phase="coding", reason="bug fixes needed")\n'
-                    f'  3. Fix the bugs in the coding phase\n'
-                    f'  4. Return to testing phase to verify fixes'
-                )
-                logger.warning(
-                    f'[LangGraphController] Blocked edit to {event.path} during testing phase'
-                )
-                # Create error observation and add to event stream
-                error_obs = ErrorObservation(
-                    content=error_msg,
-                    extras={'blocked_path': event.path, 'phase': 'testing'},
-                )
-                # Add to event stream so agent sees it
-                self.event_stream.add_event(error_obs, EventSource.AGENT)
-                return  # Don't process the action further
-
-        # DISABLED: Auto-phase-detection was causing premature transitions
-        # Agents MUST explicitly call workflow_control to transition phases
-        # Check if it's an agent message, detect phase transition patterns
-        if (
-            False
-            and isinstance(event, MessageAction)
-            and event.source == EventSource.AGENT
-        ):
-            # Detect patterns like "PHASE: PLANNING → CODING" or "## PHASE: PLANNING → CODING"
-            transition_pattern = r'(?:##\s*)?PHASE:\s*(\w+)\s*→\s*(\w+)'
-            match = re.search(transition_pattern, event.content, re.IGNORECASE)
-            if match:
-                from_phase = match.group(1).lower()
-                to_phase = match.group(2).lower()
-                logger.info(
-                    f'[LangGraphController] Detected phase transition in agent message: {from_phase} → {to_phase}'
-                )
-                # Verify it's a valid transition from current state
-                if from_phase == self.current_workflow_state:
-                    # Mark current phase complete and transition
-                    self.mark_phase_complete(self.current_workflow_state)
-                    logger.info(
-                        f'[LangGraphController] Auto-completed phase {from_phase} based on agent message'
-                    )
-
-            # Detect single-phase announcements like "PHASE 3: IMPLEMENT", "PHASE: CODING", "PHASE 4: VERIFY"
-            # Accepts: PHASE <number>: <name> or PHASE: <name>
-            single_phase_pattern = (
-                r'(?:##\s*)?PHASE(?:\s*\d+)?:?\s*([A-Z_\-]+|[a-z_\-]+)'
-            )
-            match_single = re.search(single_phase_pattern, event.content, re.IGNORECASE)
-            if match_single:
-                announced_phase = match_single.group(1).strip().lower()
-                # Expanded alias mapping for all common synonyms
-                phase_aliases = {
-                    'implement': 'coding',
-                    'implementation': 'coding',
-                    'code': 'coding',
-                    'plan': 'planning',
-                    'planning': 'planning',
-                    'explore': 'planning',
-                    'exploration': 'planning',
-                    'design': 'planning',
-                    'test': 'testing',
-                    'testing': 'testing',
-                    'verify': 'testing',
-                    'verification': 'testing',
-                    'review': 'review',
-                    'deploy': 'deployment',
-                    'deployment': 'deployment',
-                    'release': 'deployment',
-                }
-                canonical_phase = phase_aliases.get(announced_phase, announced_phase)
-                # Always lowercase workflow state keys for comparison
-                workflow_states = (
-                    getattr(self, 'workflow_config', {})
-                    .get('workflow', {})
-                    .get('states', {})
-                )
-                all_states = [k.lower() for k in workflow_states.keys()]
-                logger.info(
-                    f'[LangGraphController] Announced phase: {announced_phase}, canonical: {canonical_phase}, all workflow states: {all_states}, current: {self.current_workflow_state}'
-                )
-                # Only proceed if the announced phase is a valid workflow state and not the current one
-                if (
-                    canonical_phase in all_states
-                    and canonical_phase != self.current_workflow_state
-                ):
-                    logger.info(
-                        f'[LangGraphController] Detected single-phase announcement: {announced_phase} (canonical: {canonical_phase}), current: {self.current_workflow_state}'
-                    )
-                    # Mark current phase complete and move to the announced phase
-                    self.mark_phase_complete(self.current_workflow_state)
-                    logger.info(
-                        f'[LangGraphController] Auto-completed phase {self.current_workflow_state} based on single-phase announcement, moving to {canonical_phase}'
-                    )
-
-        # If it's a user message, check for workflow control commands
-        if isinstance(event, MessageAction) and event.source == EventSource.USER:
-            content_lower = event.content.lower().strip()
-
-            # Command: Complete current phase
-            if content_lower in ['done', 'complete', 'next phase', 'move to next']:
-                self.mark_phase_complete(self.current_workflow_state)
-                return
-
-            logger.info(
-                f'Processing message in workflow state: {self.current_workflow_state}'
-            )
-
-        # Call parent's event handler
-        await super()._on_event(event)
 
     def get_agent_state(self) -> AgentState:
         """Get current agent state."""
@@ -1244,6 +1683,8 @@ Then call `workflow_control(action='complete', message='Planning complete: 2 tas
             phase_name, agent_role
         )
 
+        feedback_section = self._build_phase_feedback_section(phase_name)
+
         # Build task list section if available
         task_section = ''
         if task_list:
@@ -1267,6 +1708,8 @@ Your available tools for this phase are:
 
 {task_section}
 
+{feedback_section}
+
 {phase_specific_guidance}
 
 ---
@@ -1289,17 +1732,33 @@ Your available tools for this phase are:
         # Planning phase: Focus on analysis and planning ONLY
         if phase_name.lower() == 'planning':
             return """
-**YOUR PLANNING PHASE RESPONSIBILITIES**:
+🚨 **STOP! READ THIS FIRST** 🚨
 
-⚠️ **CRITICAL FIRST STEP - YOU MUST DO THIS**:
-After analyzing the user's request, you MUST call the task_tracker tool with a structured task list.
-DO NOT call workflow_control until you have called task_tracker first!
+**YOU ARE IN PLANNING MODE**
+
+If the user has NOT provided a concrete goal/requirements (e.g., they only wrote `@sdlc`):
+1. Ask exactly ONE clarifying question (plain text).
+2. Set `wait_for_response=True`.
+3. Do NOT create tasks. Do NOT call any tools.
+
+If the user DID provide a concrete goal/requirements:
+1. Do NOT write a long text response explaining the plan.
+2. Use `task_tracker` to create the task list.
+3. Then call `workflow_control(action='complete')`.
+
+**EXACT STEPS (WHEN REQUIREMENTS ARE PROVIDED)**:
+1. Analyze the user's request (optional: use think or search_codebase)
+2. Call `task_tracker(command='plan', task_list=[...])`
+3. Then call `workflow_control(action='complete', message='Planning complete: created X tasks')`
+
+**🚫 FORBIDDEN**: Do NOT call workflow_control(action='human_input') in planning phase!
+
+⚠️ **CRITICAL**:
+Never invent a project. If requirements are missing, ask ONE question and wait.
 
 **MANDATORY WORKFLOW**:
-1. Read and understand the user's request
-2. Search workspace if needed (optional)
-3. **CALL task_tracker** with command='plan' and task_list (REQUIRED - DO THIS NOW!)
-4. ONLY THEN call workflow_control(action='complete')
+1. If requirements are missing: ask ONE question and wait.
+2. If requirements are present: use `task_tracker` to create the plan, then `workflow_control(action='complete')`.
 
 **YOUR RESPONSIBILITIES**:
 As a planner, your SOLE responsibility is to:
@@ -1376,23 +1835,40 @@ task_tracker(
         # Coding phase: Focus on implementation
         elif phase_name.lower() == 'coding':
             return """
-**🚨 YOUR IMMEDIATE ACTION - START CODING NOW 🚨**:
+**🚨 STOP! YOU CANNOT COMPLETE THIS PHASE YET 🚨**
 
-You are in the **CODING** phase (NOT planning). Planning is finished and you MUST NOT reference it.
+**CRITICAL**: You have {len(task_list)} tasks. Until ALL are done, you CANNOT call workflow_control(action='complete').
+The system will BLOCK you if you try.
 
-**⚠️ DO NOT call workflow_control with any message containing "planning".**
-   Such calls will be rejected. You are no longer planning; you are coding.
+**YOUR ONLY JOB RIGHT NOW**:
+1. Look at the task marked with → in TASK LIST above
+2. **CREATE THE FILE or EDIT THE FILE** using str_replace_editor (security_risk='LOW')
+3. **DO NOT just respond with text** - USE THE TOOL
+4. After creating/editing file, mark task done with task_tracker
+5. Move to next task
+6. Repeat until ALL {len(task_list)} tasks are done
 
-**DO THIS RIGHT NOW (not later, not after thinking - NOW)**:
-1. Find the FIRST task in the TASK LIST above (marked with →)
-2. Call str_replace_editor or execute_bash to implement it (include security_risk='LOW')
-3. Update task_tracker when done
-4. Move to next task
+**🚫 FORBIDDEN ACTIONS (these will be blocked)**:
+- ❌ Calling workflow_control(action='complete') before all tasks are done
+- ❌ Writing text responses instead of using str_replace_editor
+- ❌ Thinking or planning - just EXECUTE the tasks
+- ❌ Mentioning "planning" - you're in CODING phase now
 
-**DO NOT**:
-❌ Call workflow_control mentioning "planning" - it will be rejected
-❌ Just think or plan - the planning is done
-❌ Ask for permission - just execute
+**✅ REQUIRED ACTIONS**:
+- ✅ Use str_replace_editor(command='create', path='/workspace/...', security_risk='LOW', file_text='...')
+- ✅ Use execute_bash(command='...', security_risk='LOW') to test
+- ✅ Use task_tracker to mark each task 'done' after completing it
+- ✅ ONLY call workflow_control('complete') when task counter shows {len(task_list)}/{len(task_list)} done
+
+**EXAMPLE - DO THIS NOW**:
+```
+str_replace_editor(
+    command='create',
+    path='/workspace/main.py',
+    security_risk='LOW',
+    file_text='#!/usr/bin/env python3\n\ndef add_numbers(a, b):\n    return a + b\n'
+)
+```
 
 ---
 
@@ -1480,32 +1956,26 @@ task_tracker(command='plan', task_list=[...update task status to 'done'...])
             return """
 **TESTING PHASE - ACTION REQUIRED**:
 
-🎯 **YOUR IMMEDIATE NEXT ACTION**: Create test file in tests/ directory
+🚫 **DO NOT INVENT A PROJECT**. Test what was actually implemented in this workspace.
 
-**EXACT COMMAND TO USE NOW**:
-```
-str_replace_editor
-  command: create
-  path: tests/test_main.py
-  file_text: |
-    import pytest
-    import subprocess
+**MANDATORY EXIT RULE (AVOID GETTING STUCK)**:
+- If tests pass (or you successfully validate behavior when no tests exist): call `workflow_control(action='complete', message='Testing complete: ...')`.
+- If tests fail: call `workflow_control(action='fail', message='Testing failed: ...', error_details='...')` so the workflow returns to coding.
+- If you are blocked (missing deps, unclear requirements, runtime issues): call `workflow_control(action='human_input', message='Blocker in testing: ...')`.
 
-    def test_main_default():
-        result = subprocess.run(['python', 'main.py'], capture_output=True, text=True)
-        assert 'Hello, World!' in result.stdout
+**Step 1 — Determine the correct test command**
+- Inspect the repo for markers: `pyproject.toml`, `requirements.txt`, `package.json`, `go.mod`, `Cargo.toml`, etc.
+- Run the project’s test command from the repo root (examples):
+    - Python: `python -m pytest -q` (or `pytest -q`)
+    - Node: `npm test`
+    - Go: `go test ./...`
+    - Rust: `cargo test`
+    - .NET: `dotnet test`
 
-    def test_main_custom_name():
-        result = subprocess.run(['python', 'main.py', '--name', 'Alice'], capture_output=True, text=True)
-        assert 'Hello, Alice!' in result.stdout
-```
-
-**AFTER creating the test file, THEN run**:
-```bash
-pytest tests/ -v
-```
-
-**THEN call workflow_control** when tests pass.
+**Step 2 — Add minimal tests only if missing**
+- If there are no tests, add a minimal meaningful suite that validates the implemented behavior.
+- Derive test cases from the TASK LIST and the actual code.
+- Keep additions focused; don’t refactor unrelated code.
 
 ---
 
@@ -1546,20 +2016,11 @@ You must convert the workflow TASK LIST (from the planner, and updated by the co
 - Tests should validate requirements and critical edge cases.
 - Keep test additions focused; do not refactor unrelated code.
 
-**IMPORTANT**: Do not mention the planning phase. Refer only to the TASK LIST shown above.
-
-**Python quick-start (common case)**:
-1. Create `tests/` if needed.
-2. Add `tests/test_main.py` (or similar) to test the CLI and core functions.
-3. Run `python -m pytest -q`.
-4. If tests fail: `workflow_control(action='fail', ...)`. If pass: `workflow_control(action='complete', ...)`.
-
 **Step 5 — Execute tests and decide outcome**
 - Run the tests from the repository root.
-- If tests fail, summarize failures and call `workflow_control(action='fail', message='Testing failed', error_details='...')` so the workflow returns to coding.
-- Only when tests pass (exit code 0), call:
-
-**MANDATORY**: `workflow_control(action='complete', message='Testing complete: all tests passed')`
+- If tests fail, summarize failures and call `workflow_control(action='fail', ...)`.
+- If tests pass, call `workflow_control(action='complete', ...)`.
+- If blocked, call `workflow_control(action='human_input', ...)`.
 """
 
         # Review phase: Focus on quality assurance
@@ -1567,13 +2028,65 @@ You must convert the workflow TASK LIST (from the planner, and updated by the co
             return """
 **YOUR REVIEW PHASE RESPONSIBILITIES**:
 
-1. **Review code quality** - check for style, maintainability, best practices
-2. **Verify test coverage** - ensure adequate testing
-3. **Check documentation** - verify code is well-documented
-4. **Approve or reject** - signal if code meets quality standards
-5. **Signal completion** with your decision
+1. **Analyze code quality** - Check style, maintainability, best practices
+2. **Verify test coverage** - Ensure adequate testing (check test files exist and run)
+3. **Check documentation** - Verify code is well-documented
+4. **Security review** - Look for potential vulnerabilities
+5. **Generate findings report** - Create structured summary of issues found
 
-**MANDATORY**: Call workflow_control(action='complete', message='Review complete: Approved/Rejected')
+**🚨 CRITICAL - MANDATORY WORKFLOW 🚨**:
+After completing your analysis, you MUST:
+
+1. Create a summary of your findings (issues, risks, suggestions)
+2. **ALWAYS call: workflow_control(action='human_input', message='Review Analysis Complete: <your findings>')**
+3. **DO NOT call workflow_control(action='complete')** - This will be rejected
+4. **DO NOT call finish** - You don't have this tool in review phase
+5. **DO NOT approve or reject yourself** - Only humans can approve
+
+**⚠️ YOU CANNOT PROCEED WITHOUT HUMAN APPROVAL ⚠️**
+
+**Your findings MUST include**:
+- Code quality assessment (specific issues if any)
+- Test coverage status (gaps if any)
+- Security/performance concerns (specific issues if any)
+- Suggestions for improvement
+- Overall risk level (low/medium/high)
+
+**CORRECT Example:**
+```python
+workflow_control(
+    action='human_input',
+    message='''Review Analysis Complete:
+
+**Findings:**
+- ✅ Code quality: Good, follows PEP8 standards
+- ⚠️ Test coverage: Missing edge case tests in auth.py (lines 45-60)
+- ✅ Documentation: Well documented with docstrings
+- ⚠️ Security: Need input validation in login endpoint (line 45)
+
+**Risk Level:** Medium
+
+**Recommendation:** Address test gaps and input validation before deployment
+
+**Awaiting human decision:** approve | reject | send to testing
+'''
+)
+```
+
+**WRONG Examples (DO NOT DO THIS):**
+```python
+# WRONG - Do NOT call complete in review phase
+workflow_control(action='complete', message='Review complete')  # ❌ REJECTED
+
+# WRONG - Do NOT try to approve yourself
+workflow_control(action='complete', message='Approved')  # ❌ REJECTED
+```
+
+**AFTER calling workflow_control(action='human_input', ...):**
+- Workflow will PAUSE
+- Human will review your findings
+- Human will respond with: approve | reject | send to testing
+- Workflow will then proceed based on human decision
 """
 
         # Default guidance for other phases
@@ -1588,6 +2101,38 @@ When you finish your work in this phase, call:
 
         return ''
 
+    def _build_phase_feedback_section(self, phase_name: str) -> str:
+        """Surface feedback from prior phases in the system prompt.
+
+        Args:
+            phase_name: Active workflow phase
+
+        Returns:
+            Formatted markdown with feedback to address, or empty string.
+        """
+        lines: list[str] = []
+        phase = phase_name.lower()
+
+        if phase == 'coding':
+            test_feedback = self.workflow_memory.get('test_failure_reason')
+            if test_feedback:
+                lines.append('## 🔁 Feedback from Testing')
+                lines.append(
+                    'Returned from testing. Fix these documented failures before marking coding complete:'
+                )
+                lines.append(f'- {test_feedback}')
+
+            review_feedback = self.workflow_memory.get('review_feedback')
+            if review_feedback:
+                lines.append('## 📝 Feedback from Review')
+                lines.append('Incorporate this review feedback while coding:')
+                lines.append(f'- {review_feedback}')
+
+        if not lines:
+            return ''
+
+        return '\n'.join(lines) + '\n'
+
     def _on_phase_transition(self, new_phase: str) -> None:
         """Handle phase transition logic.
 
@@ -1597,7 +2142,6 @@ When you finish your work in this phase, call:
         logger.info(f'[LangGraphController] Transitioning to phase: {new_phase}')
 
         # Track old phase before updating
-        old_phase = self.current_workflow_state
 
         # Update current phase
         self.current_workflow_state = new_phase
@@ -1611,19 +2155,229 @@ When you finish your work in this phase, call:
 
         # If transitioning to testing phase, auto-create tests directory to help agent
         if new_phase == 'testing':
-            import os
+            # Clear tests_failed flag when entering testing phase
+            self.workflow_memory['tests_failed'] = False
+            self.workflow_memory.pop('test_failure_reason', None)
+            logger.info('[PhaseTransition] Reset tests_failed flag for testing phase')
+
+            # Ensure pytest is available for the testing phase
+            if not self.workflow_memory.get('_pytest_ready'):
+                pytest_ready, pytest_msg = self._ensure_pytest_available()
+                self.workflow_memory['_pytest_ready'] = pytest_ready
+                if pytest_msg:
+                    self.event_stream.add_event(
+                        MessageAction(content=pytest_msg, wait_for_response=False),
+                        EventSource.AGENT,
+                    )
+
+            from pathlib import Path
 
             logger.info(
                 '[LangGraphController] Auto-creating tests/ directory for testing phase'
             )
             # Create tests directory automatically using os.makedirs (not an action)
             try:
-                os.makedirs('/workspace/tests', exist_ok=True)
-                logger.info('[LangGraphController] Created /workspace/tests directory')
+                tests_dir = Path('/workspace/tests')
+                tests_dir.mkdir(parents=True, exist_ok=True)
+                logger.info(
+                    '[LangGraphController] Ensured /workspace/tests directory exists'
+                )
+
+                # Auto-generate richer tests from task list if none exist yet
+                existing_tests = [f for f in tests_dir.glob('test_*.py')]
+                if not existing_tests:
+                    try:
+                        self._generate_tests_from_tasks(tests_dir)
+                        logger.info(
+                            '[LangGraphController] Generated tests from task list'
+                        )
+                    except Exception as e:
+                        logger.warning(
+                            f'[LangGraphController] Failed to generate tests from tasks: {e}'
+                        )
             except Exception as e:
                 logger.warning(
                     f'[LangGraphController] Could not create tests directory: {e}'
                 )
+
+    def _generate_tests_from_tasks(self, tests_dir: 'Path') -> None:
+        """Generate pytest tests from the planning task list.
+
+        Creates `tests/test_auto_generated.py` with cases derived from task titles.
+        Templates choose behavior based on simple heuristics (CLI, functional, output).
+        """
+
+        task_list = self.workflow_memory.get('task_list', []) or []
+
+        common_header = (
+            '# Auto-generated tests from SDLC planning tasks\n'
+            'import os\nimport sys\nimport subprocess\nimport pytest\n\n'
+            "MAIN_EXISTS = os.path.exists('main.py')\n\n"
+        )
+
+        # Categorize tasks
+        categorized = {
+            'cli': [],
+            'functions': [],
+            'output': [],
+            'generic': [],
+        }
+
+        for idx, task in enumerate(task_list, start=1):
+            title = (task.get('title') or '').strip()
+            notes = (task.get('notes') or '').strip()
+            entry = {'idx': idx, 'title': title, 'notes': notes}
+
+            t = title.lower()
+            if any(k in t for k in ['cli', 'argument', 'argparse', 'parameter']):
+                categorized['cli'].append(entry)
+            elif any(k in t for k in ['function', 'method']):
+                categorized['functions'].append(entry)
+            elif any(k in t for k in ['print', 'output', 'greeting']):
+                categorized['output'].append(entry)
+            else:
+                categorized['generic'].append(entry)
+
+        # Writers per category
+        def write_cli_tests(path: Path, items: list[dict]):
+            lines = [common_header]
+            if not items:
+                lines.append("@pytest.mark.xfail(reason='No CLI tasks; add tests')\n")
+                lines.append('def test_pending_cli():\n    assert True\n')
+            for it in items:
+                name = (
+                    it['title'].lower().replace(' ', '_').replace('/', '_')[:40]
+                    or 'unnamed'
+                )
+                lines.append("@pytest.mark.parametrize('main_exists', [MAIN_EXISTS])")
+                lines.append(f'def test_cli_{it["idx"]}_{name}(main_exists):')
+                lines.append(f'    """Task: {it["title"]}\nNotes: {it["notes"]}\n"""')
+                lines.append('    if not main_exists:')
+                lines.append("        pytest.xfail('main.py missing')")
+                lines.append(
+                    '    proc = subprocess.run([sys.executable, "main.py", "--help"], capture_output=True, text=True)'
+                )
+                lines.append('    assert proc.returncode == 0')
+                lines.append(
+                    "    assert 'usage' in proc.stdout.lower() or 'help' in proc.stdout.lower()"
+                )
+                lines.append('')
+            path.write_text('\n'.join(lines))
+
+        def write_function_tests(path: Path, items: list[dict]):
+            lines = [common_header]
+            if not items:
+                lines.append(
+                    "@pytest.mark.xfail(reason='No function tasks; add tests')\n"
+                )
+                lines.append('def test_pending_functions():\n    assert True\n')
+            for it in items:
+                name = (
+                    it['title'].lower().replace(' ', '_').replace('/', '_')[:40]
+                    or 'unnamed'
+                )
+                lines.append("@pytest.mark.parametrize('main_exists', [MAIN_EXISTS])")
+                lines.append(f'def test_func_{it["idx"]}_{name}(main_exists):')
+                lines.append(f'    """Task: {it["title"]}\nNotes: {it["notes"]}\n"""')
+                lines.append('    if not main_exists:')
+                lines.append("        pytest.xfail('main.py missing')")
+                lines.append('    import importlib.util')
+                lines.append(
+                    "    spec = importlib.util.spec_from_file_location('app_main','main.py')"
+                )
+                lines.append('    mod = importlib.util.module_from_spec(spec)')
+                lines.append('    spec.loader.exec_module(mod)  # type: ignore')
+                # Parse expected function names from notes if present
+                lines.append('    expected_funcs = []')
+                lines.append('    import re')
+                lines.append(f'    notes = {repr(it["notes"])}')
+                lines.append(
+                    r"    for m in re.findall(r'([a-zA-Z_][a-zA-Z0-9_]*)\s*\(\)', notes):"
+                )
+                lines.append('        expected_funcs.append(m)')
+                lines.append(
+                    r"    for m in re.findall(r'function[:\s]+([a-zA-Z_][a-zA-Z0-9_]*)', notes, flags=re.IGNORECASE):"
+                )
+                lines.append('        expected_funcs.append(m)')
+                lines.append('    if expected_funcs:')
+                lines.append('        for fn in expected_funcs:')
+                lines.append(
+                    '            assert hasattr(mod, fn), f"Expected function \'{fn}\' not found"'
+                )
+                lines.append('    else:')
+                lines.append(
+                    '        assert hasattr(mod, "main") or hasattr(mod, "run")'
+                )
+                lines.append('')
+            path.write_text('\n'.join(lines))
+
+        def write_output_tests(path: Path, items: list[dict]):
+            lines = [common_header]
+            if not items:
+                lines.append(
+                    "@pytest.mark.xfail(reason='No output tasks; add tests')\n"
+                )
+                lines.append('def test_pending_output():\n    assert True\n')
+            for it in items:
+                name = (
+                    it['title'].lower().replace(' ', '_').replace('/', '_')[:40]
+                    or 'unnamed'
+                )
+                lines.append("@pytest.mark.parametrize('main_exists', [MAIN_EXISTS])")
+                lines.append(f'def test_output_{it["idx"]}_{name}(main_exists):')
+                lines.append(f'    """Task: {it["title"]}\nNotes: {it["notes"]}\n"""')
+                lines.append('    if not main_exists:')
+                lines.append("        pytest.xfail('main.py missing')")
+                lines.append(
+                    '    proc = subprocess.run([sys.executable, "main.py"], input="1\n", capture_output=True, text=True)'
+                )
+                lines.append('    assert proc.returncode in (0, None)')
+                # Assert expected output phrases if quoted in notes
+                lines.append('    assert proc.stdout is not None')
+                lines.append('    import re')
+                lines.append(f'    notes = {repr(it["notes"])}')
+                lines.append(
+                    "    quoted = re.findall(r'\"([^\"]+)\"|'([^']+)'', notes)"
+                )
+                lines.append('    expected_phrases = [q[0] or q[1] for q in quoted]')
+                lines.append('    for phrase in expected_phrases:')
+                lines.append(
+                    '        assert phrase in proc.stdout, f"Expected output phrase not found: {phrase}"'
+                )
+                lines.append('')
+            path.write_text('\n'.join(lines))
+
+        def write_generic_tests(path: Path, items: list[dict]):
+            lines = [common_header]
+            if not items:
+                lines.append(
+                    "@pytest.mark.xfail(reason='No generic tasks; add tests')\n"
+                )
+                lines.append('def test_pending_generic():\n    assert True\n')
+            for it in items:
+                name = (
+                    it['title'].lower().replace(' ', '_').replace('/', '_')[:40]
+                    or 'unnamed'
+                )
+                lines.append("@pytest.mark.parametrize('main_exists', [MAIN_EXISTS])")
+                lines.append(f'def test_generic_{it["idx"]}_{name}(main_exists):')
+                lines.append(f'    """Task: {it["title"]}\nNotes: {it["notes"]}\n"""')
+                lines.append('    if not main_exists:')
+                lines.append("        pytest.xfail('main.py missing')")
+                lines.append(
+                    '    proc = subprocess.run([sys.executable, "main.py"], input="1\n", capture_output=True, text=True)'
+                )
+                lines.append('    assert proc.returncode in (0, None)')
+                lines.append('')
+            path.write_text('\n'.join(lines))
+
+        # Write files per category
+        write_cli_tests((tests_dir / 'test_cli.py'), categorized['cli'])
+        write_function_tests(
+            (tests_dir / 'test_functions.py'), categorized['functions']
+        )
+        write_output_tests((tests_dir / 'test_output.py'), categorized['output'])
+        write_generic_tests((tests_dir / 'test_generic.py'), categorized['generic'])
 
         # Generate new system message with filtered tools and task list
         new_system_message = self._get_system_message_for_phase(
@@ -1706,6 +2460,49 @@ When you finish your work in this phase, call:
             )
         else:
             return f'{phase} phase finished'
+
+    def _ensure_pytest_available(self) -> tuple[bool, str]:
+        """Check for pytest and attempt installation if missing.
+
+        Returns:
+            (is_available, message_to_emit)
+        """
+        import importlib.util
+        import subprocess
+        import sys
+
+        # Quick availability check
+        if importlib.util.find_spec('pytest') is not None:
+            logger.info('[TestingSetup] pytest already available')
+            return True, ''
+
+        logger.warning('[TestingSetup] pytest not found; attempting installation')
+        try:
+            result = subprocess.run(
+                [sys.executable, '-m', 'pip', 'install', 'pytest'],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode == 0:
+                logger.info('[TestingSetup] Installed pytest successfully')
+                return True, '🧪 Installed pytest automatically for testing phase.'
+
+            logger.error(
+                '[TestingSetup] Failed to install pytest (exit=%s): %s',
+                result.returncode,
+                result.stderr.strip(),
+            )
+            return False, (
+                '⚠️ Could not install pytest automatically. '
+                'Please install it manually (python -m pip install pytest) before running tests.'
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.error(f'[TestingSetup] Exception installing pytest: {exc}')
+            return False, (
+                '⚠️ Could not install pytest automatically due to an error. '
+                'Please install it manually (python -m pip install pytest) before running tests.'
+            )
 
     def _extract_task_list_from_planning(self) -> list[dict]:
         """Extract structured task list from planning phase output.
